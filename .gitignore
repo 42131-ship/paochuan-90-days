@@ -1,0 +1,11 @@
+# Local scratch / spec extraction workspace
+.work/
+
+# Prior Sculta integration smoke-test artifacts (not game assets)
+models/sculta-validation/
+
+# Logs and OS noise
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store
