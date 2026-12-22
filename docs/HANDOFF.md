@@ -3,7 +3,7 @@
 > 最后更新：2026-12-23 07:15（Asia/Shanghai）  
 > 当前版本：**P0 H5 Demo v1.6**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`<v1.6 功能提交，见 §10>`（本地提交，未 push）  
+> 最新提交：`7f4a63e feat: add creased smooth normals and rebuild ship with 3D departure harbour`（本地提交，未 push）；随后文档提交记录该哈希  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
 ## 0. v1.6 增量导读（最新，覆盖下文 v1.1–v1.5 旧值）
@@ -356,6 +356,7 @@ CREW_SCHEDULE[beatId][roleId] = {
 ## 10. 近期提交记录（Git）
 
 ```text
+7f4a63e 2026-12-23 07:15 feat: add creased smooth normals and rebuild ship with 3D departure harbour
 2553a6c 2026-12-23 02:43 feat: add on-site crew to steering separator and maintenance stations
 cf0639d 2026-12-23 02:03 feat: drive NPC presence by crew work-rest schedule and posts
 be330eb 2026-12-23 01:34 feat: add realistic equipment detail and bridge-floor crew staging
@@ -370,11 +371,11 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 
 ## 11. 交付核对清单
 
-- [x] v1.2 本地提交已完成、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
+- [x] v1.6 本地提交已完成（`7f4a63e`）、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs` 通过。
 - [x] `actions-smoke.mjs` 46/46、`browser-smoke.mjs` 单独 44/44。
-- [x] 178 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（134,904 tris / 5,332,243 B）；37 张实拍在 `docs/assets/demo/`（含 v1.2 交接章三张）。
+- [x] 289 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（269,934 tris / 10,469,451 B，port 36）；46 张实拍在 `docs/assets/demo/`。
 - [x] 设计口径、调研留痕、验收记录、资产说明、DEMO README、本交接文档齐备。
 - [ ] 用户提供许可证选择与 bilibilitoy/TapTap 打包 CLI（待用户）。
 - [ ] 剩余 3 个 2D 动作（泡面/冷水脸/鸣笛）3D 化、NPC 动作/过渡、真机与联机（后续迭代）。
