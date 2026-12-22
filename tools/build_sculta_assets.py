@@ -610,6 +610,22 @@ CABIN = [
 # Sculta axes: X right, Y depth (towards camera is -Y), Z up. Metres.
 # The runtime only instances/rigidly arranges these assets along gestures.
 # ---------------------------------------------------------------------------
+def wheel_steps(rim_r, tube_r, hub_r, hub_h, knob_r, spoke_w=0.075, spoke_d=0.085):
+    """Sculta-authored handwheel: torus rim + hub + six radial spokes + rim grips."""
+    mid = (rim_r + hub_r) * 0.5
+    spoke_len = rim_r - hub_r + 0.14
+    base = S("torus", [rim_r, tube_r], (0, 0, 0), rot=(90, 0, 0), seg=32)
+    others = [S("cylinder", [hub_r, hub_h], (0, -0.02, 0), rot=(90, 0, 0), seg=28)]
+    for a in range(0, 360, 60):
+        t = math.radians(a)
+        others.append(S("box", [spoke_w, spoke_d, spoke_len],
+                        (round(mid * math.sin(t), 4), -0.02, round(mid * math.cos(t), 4)),
+                        rot=(0, a, 0)))
+        others.append(S("sphere", [knob_r],
+                        (round(rim_r * math.sin(t), 4), -0.065, round(rim_r * math.cos(t), 4)), seg=14))
+    return chain(base, *others)
+
+
 WORK3D = [
     asset("work_cargo_deck", "work3d", "engine_teal", chain(
         S("round_box", [9.6, 5.8, 0.22, 0.09], (0, 0, -0.11), seg=24),
@@ -687,6 +703,61 @@ WORK3D = [
     asset("work_tool_paint_bristles", "work3d", "trim_teal", chain(
         S("round_box", [0.52, 0.17, 0.42, 0.075], (-0.18, 0, 0), seg=16),
     ), note="蘸满青漆的漆刷毛；与工具柄组合成整体工具"),
+    # ---- v0.5: 3D wheel workstations (emergency steering + purifier valve) ----
+    asset("work_steer_console", "work3d", "dash_navy", chain(
+        S("round_box", [5.72, 0.42, 3.28, 0.16], (0, 0.50, 1.96), seg=24),
+        S("round_box", [6.15, 0.65, 0.28, 0.10], (0, 0.38, 0.14), seg=20),
+        S("round_box", [5.95, 0.58, 0.30, 0.10], (0, 0.32, 3.66), seg=20),
+        S("round_box", [0.32, 0.40, 2.40, 0.10], (-2.72, 0.42, 2.25), seg=16),
+        S("round_box", [0.32, 0.40, 2.40, 0.10], (2.72, 0.42, 2.25), seg=16),
+    ), note="应急舵机控制台：深青圆角台体+底座+顶檐+两侧握边"),
+    asset("work_steer_panel", "work3d", "engine_teal", chain(
+        S("round_box", [1.95, 0.22, 2.05, 0.09], (-1.78, 0.15, 2.35), seg=24),
+        S("round_box", [1.95, 0.22, 2.05, 0.09], (1.78, 0.15, 2.35), seg=24),
+        S("round_box", [2.15, 0.16, 0.38, 0.07], (0, 0.10, 3.20), seg=20),
+    ), note="舵机仪表左右嵌板+顶部铭牌底板"),
+    asset("work_steer_label", "work3d", "cream", chain(
+        S("round_box", [1.70, 0.06, 0.24, 0.025], (0, 0.015, 3.20), seg=16),
+        S("round_box", [1.45, 0.05, 0.20, 0.020], (1.78, 0.02, 1.78), seg=16),
+    ), note="舵机台奶油铭牌条与右侧说明条"),
+    asset("work_gauge_face", "work3d", "gauge_cream", chain(
+        S("cylinder", [0.44, 0.08], (0, 0, 0), rot=(90, 0, 0), seg=40),
+    ), note="通用模拟表盘（运行时缩放给舵机压力表/分离器 ppm 表）"),
+    asset("work_gauge_trim", "work3d", "console_gold", chain(
+        S("torus", [0.47, 0.045], (0, 0, 0), rot=(90, 0, 0), seg=32),
+        *[S("box", [0.035, 0.05, 0.075],
+             (round(0.385 * math.sin(math.radians(a)), 4), -0.045, round(0.385 * math.cos(math.radians(a)), 4)),
+             rot=(0, a, 0)) for a in (-135, -90, -45, 0, 45, 90, 135)],
+    ), note="表盘金色外圈+七枚立体刻度"),
+    asset("work_gauge_needle", "work3d", "needle_orange", chain(
+        S("box", [0.06, 0.07, 0.30], (0, -0.01, 0.13)),
+        S("sphere", [0.085], (0, -0.01, 0), seg=20),
+    ), note="可旋转表针：原点在轴心，默认指向 +Z（上）"),
+    asset("work_status_lamp", "work3d", "lamp_orange", chain(
+        S("sphere", [0.14], (0, 0, 0), seg=24),
+    ), note="通用状态灯球（运行时材质红→绿）"),
+    asset("work_wheel_orange", "work3d", "hull_orange", wheel_steps(0.62, 0.085, 0.16, 0.20, 0.09),
+          note="橙色六辐应急舵机手轮，原点在轴心、面向相机"),
+    asset("work_sep_cabinet", "work3d", "trim_teal", chain(
+        S("round_box", [5.0, 0.74, 3.30, 0.18], (0, 0.45, 1.90), seg=24),
+        S("round_box", [5.35, 0.86, 0.26, 0.10], (0, 0.38, 0.13), seg=20),
+        S("round_box", [5.2, 0.30, 0.24, 0.09], (0, 0.48, 3.64), seg=20),
+        S("round_box", [0.28, 0.82, 3.0, 0.10], (-2.38, 0.38, 1.80), seg=16),
+        S("round_box", [0.28, 0.82, 3.0, 0.10], (2.38, 0.38, 1.80), seg=16),
+    ), note="油水分离器青绿机柜：主柜+底座+顶檐+两侧立柱"),
+    asset("work_sep_panel", "work3d", "dash_navy", chain(
+        S("round_box", [1.80, 0.22, 2.05, 0.09], (-1.48, 0.02, 2.15), seg=24),
+        S("round_box", [1.70, 0.22, 1.35, 0.09], (1.50, 0.02, 2.88), seg=24),
+        S("round_box", [1.70, 0.22, 0.50, 0.10], (1.50, 0.02, 1.12), seg=24),
+    ), note="油水分离器左侧显示屏嵌板+右侧仪表/底部深色板"),
+    asset("work_sep_screen", "work3d", "glass_navy", chain(
+        S("round_box", [1.42, 0.12, 0.92, 0.045], (-1.48, -0.115, 2.15), seg=16),
+    ), note="油水分离器电子屏面板：运行时用 CanvasTexture 显示 ppm/旁通"),
+    asset("work_sep_stripe", "work3d", "container_yellow", chain(
+        S("round_box", [4.30, 0.08, 0.15, 0.035], (0, -0.01, 0.72), seg=16),
+    ), note="机柜底部黄色安全条"),
+    asset("work_wheel_red", "work3d", "container_coral", wheel_steps(0.48, 0.075, 0.13, 0.18, 0.075, spoke_w=0.062, spoke_d=0.075),
+          note="珊瑚红六辐排污阀手轮，原点在轴心、面向相机"),
 ]
 
 

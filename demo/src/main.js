@@ -221,7 +221,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.4`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.5`;
     }
   } catch { /* localStorage may be unavailable */ }
 }

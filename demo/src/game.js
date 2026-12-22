@@ -80,7 +80,7 @@ export const TASKS = {
     },
   },
   emergency_steer: {
-    id: 'emergency_steer', action: 'wheel', variant: 'steering',
+    id: 'emergency_steer', action: 'wheel', variant: 'steering', renderer: '3d',
     tag: 'L2 全船告警', title: '应急舵机失压', need: '转动手轮，建立应急油压', alertLine: '舵机压力掉了，驾驶台失稳！',
     coach: '手指按住手轮外圈，沿圆周顺时针转动，把应急油压打回来。',
     steps: ['按住手轮外圈', '顺时针转满 2 圈，把压力打到绿色区'],
@@ -128,7 +128,7 @@ export const TASKS = {
     },
   },
   separator_valve: {
-    id: 'separator_valve', action: 'wheel', variant: 'separator',
+    id: 'separator_valve', action: 'wheel', variant: 'separator', renderer: '3d',
     tag: 'L2 设备告警', title: '油水分离器 15ppm 报警', need: '旋开排污阀，把油水排净', alertLine: '橙灯亮了两个班次，报警声一直在催。',
     coach: '老轨在旁边看着：握住红色排污阀手轮，顺时针旋开 1.5 圈。',
     steps: ['按住排污阀手轮外圈', '顺时针转满 1.5 圈，等压力回落'],

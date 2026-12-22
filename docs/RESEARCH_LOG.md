@@ -176,3 +176,44 @@
 | 除锈→刷漆升级 3D | TexturePaint/3d-paint 的 raycast UV 思路 | Sculta 建 `work_maint_frame` + `work_maint_panel`（独立 UV 贴图面板）+ `work_tool_wire_brush` + `work_tool_paint_brush`；射线只命中面板才改 CanvasTexture：锈层擦除、漆层沉积；工具模型在命中点随手指移动/倾斜，湿漆材质高光由 Three 打光呈现 |
 | 其余 6 项保持 2D 真实手势 | 避免一次重写全部风险；舵轮/盖章/按住等 2D 特写已验收 | `ActionStation` 2D 保留；新 `Work3DStation` 只接 `lash_cargo` 与 `rust_paint`；主界面按 task.renderer 调度 |
 | 测试/重玩 | 防回归 | 所有自动测试改由 `state.workEngine` 读取当前引擎；真实触摸坐标由引擎给出屏幕投影点（3D 用 camera.project）或逻辑像素；继续验证完成前无奖励、收工才回写、重玩复位 |
+
+---
+
+## 2026-12-22 深夜第二轮 · 应急舵机 / 油水分离器 3D 手轮工位调研
+
+**本次任务**：用户再次说「继续」。v0.4 已把绑扎与除锈→刷漆升级为 3D；本轮把另外两个「转手轮」任务（storm `emergency_steer`、shift3 `separator_valve`）也升级成 Sculta Rattle 3D 工位，2D 手轮只作 WebGL 失败回退。
+
+### 检索过程
+
+- GitHub Repository Search：`knob three.js`、`rotary knob threejs`、`three.js knob drag`、`interactive dial webgl`、`gauge threejs`、`analog gauge javascript`、`webaudio knob` 等。
+- 结果多为零散实验或 WIP；精选并实际读源码的仓库：`neongloom/3d-knobs`（README + `main.js` 418 行）、`g200kg/webaudio-controls`（README + `webaudio-controls.js` 拖动段）、`hacksalot/revolve.js`（README + `src/index.js` 角度轴实现）；另查 `grzdev/spatialkit` 的控件文件清单，未发现现成可复用的 3D 手轮，不引入 React Three Fiber。
+
+### 参考 1：`neongloom/3d-knobs`（Three.js 交互旋钮学习工程）
+
+- 仓库：<https://github.com/neongloom/3d-knobs>
+- 实际查看：`README.md`、`main.js`（GLTF 载入 + `THREE.Raycaster` mouse down 命中选择 knob、监听 `mousemove`、`knobA.rotation.y` 更新、原始值上下限裁剪）。
+- **可借鉴**：3D 旋钮是真实 Mesh，按 `rotation.y`（或本项目的局部 Y 轴）旋转；旋转值必须夹在 `[min,max]`；指针移出几何区域后仍要继续拖动（它用 window/document 监听）。
+- **不照搬**：它用鼠标纵向位移 `(knobPrevVal - e.clientY)*0.5` 换算旋转，没有绕圆心转动手感；作者自述 early wip。我们的手轮要求按住轮缘做**圆周顺/逆时针拖动**，误点/倒转计入质量，而非上下滑动自动涨数值。
+
+### 参考 2：`g200kg/webaudio-controls`（375★ WebAudio 旋钮/推子，触屏兼容）
+
+- 仓库：<https://github.com/g200kg/webaudio-controls>
+- 实际查看：`README.md`、`webaudio-controls.js` 中 knob 的 pointerdown/pointermove/pointerup 段（约 620–697 行）。
+- **可借鉴**：pointerdown 记起点/起始值，pointermove 期间持续更新并 `preventDefault`，pointerup/touchcancel 统一移除监听并清 drag 状态；对触摸与鼠标共用一套路径；通过灵敏度系数与上下限 clamp 保证稳定。→ 本项目的 `Work3DStation` 沿用已有的 Pointer Events + pointer capture + `pointerup/pointercancel/lostpointercapture` 清理（与 2D 手轮同一套输入生命周期）。
+- **不照搬**：它按 `(startPosY-e.pageY - startPosX + e.pageX)*sensitivity` 线性映射值；这种「拖直线」对音乐旋钮可用，但不符合真的拧手轮；我们改为 `atan2` 角度差累加，设跳变阈值，倒转 rad 累计为 waste，低于阈值不选目标。
+
+### 参考 3：`hacksalot/revolve.js`（模拟仪表盘/时钟，纯 JS）
+
+- 仓库：<https://github.com/hacksalot/revolve.js>
+- 实际查看：`README.md`、`src/index.js` 的 `RadialAxis` 类（约 181–274 行）与 gauge 主题文件列表。
+- **可借鉴**：`RadialAxis(angleA, angleB, valueA, valueB)` 把数值范围线性映射到角度范围（`unitDegrees = angleRange / valueRange; toAngle(val) = angleA + (val-valueA)*unitDegrees`），涵盖跨 0°/360° 的轴；→ 我们的 3D 油压表 / 油水分离器 ppm 表用同一思路：`needle.rotation` 从压力/ppm 归一化值映射到局部 Y 旋转角，且表盘/指针/刻度由 Sculta 建模，不由 Canvas 绘制。
+- **不照搬**：revolve.js 是 Canvas2D 绘制整个表盘；我们只借数值→角度映射，不引库、不把仪表画在 2D Canvas 上。
+
+### 本次落地决定
+
+| 决策 | 依据 | 实施 |
+| --- | --- | --- |
+| 应急舵机与油水分离器升级 3D | 用户「继续」+ v0.4 已验证 3D 工位路线 | 新增 Sculta `work_steer_*` / `work_sep_*` / `work_wheel_orange` / `work_wheel_red` 等；`Work3DStation` 新增 `kind:'wheel'`，Three 场景切换控制台/机柜 |
+| 圆周手势，不是上下滑 | 3d-knobs 的线性拖动不符合真手轮 | pointerdown 须命中轮缘投影半径；pointermove 用 `atan2(dy,dx)` 角度差，>0.75 rad 跳变忽略；顺时针累加 rotation，逆时针累积 waste；达到目标圈数锁定，质量规则沿用 2D 引擎 |
+| 仪表由数值→角度映射 | revolve.js RadialAxis | Sculta 表盘+指针+警告灯，指针绕局部 Y 轴旋转；舵机压力 0→100%，分离器 ppm 15→5 且旁通条/报警灯转绿；无 2D 贴字假仪表 |
+| 保持输入清理与防绕过 | webaudio-controls / 现有 2D 引擎 | 沿用 pointer capture、取消/失焦归位；完成前 reward 仍不回写，收工才结算；2D wheel 引擎保留作无 WebGL 回退 |

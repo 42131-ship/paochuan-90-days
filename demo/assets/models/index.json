@@ -1542,6 +1542,188 @@
       "vertices": 120,
       "triangles": 236,
       "bytes": 9346
+    },
+    {
+      "id": "work_steer_console",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_steer_console.obj",
+      "dims": [
+        6.15,
+        0.68,
+        3.81
+      ],
+      "vertices": 780,
+      "triangles": 1552,
+      "bytes": 61600
+    },
+    {
+      "id": "work_steer_panel",
+      "group": "work3d",
+      "color": "engine_teal",
+      "file": "work_steer_panel.obj",
+      "dims": [
+        5.51,
+        0.24,
+        2.065
+      ],
+      "vertices": 550,
+      "triangles": 1096,
+      "bytes": 40814
+    },
+    {
+      "id": "work_steer_label",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_steer_label.obj",
+      "dims": [
+        3.355,
+        0.06,
+        1.64
+      ],
+      "vertices": 240,
+      "triangles": 472,
+      "bytes": 17911
+    },
+    {
+      "id": "work_gauge_face",
+      "group": "work3d",
+      "color": "gauge_cream",
+      "file": "work_gauge_face.obj",
+      "dims": [
+        0.88,
+        0.08,
+        0.88
+      ],
+      "vertices": 82,
+      "triangles": 160,
+      "bytes": 5412
+    },
+    {
+      "id": "work_gauge_trim",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_gauge_trim.obj",
+      "dims": [
+        1.03,
+        0.115,
+        1.03
+      ],
+      "vertices": 568,
+      "triangles": 1108,
+      "bytes": 48086
+    },
+    {
+      "id": "work_gauge_needle",
+      "group": "work3d",
+      "color": "needle_orange",
+      "file": "work_gauge_needle.obj",
+      "dims": [
+        0.17,
+        0.17,
+        0.365
+      ],
+      "vertices": 189,
+      "triangles": 374,
+      "bytes": 16183
+    },
+    {
+      "id": "work_status_lamp",
+      "group": "work3d",
+      "color": "lamp_orange",
+      "file": "work_status_lamp.obj",
+      "dims": [
+        0.28,
+        0.28,
+        0.28
+      ],
+      "vertices": 266,
+      "triangles": 528,
+      "bytes": 23291
+    },
+    {
+      "id": "work_wheel_orange",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_wheel_orange.obj",
+      "dims": [
+        1.41,
+        0.2355,
+        1.42
+      ],
+      "vertices": 1192,
+      "triangles": 2404,
+      "bytes": 104364
+    },
+    {
+      "id": "work_sep_cabinet",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_sep_cabinet.obj",
+      "dims": [
+        5.35,
+        0.87,
+        3.76
+      ],
+      "vertices": 816,
+      "triangles": 1628,
+      "bytes": 64059
+    },
+    {
+      "id": "work_sep_panel",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_sep_panel.obj",
+      "dims": [
+        4.73,
+        0.22,
+        2.685
+      ],
+      "vertices": 672,
+      "triangles": 1332,
+      "bytes": 52913
+    },
+    {
+      "id": "work_sep_screen",
+      "group": "work3d",
+      "color": "glass_navy",
+      "file": "work_sep_screen.obj",
+      "dims": [
+        1.42,
+        0.12,
+        0.92
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 8596
+    },
+    {
+      "id": "work_sep_stripe",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_sep_stripe.obj",
+      "dims": [
+        4.3,
+        0.08,
+        0.15
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 9445
+    },
+    {
+      "id": "work_wheel_red",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_wheel_red.obj",
+      "dims": [
+        1.11,
+        0.2113,
+        1.11
+      ],
+      "vertices": 1280,
+      "triangles": 2580,
+      "bytes": 113226
     }
   ]
 }

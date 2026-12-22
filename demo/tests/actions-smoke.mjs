@@ -64,11 +64,13 @@ async function openTask() {
   rectCanvas = await rect(visibleCanvas === 'action3dCanvas' ? '#action3dCanvas' : '#actionCanvas');
 }
 async function wheel(capture, label) {
-  const s = await evalJS("(()=>{const s=window.__poachuan.state.workEngine.state;return {cx:s.center.x,cy:s.center.y,r:s.radius,rot:s.rotation,turns:s.turns}})()");
+  const s = await evalJS("(()=>{const e=window.__poachuan.state.workEngine;const s=e.state;const c=s.centerScreen||s.center;return {cx:c.sx??c.x,cy:c.sy??c.y,r:s.radiusPx||s.radius,turns:s.turns||s.targetTurns,is3d:e===window.__poachuan.state.work3d}})()");
   const a0 = -Math.PI / 2;
-  await touch('touchStart', [map(s.cx + Math.cos(a0) * s.r, s.cy + Math.sin(a0) * s.r)]);
-  const n = Math.ceil(s.turns * Math.PI * 2 / 0.62) + 1;
-  for (let i = 1; i <= n; i++) { const a = a0 + i * 0.62; await touch('touchMove', [map(s.cx + Math.cos(a) * s.r, s.cy + Math.sin(a) * s.r)]); }
+  const r = s.r * (s.is3d ? 0.92 : 1);
+  await touch('touchStart', [map(s.cx + Math.cos(a0) * r, s.cy + Math.sin(a0) * r)]); await sleep(30);
+  const step = s.is3d ? 0.48 : 0.62; // below Work3D's 0.8 rad teleport guard
+  const n = Math.ceil(s.turns * Math.PI * 2 / step);
+  for (let i = 1; i <= n; i++) { const a = a0 + i * step; await touch('touchMove', [map(s.cx + Math.cos(a) * r, s.cy + Math.sin(a) * r)]); if (s.is3d) await sleep(16); }
   await touch('touchEnd', []);
   const ok = await waitFor("window.__poachuan.state.workEngine.completed", 3500);
   if (!ok) console.log('wheel not complete', await evalJS("({rot:window.__poachuan.state.workEngine.state.rotation,waste:window.__poachuan.state.workEngine.state.waste,grabbing:window.__poachuan.state.workEngine.state.grabbing})"));

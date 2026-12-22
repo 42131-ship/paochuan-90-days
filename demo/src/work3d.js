@@ -75,11 +75,16 @@ export class Work3DStation {
 
     this.cargoRoot = new THREE.Group();
     this.maintRoot = new THREE.Group();
-    this.world.add(this.cargoRoot, this.maintRoot);
+    this.steerRoot = new THREE.Group();
+    this.sepRoot = new THREE.Group();
+    this.world.add(this.cargoRoot, this.maintRoot, this.steerRoot, this.sepRoot);
     this.cargoRoot.visible = false;
     this.maintRoot.visible = false;
+    this.steerRoot.visible = false;
+    this.sepRoot.visible = false;
     this._buildCargo();
     this._buildMaintenance();
+    this._buildWheels();
     this._bind();
     this.renderer.render(this.scene, this.camera);
   }
@@ -160,6 +165,106 @@ export class Work3DStation {
     root.add(this.paintTool);
   }
 
+  _buildWheels() {
+    // ---- emergency steering console (work_steer_* + work_wheel_orange) ----
+    const sr = this.steerRoot;
+    sr.add(this._model('work_steer_console', { castShadow: false, receiveShadow: true }));
+    sr.add(this._model('work_steer_panel', { receiveShadow: true }));
+    sr.add(this._model('work_steer_label'));
+    this.steerWheel = this._model('work_wheel_orange', { receiveShadow: true });
+    this.steerWheel.position.set(0, -0.30, 1.82);
+    sr.add(this.steerWheel);
+    this.steerGauge = new THREE.Group();
+    this.steerGauge.position.set(-1.86, -0.02, 2.66);
+    const face = this._model('work_gauge_face', { castShadow: false });
+    const trim = this._model('work_gauge_trim', { castShadow: false });
+    trim.position.y = -0.045;
+    this.steerNeedle = this._model('work_gauge_needle', { castShadow: false });
+    this.steerNeedle.position.y = -0.10;
+    this.steerGauge.add(face, trim, this.steerNeedle);
+    sr.add(this.steerGauge);
+    this.steerLamps = [];
+    for (const [x, z, scale] of [[1.58, 2.70, 1.0], [2.08, 2.70, 0.78]]) {
+      const mat = this.materials.lamp_orange.clone();
+      const mesh = new THREE.Mesh(this.lib.byId.work_status_lamp.geometry, mat);
+      mesh.position.set(x, -0.075, z); mesh.scale.setScalar(scale); sr.add(mesh);
+      this.steerLamps.push(mat);
+    }
+
+    // ---- oil separator cabinet (work_sep_* + work_wheel_red + screen texture) ----
+    const pr = this.sepRoot;
+    pr.add(this._model('work_sep_cabinet', { castShadow: false, receiveShadow: true }));
+    pr.add(this._model('work_sep_panel', { receiveShadow: true }));
+    pr.add(this._model('work_sep_stripe'));
+    this.sepWheel = this._model('work_wheel_red', { receiveShadow: true });
+    this.sepWheel.position.set(1.28, -0.28, 1.62);
+    pr.add(this.sepWheel);
+    this.sepGauge = new THREE.Group();
+    this.sepGauge.position.set(1.50, -0.09, 2.82);
+    this.sepGauge.scale.setScalar(0.76);
+    const sface = this._model('work_gauge_face', { castShadow: false });
+    const strim = this._model('work_gauge_trim', { castShadow: false });
+    strim.position.y = -0.045;
+    this.sepNeedle = this._model('work_gauge_needle', { castShadow: false });
+    this.sepNeedle.position.y = -0.10;
+    this.sepGauge.add(sface, strim, this.sepNeedle);
+    pr.add(this.sepGauge);
+    const sepLampMat = this.materials.lamp_orange.clone();
+    this.sepLamp = new THREE.Mesh(this.lib.byId.work_status_lamp.geometry, sepLampMat);
+    this.sepLamp.position.set(2.06, -0.135, 3.12); this.sepLamp.scale.setScalar(0.82);
+    pr.add(this.sepLamp); this.sepLampMat = sepLampMat;
+    this.sepScreenCanvas = document.createElement('canvas');
+    this.sepScreenCanvas.width = 512; this.sepScreenCanvas.height = 332;
+    this.sepScreenCtx = this.sepScreenCanvas.getContext('2d');
+    this.sepScreenTexture = new THREE.CanvasTexture(this.sepScreenCanvas);
+    this.sepScreenTexture.colorSpace = THREE.SRGBColorSpace;
+    const seg = this.lib.byId.work_sep_screen.geometry;
+    if (!seg.getAttribute('uv')) {
+      const pos = seg.getAttribute('position'), bb = seg.boundingBox;
+      const uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        uv[i * 2] = (pos.getX(i) - bb.min.x) / Math.max(1e-6, bb.max.x - bb.min.x);
+        uv[i * 2 + 1] = (pos.getZ(i) - bb.min.z) / Math.max(1e-6, bb.max.z - bb.min.z);
+      }
+      seg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+    const screenMat = new THREE.MeshBasicMaterial({ map: this.sepScreenTexture, toneMapped: false });
+    this.sepScreenMesh = new THREE.Mesh(seg, screenMat);
+    // Vertices of this Sculta OBJ are already authored at the screen location.
+    pr.add(this.sepScreenMesh);
+    this._drawSepScreen(0);
+  }
+
+  _drawSepScreen(progress) {
+    const c = this.sepScreenCtx; if (!c) return;
+    const ppm = Math.max(5, Math.round(15 - 10 * progress));
+    const bypass = Math.max(0, Math.round((1 - progress) * 100));
+    const g = c.createLinearGradient(0, 0, 0, 332);
+    g.addColorStop(0, '#0e3a48'); g.addColorStop(1, '#061a25');
+    c.fillStyle = g; c.fillRect(0, 0, 512, 332);
+    c.strokeStyle = 'rgba(118,224,212,.55)'; c.lineWidth = 4; rr(c, 10, 10, 492, 312, 26); c.stroke();
+    c.fillStyle = '#ffb84d'; c.beginPath(); c.arc(42, 48, 9, 0, 134); c.fill();
+    c.fillStyle = '#ffe7b8'; c.font = '700 25px "Microsoft YaHei", "Segoe UI", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillText('油水分离器 · OIL SEPARATOR', 62, 49);
+    c.fillStyle = ppm <= 5 ? '#6ef0c1' : '#ffd166'; c.font = '900 116px "Microsoft YaHei", "Segoe UI", sans-serif';
+    c.fillText(`${String(ppm).padStart(2, ' ')}`, 40, 158);
+    c.fillStyle = ppm <= 5 ? '#6ef0c1' : '#ffd166'; c.font = '800 42px "Segoe UI", sans-serif'; c.fillText('ppm', 190, 186);
+    c.fillStyle = 'rgba(255,255,255,.14)'; rr(c, 46, 246, 420, 18, 9); c.fill();
+    c.fillStyle = ppm <= 5 ? '#45d9ae' : (ppm <= 9 ? '#ffd166' : '#ff7b54');
+    rr(c, 46, 246, Math.max(24, 420 * clamp(progress, 0, 1)), 18, 9); c.fill();
+    c.fillStyle = '#b7e8e2'; c.font = '700 23px "Microsoft YaHei", "Segoe UI", sans-serif';
+    c.fillText(ppm <= 5 ? '排油正常 · 可继续值班' : `排油旁通 ${bypass}% · 需要排污`, 46, 296);
+    c.fillStyle = ppm <= 5 ? '#67e8ba' : '#ff8a65'; c.beginPath(); c.arc(446, 296, 10, 0, TAU); c.fill();
+    if (this.sepScreenTexture) this.sepScreenTexture.needsUpdate = true;
+  }
+
+  _setLamp(mats, done, clock) {
+    for (const m of mats) {
+      if (done) { m.color.set(0x46d9a0); m.emissive.set(0x2fca8f); m.emissiveIntensity = 1.7; }
+      else { m.color.set(0xff6b47); m.emissive.set(0xff4d2e); m.emissiveIntensity = 1.35 + 0.45 * Math.sin(clock * 6.5); }
+    }
+  }
+
   _drawSteelBase() {
     const c = this.baseCanvas.getContext('2d');
     const g = c.createLinearGradient(0, 0, 0, PH);
@@ -209,7 +314,7 @@ export class Work3DStation {
       try { if (this.canvas.hasPointerCapture?.(this.pointer.id)) this.canvas.releasePointerCapture(this.pointer.id); } catch { /* ignore */ }
     }
     this.pointer.id = null; this.pointer.down = false;
-    if (this.state) { this.state.grabbing = false; this.state.dragging = false; this.state.scrubbing = false; this.state.painting = false; }
+    if (this.state) { this.state.grabbing = false; this.state.dragging = false; this.state.scrubbing = false; this.state.painting = false; this.state.lastAngle = null; }
   }
 
   start(task) {
@@ -225,13 +330,14 @@ export class Work3DStation {
     this.task = null; this.state = null; this.completed = false; this.quality = 'good';
     this.clock = 0; this.doneAt = 0;
     this.cargoRoot.visible = false; this.maintRoot.visible = false;
+    this.steerRoot.visible = false; this.sepRoot.visible = false;
   }
 
   _setup(task) {
     this.completed = false; this.quality = 'good'; this.clock = 0; this.doneAt = 0;
     this._releasePointer();
     if (task.action === 'lashing') {
-      this.cargoRoot.visible = true; this.maintRoot.visible = false;
+      this.cargoRoot.visible = true; this.maintRoot.visible = false; this.steerRoot.visible = false; this.sepRoot.visible = false;
       this.camera.fov = 34; this.camera.position.set(1.55, 3.05, 8.9); this.camera.lookAt(-0.05, 1.25, 0.05);
       this.sun.position.set(-4.2, 8.2, 7.5); this.fill.position.set(6, 3.5, 4);
       this.state = {
@@ -247,9 +353,11 @@ export class Work3DStation {
         startScreen: null, handleScreen: null, tensionPoints: null,
       };
       this._projectLashing();
+    } else if (task.action === 'wheel') {
+      this._setupWheel(task);
     } else {
       // maintenance / rust→paint
-      this.cargoRoot.visible = false; this.maintRoot.visible = true;
+      this.cargoRoot.visible = false; this.maintRoot.visible = true; this.steerRoot.visible = false; this.sepRoot.visible = false;
       this.camera.fov = 32; this.camera.position.set(0.55, 2.72, 7.35); this.camera.lookAt(0, 2.12, 0.0);
       this.sun.position.set(-3.8, 7.6, 8.4); this.fill.position.set(5.5, 3.2, 5.8);
       const rustDefs = [
@@ -299,6 +407,43 @@ export class Work3DStation {
     }
     this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
     this._projectLashing();
+    this._projectWheel();
+  }
+
+  _setupWheel(task) {
+    const steering = task.variant === 'steering';
+    this.cargoRoot.visible = false; this.maintRoot.visible = false;
+    this.steerRoot.visible = steering; this.sepRoot.visible = !steering;
+    this.camera.fov = steering ? 33 : 32;
+    if (steering) {
+      this.camera.position.set(0.42, 2.12, 7.05); this.camera.lookAt(0, 1.93, 0.0);
+      this.sun.position.set(-3.8, 7.4, 8.0); this.fill.position.set(5.2, 3.1, 5.6);
+      this.steerWheel.position.set(0, -0.30, 1.82);
+      this.steerWheel.rotation.set(0, 0, 0);
+      this.steerNeedle.rotation.y = -135 * Math.PI / 180;
+      this._setLamp(this.steerLamps, false, 0);
+    } else {
+      this.camera.position.set(0.46, 2.16, 7.10); this.camera.lookAt(0, 1.92, 0.0);
+      this.sun.position.set(-3.4, 7.2, 8.2); this.fill.position.set(5.0, 3.0, 6.0);
+      this.sepWheel.position.set(1.28, -0.28, 1.62);
+      this.sepWheel.rotation.set(0, 0, 0);
+      this.sepNeedle.rotation.y = (-135 + 270 * (15 / 20)) * Math.PI / 180;
+      this._setLamp([this.sepLampMat], false, 0);
+      this._drawSepScreen(0);
+    }
+    const spec = steering
+      ? { x: 0, y: -0.30, z: 1.82, rim: 0.62, outer: 0.71 }
+      : { x: 1.28, y: -0.28, z: 1.62, rim: 0.48, outer: 0.555 };
+    this.wheelSpec = spec;
+    this.state = {
+      kind: 'wheel', variant: steering ? 'steering' : 'separator',
+      rotation: 0, targetTurns: steering ? 2.0 : 1.5, targetRad: (steering ? 2.0 : 1.5) * TAU,
+      waste: 0, grabbing: false, lastAngle: null, missedGrabs: 0, strokes: 0, lastPpm: -1,
+      centerScreen: null, radiusPx: 0, outerRadiusPx: 0, doneAt: 0,
+    };
+    this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
+    this._projectWheel();
+    this._refreshWheelVisuals();
   }
 
   // --------------------------------------------------------------- math/map
@@ -331,6 +476,37 @@ export class Work3DStation {
       right: this._projectLocal(2.45 + s.handleSpan, -1.16, 0.70),
     };
     s.handleScreen = this._projectLocal(2.45 + s.handleOffsetX, -1.16, 0.70);
+  }
+
+  _projectWheel() {
+    const s = this.state, spec = this.wheelSpec;
+    if (!s || s.kind !== 'wheel' || !spec) return;
+    this.camera.updateMatrixWorld(true); this.camera.updateProjectionMatrix();
+    s.centerScreen = this._projectLocal(spec.x, spec.y, spec.z);
+    const rimPoint = this._projectLocal(spec.x + spec.rim, spec.y, spec.z);
+    const outerPoint = this._projectLocal(spec.x + spec.outer, spec.y, spec.z);
+    s.radiusPx = Math.hypot(rimPoint.sx - s.centerScreen.sx, rimPoint.sy - s.centerScreen.sy);
+    s.outerRadiusPx = Math.hypot(outerPoint.sx - s.centerScreen.sx, outerPoint.sy - s.centerScreen.sy);
+  }
+
+  _refreshWheelVisuals() {
+    const s = this.state; if (!s || s.kind !== 'wheel') return;
+    const p = clamp(s.rotation / s.targetRad, 0, 1);
+    const done = this.completed || p >= 1;
+    if (s.variant === 'steering') {
+      this.steerWheel.rotation.y = s.rotation;
+      // RadialAxis-style mapping: 0..100% oil pressure → -135°..+135° around local Y.
+      this.steerNeedle.rotation.y = (-135 + 270 * p) * Math.PI / 180;
+      this._setLamp(this.steerLamps, done, this.clock);
+    } else {
+      this.sepWheel.rotation.y = s.rotation;
+      const ppm = 15 - 10 * p;
+      // Gauge scale 0..20 ppm → -135°..+135°; 15 ppm starts up-right, 5 ppm ends up-left.
+      this.sepNeedle.rotation.y = (-135 + 270 * (ppm / 20)) * Math.PI / 180;
+      this._setLamp([this.sepLampMat], done, this.clock);
+      const shownPpm = Math.round(ppm);
+      if (shownPpm !== s.lastPpm) { s.lastPpm = shownPpm; this._drawSepScreen(p); }
+    }
   }
 
   // Pointer in logical canvas pixels → maintenance texture pixel.
@@ -369,6 +545,12 @@ export class Work3DStation {
         if (dist2(hit.x, hit.z, hx, 0.70) <= 0.42) { s.grabbing = true; s.grabX = hit.x; s.grabHandleOff = s.handleOffsetX; }
         else s.missedGrabs++;
       }
+    } else if (s.kind === 'wheel') {
+      if (!s.centerScreen) this._projectWheel();
+      const dx = lx - s.centerScreen.sx, dy = ly - s.centerScreen.sy; const d = Math.hypot(dx, dy);
+      if (d >= s.radiusPx * 0.25 && d <= s.outerRadiusPx * 1.30) {
+        s.grabbing = true; s.lastAngle = Math.atan2(dy, dx);
+      } else s.missedGrabs++;
     } else if (s.kind === 'maintenance') {
       const p = this._pointerToPanel(lx, ly);
       if (!p) return;
@@ -404,6 +586,21 @@ export class Work3DStation {
             this._finish(s.slackDrops <= 2 && s.missedGrabs <= 4 ? 'good' : 'rough');
           }
         }
+      }
+    } else if (s.kind === 'wheel') {
+      if (!s.grabbing || !down) return;
+      const angle = Math.atan2(ly - s.centerScreen.sy, lx - s.centerScreen.sx);
+      if (s.lastAngle === null) { s.lastAngle = angle; return; }
+      let delta = angle - s.lastAngle;
+      while (delta > Math.PI) delta -= TAU;
+      while (delta < -Math.PI) delta += TAU;
+      s.lastAngle = angle;
+      if (Math.abs(delta) > 0.8) return; // ignore pointer teleports / wrapping jumps
+      if (delta > 0) s.rotation += delta; else s.waste += -delta;
+      s.strokes++;
+      if (s.rotation >= s.targetRad) {
+        s.rotation = s.targetRad; s.grabbing = false; s.lastAngle = null; s.lockedAt = this.clock;
+        this._finish(s.waste <= s.targetRad * 0.3 && s.missedGrabs <= 5 ? 'good' : 'rough');
       }
     } else if (s.kind === 'maintenance') {
       const p = this._pointerToPanel(lx, ly); if (!p) return;
@@ -443,6 +640,8 @@ export class Work3DStation {
     if (s.kind === 'lashing') {
       if (s.phase === 'route' && s.dragging) { s.dragging = false; s.livePoint = null; if (!cancelled) s.slackDrops++; }
       s.grabbing = false;
+    } else if (s.kind === 'wheel') {
+      s.grabbing = false; s.lastAngle = null;
     } else if (s.kind === 'maintenance') {
       s.scrubbing = false; s.painting = false; s.lastX = null; s.lastY = null;
     }
@@ -575,6 +774,9 @@ export class Work3DStation {
         this.guideRings[i].mat.emissiveIntensity = (s.phase === 'route' && s.next === i) ? 0.7 + pulse * 0.7 : 0.2;
       }
       this._projectLashing();
+    } else if (s.kind === 'wheel') {
+      this._refreshWheelVisuals();
+      this._projectWheel();
     } else if (s.kind === 'maintenance') {
       if (s.dirty) this._refreshPanelTexture();
       // Near-complete spotlight: gently pulse the painting material emissive.
@@ -630,6 +832,13 @@ export class Work3DStation {
       progress = s.stage === 'rust' ? rp * 0.5 : s.stage === 'paint' ? 0.5 + pp * 0.5 : 1;
       step = this.completed ? 2 : (s.stage === 'rust' ? 0 : 1);
       hint = this.completed ? '锈净见钢，新漆上光；护栏底板焕然一新。' : s.stage === 'rust' ? `钢丝刷来回除锈 · 已清除 ${Math.round(rp * 100)}%` : `换刷子蘸漆，拖过底板 · 已刷匀 ${Math.round(pp * 100)}%`;
+    } else if (s.kind === 'wheel') {
+      const turns = s.rotation / TAU, need = s.targetTurns;
+      progress = s.rotation / s.targetRad;
+      step = this.completed ? 2 : 0;
+      if (this.completed) hint = s.variant === 'steering' ? '手轮到位，压力表回稳，应急舵机绿灯亮起。' : '排污阀到位，油水分离器回落 5 ppm，绿灯亮起。';
+      else if (s.grabbing) hint = `继续顺时针拧 · 已转 ${turns.toFixed(2)} / ${need.toFixed(1)} 圈`;
+      else hint = `${s.variant === 'steering' ? '按住橙色舵机手轮外圈' : '按住红色排污阀手轮外圈'}，顺时针转 ${need.toFixed(1)} 圈 · 当前 ${turns.toFixed(2)} 圈`;
     }
     return { progress: clamp(progress, 0, 1), step, hint, done: this.completed, quality: this.quality, action: this.task.action, stage: s.stage || '' };
   }

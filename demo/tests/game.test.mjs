@@ -48,8 +48,10 @@ assert.match(TASKS.lash_cargo.steps.join('|'), /导环/);
 assert.match(TASKS.lash_cargo.steps.join('|'), /拉紧/);
 assert.equal(TASKS.lash_cargo.renderer, '3d', 'lashing uses Sculta 3D workstation');
 assert.equal(TASKS.rust_paint.renderer, '3d', 'rust→paint uses Sculta 3D panel + tools');
-assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 2);
-assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 6);
+assert.equal(TASKS.emergency_steer.renderer, '3d', 'emergency steering uses Sculta 3D wheel console');
+assert.equal(TASKS.separator_valve.renderer, '3d', 'purifier valve uses Sculta 3D wheel cabinet');
+assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 4);
+assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 4);
 
 // Best path: complete all eight actions cleanly. Work tasks give +1 each,
 // life/meal tasks restore vitals but give no assessment bonus.
