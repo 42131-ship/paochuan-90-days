@@ -6,9 +6,11 @@
 - 先读 [`docs/spec/DESIGN_BASELINE.md`](docs/spec/DESIGN_BASELINE.md) 再动手。实现不得默默改写四张总表、红线、数值口径；发现冲突或缺口记录到 [`docs/spec/OPEN_QUESTIONS.md`](docs/spec/OPEN_QUESTIONS.md)，再给出建议。
 - 当前阶段已从概念基线进入 **P0 H5 可玩 Demo**（无构建 ES Modules + vendored Three.js）；未来 Steam 加厚层的引擎/服务端方案仍不写成既定事实。
 - 文档默认使用简体中文；新增设计决策要说明来源章节、是否属于新增设定、影响哪些配置表。
-- **2026-12-22 已确认**：美术/人物/建模主参考锁定《渔力全开 How to Fish》×《求救航空 Mayday Airways》；整船外观、机舱与 P0 三空间统一为同一套 Sculta 风格资产；首版是手机竖屏 H5（bilibilitoy + TapTap，等用户后续给打包 CLI），P0 可玩范围仍为驾驶台/走廊/宿舍 + 压缩港口节拍，不扩成全船可走。
+- **2026-12-22 已确认**：美术/人物/建模主参考锁定《渔力全开 How to Fish》×《求救航空 Mayday Airways》；整船外观、机舱与 P0 三空间统一为同一套 Sculta 风格资产；首版是手机 H5（bilibilitoy + TapTap，等用户后续给打包 CLI），P0 可玩范围仍为驾驶台/走廊/宿舍 + 压缩港口节拍，不扩成全船可走。
+- **最新修正（最高优先级）**：**一切都是为手机横屏**——布局、HUD、事件卡、触控热区、镜头、验收页与所有后续画面都以手机横屏（如 844×390 / 896×414 / 915×412）为第一设计尺寸；竖屏至多做合理降级，不再是设计目标。之前所有“竖屏优先/竖屏默认”口径全部作废。
+- **每次开发前必须先调研 GitHub 开源项目对照**：进入新的开发任务时，先搜索并实际查看 2~3 个相关开源仓库的做法，把链接、可借鉴点与项目取舍记到 [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) 后再动手；不得盲目开做。最近一次调研结论与本次改动绑定。
 - **Demo 入口**：[`demo/README.md`](demo/README.md)；验收证据 [`docs/DEMO_ACCEPTANCE.md`](docs/DEMO_ACCEPTANCE.md)；风格与骨骼红线 [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md)。
-- 修改 Demo 后至少跑 `node demo/tests/rig.test.mjs`、`node demo/tests/game.test.mjs`；涉及 DOM/渲染/场景再跑 `node demo/tests/browser-smoke.mjs`（需先起本地 HTTP 服务）。角色动作不得放开关节限位或给主角接自由布娃娃；保持 H5 相对路径、无外网请求、移动端竖屏优先。
+- 修改 Demo 后至少跑 `node demo/tests/rig.test.mjs`、`node demo/tests/game.test.mjs`；涉及 DOM/渲染/场景再跑 `node demo/tests/browser-smoke.mjs`（需先起本地 HTTP 服务）。角色动作不得放开关节限位或给主角接自由布娃娃；保持 H5 相对路径、无外网请求、**移动端横屏优先**。
 
 ## 建模与构建：统一使用 Sculta Rattle
 

@@ -12,44 +12,55 @@ const VIEWS = {
   title: {
     groups: ['ship'], mood: 'sunny', oceanY: 0, rain: false, fov: 56,
     cam: [176, 112, -218], look: [0, 11, 8], rig: false, roll: 0,
+    wide: { fov: 44, cam: [126, 74, -154], look: [-11, 13, -7] },
   },
   ship: {
     groups: ['ship'], mood: 'warm', oceanY: 0, rain: false, fov: 56,
     cam: [168, 102, -205], look: [0, 12, 8], rig: false, roll: 0, orbit: true,
+    wide: { fov: 48, cam: [136, 84, -166], look: [0, 12, 0] },
   },
   bridge: {
     groups: ['bridge'], mood: 'storm', oceanY: -4.2, rain: true, fov: 78,
     camLocal: [0, -2.25, 1.66], lookLocal: [0, 2.5, 1.25], rig: false, roll: 0.019,
+    wide: { fov: 60, camLocal: [0, -2.15, 1.64], lookLocal: [0, 2.55, 1.25] },
   },
   'bridge-fixed': {
     groups: ['bridge'], mood: 'storm', oceanY: -4.2, rain: true, fov: 78,
     camLocal: [0, -2.25, 1.66], lookLocal: [0, 2.5, 1.25], rig: false, roll: 0,
+    wide: { fov: 60, camLocal: [0, -2.15, 1.64], lookLocal: [0, 2.55, 1.25] },
   },
   'bridge-photo': {
     groups: ['bridge'], mood: 'storm', oceanY: -4.2, rain: true, fov: 74,
     camLocal: [0, -2.15, 1.84], lookLocal: [0, 2.35, 1.2], rig: false, roll: 0,
+    wide: { fov: 56, camLocal: [0, -2.35, 1.82], lookLocal: [0, 2.4, 1.18] },
   },
   'bridge-third': {
     groups: ['bridge'], mood: 'storm', oceanY: -4.2, rain: true, fov: 66,
     rig: true, follow: true, roll: 0,
+    followCam: [0.95, -2.45, 2.14], followLook: [0.12, 0.35, 0.98],
+    wide: { fov: 58, followCam: [1.08, -2.55, 2.16], followLook: [0.18, 0.36, 1.16] },
   },
   corridor: {
     groups: ['corridor'], mood: 'storm', oceanY: -5.0, rain: true, fov: 68,
     camLocal: [0, -3.05, 1.56], lookLocal: [0, 3.0, 1.32], rig: false, roll: 0,
+    wide: { fov: 58, camLocal: [0, -3.15, 1.56], lookLocal: [0, 3.0, 1.32] },
   },
   cabin: {
     groups: ['cabin'], mood: 'storm', oceanY: -5.0, rain: true, fov: 74,
     camLocal: [-1.72, -1.72, 1.7], lookLocal: [0.28, 1.52, 1.08], rig: false, roll: 0,
     interiorLamp: [0.1, 1.2, 0.9, 10],
+    wide: { fov: 58, camLocal: [-1.82, -1.78, 1.68], lookLocal: [0.22, 1.48, 1.08] },
   },
   engine: {
     groups: ['engine'], mood: 'warm', oceanY: -2.3, rain: false, fov: 55,
     camLocal: [15.5, 23, 13], lookLocal: [0, 0.2, 2.35], rig: false, roll: 0,
+    wide: { fov: 44, camLocal: [14.5, 21, 11.5], lookLocal: [0.2, 0, 2.45] },
   },
   stage: {
     groups: ['stage'], mood: 'warm', oceanY: -1.1, rain: false, fov: 64,
     camLocal: [1.2, -4.8, 2.02], lookLocal: [0, 0.0, 1.03], rig: true, roll: 0,
     stageFloor: true,
+    wide: { fov: 43, camLocal: [1.35, -5.55, 2.1], lookLocal: [-0.3, 0.02, 1.45] },
   },
 };
 
@@ -61,6 +72,8 @@ export class Stage {
     this.lib = lib;
     this.materials = materials;
     this.w = 1; this.h = 1;
+    this.isLandscape = false;
+    this.mobileTier = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -91,7 +104,7 @@ export class Stage {
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffe2b8, 2.6);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(this.mobileTier ? 1024 : 2048, this.mobileTier ? 1024 : 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.015;
     this.scene.add(this.sun);
@@ -168,7 +181,9 @@ export class Stage {
   resize(w, h) {
     this.w = Math.max(1, w);
     this.h = Math.max(1, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.isLandscape = this.w / this.h >= 1.15;
+    const dprCap = this.mobileTier ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
     this.renderer.setSize(this.w, this.h, false);
     this.camera.aspect = this.w / this.h;
     this.camera.updateProjectionMatrix();
@@ -178,7 +193,8 @@ export class Stage {
     if (!VIEWS[name]) throw new Error('Unknown stage view: ' + name);
     this.view = name;
     this.viewOpts = opts;
-    this.viewDef = VIEWS[name];
+    const base = VIEWS[name];
+    this.viewDef = { ...base, ...(this.isLandscape && base.wide ? base.wide : {}) };
     const v = this.viewDef;
     for (const [groupName, group] of Object.entries(this.groups)) {
       group.visible = v.groups.includes(groupName);
@@ -439,8 +455,10 @@ export class Stage {
     const v = this.viewDef;
     if (v.follow) {
       const y = this.charY;
-      const targetCam = toWorld(0.95, y - 2.45, 2.14);
-      const targetLook = toWorld(0.12, y + 0.35, 0.98);
+      const fc = v.followCam || [0.95, -2.45, 2.14];
+      const fl = v.followLook || [0.12, 0.35, 0.98];
+      const targetCam = toWorld(fc[0], y + fc[1], fc[2]);
+      const targetLook = toWorld(fl[0], y + fl[1], fl[2]);
       // Smooth only the follow translation; keep the camera inside the bridge.
       if (!this._followInit) { this._followInit = true; this.camera.position.copy(targetCam); }
       this.camera.position.lerp(targetCam, 1 - Math.exp(-Math.min(dt, 0.05) * 7));

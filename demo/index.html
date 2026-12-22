@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#0b2f3e">
+  <meta name="screen-orientation" content="landscape">
+  <meta name="x5-orientation" content="landscape">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>跑船90天 · 风暴值班 P0 试玩</title>
@@ -45,8 +47,8 @@
             <span class="title-chip">全部模型 · Sculta Rattle</span>
           </div>
           <div class="title-meta">
-            <span>手机竖屏 H5 · 可离线部署</span>
-            <span>P0 v0.1</span>
+            <span>手机横屏 H5 · 可离线部署</span>
+            <span>P0 v0.2</span>
           </div>
         </div>
       </section>
@@ -152,6 +154,7 @@
           <div class="sheet-handle"></div>
           <h3>暂停一下，海又不会跑</h3>
           <div class="sheet-actions">
+            <button id="btnFullscreen" class="btn btn-cream" type="button">⛶ 横屏全屏</button>
             <button id="btnCycleCameraSheet" class="btn btn-cream" type="button">🎥 切换镜头</button>
             <button id="btnRestartRun" class="btn btn-cream" type="button">↻ 重新开始本班次</button>
             <button id="btnMenuGallery" class="btn btn-cream" type="button">🔎 模型与动作验收</button>
@@ -187,6 +190,15 @@
 
       <div id="fatal" class="fatal hidden"></div>
     </div>
+    <!-- Portrait is only a fallback for phones with rotation lock. Landscape is the real design target. -->
+    <section id="rotateGate" class="rotate-gate hidden" aria-live="polite">
+      <div class="rotate-phone" aria-hidden="true"><span>📱</span></div>
+      <div class="rotate-copy">
+        <h2>请把手机横过来</h2>
+        <p>《跑船90天》是横屏值班模拟：横屏才能同时装下驾驶台、状态条和两只拇指的按键。</p>
+        <button id="btnRotateContinue" class="btn btn-cream btn-small" type="button">仍要继续竖屏预览</button>
+      </div>
+    </section>
   </div>
   <script type="module" src="./src/main.js"></script>
 </body>

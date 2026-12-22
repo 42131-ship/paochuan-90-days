@@ -27,8 +27,12 @@ function playRun(choiceForEvent) {
 // Best path: every event A.
 const good = playRun(() => 'A');
 assert.equal(good.choices.length, BEATS.length);
+assert.equal(BEATS.length, 8);
+assert.equal(Object.keys(EVENTS).length, 8);
+assert.equal(good.choices.length, 8);
 assert.equal(good.summary.passed, true);
-assert.ok(good.summary.assessment >= 3);
+assert.equal(good.summary.assessment, 6);
+assert.equal(good.summary.salary, 7280);
 assert.ok(good.summary.salary > good.summary.baseSalary);
 assert.equal(good.summary.seed, 'WX-0412');
 assert.ok(good.summary.verdict.length > 3);
@@ -36,11 +40,23 @@ assert.ok(good.summary.verdict.length > 3);
 // Worst path: every event B; still soft, no death or zeroed career.
 const rough = playRun(() => 'B');
 assert.equal(rough.summary.passed, false);
-assert.ok(rough.summary.assessment < 1);
+assert.equal(rough.summary.assessment, -6);
+assert.equal(rough.summary.salary, 5120);
 assert.ok(rough.summary.salary < rough.summary.baseSalary);
 assert.match(rough.summary.assessmentLabel, /软重来/);
 assert.ok(rough.summary.salary > 0, 'soft restart keeps a positive voyage settlement');
 assert.deepEqual(rough.summary.crew.length, 5);
+
+// The three added decision cards fill the P0 8-10-card target and all use
+// different thinking modes: truthful log, self-care at night, sharing greens.
+for (const id of ['handover_log', 'night_coffee', 'fresh_vegetables']) {
+  assert.ok(EVENTS[id], `missing event ${id}`);
+  assert.equal(EVENTS[id].options.length, 2);
+  assert.notEqual(EVENTS[id].options[0].label, EVENTS[id].options[1].label);
+}
+assert.equal(new Set(good.choices.map((c) => c.label)).size, 8, 'each card offers a distinct trade-off');
+assert.ok(good.summary.choices.some((c) => c.label.includes('大厨')));
+assert.ok(good.summary.choices.some((c) => c.label.includes('如实写下')));
 
 // Meal window actually switches the rendered space through the choice.
 const rest = new GameSession();

@@ -30,6 +30,8 @@ const state = {
   lastTime: performance.now() / 1000,
   runCount: 0,
   showFpsProbe: false,
+  portraitGateDismissed: false,
+  layoutLandscape: true,
 };
 
 const CAMERA_MODES = [
@@ -39,10 +41,13 @@ const CAMERA_MODES = [
   { id: 'photo', label: '截图模式 · 隐藏 HUD' },
 ];
 const SCENE_LABELS = { bridge: '驾驶台', corridor: '走廊', cabin: '宿舍', ship: '整船 · 港口窗口' };
+const GALLERY_VIEWS = { ship: 'ship', engine: 'engine', bridge: 'bridge-photo', corridor: 'corridor', cabin: 'cabin', character: 'stage' };
 const TAG_CLASS = {
   storm_cargo: 'tag-storm', storm_blackout: 'tag-storm', meal_break: 'tag-life',
+  handover_log: 'tag-life', night_coffee: 'tag-life', fresh_vegetables: 'tag-life',
   device_help: 'tag-device', port_mooring: 'tag-port',
 };
+const activePointers = new Map();
 
 function fatal(message) {
   const el = $('fatal');
@@ -84,6 +89,8 @@ async function boot() {
     new ResizeObserver(resize).observe($('app'));
     window.addEventListener('resize', resize);
     window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+    window.visualViewport?.addEventListener?.('resize', resize);
+    document.addEventListener('fullscreenchange', () => setTimeout(resize, 80));
     openTitle();
     requestAnimationFrame(frame);
   } catch (err) {
@@ -96,6 +103,50 @@ function resize() {
   if (!state.stage) return;
   const rect = $('app').getBoundingClientRect();
   state.stage.resize(Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)));
+  const landscapeNow = rect.width / Math.max(1, rect.height) >= 1.15;
+  const changed = state.layoutLandscape !== landscapeNow;
+  state.layoutLandscape = landscapeNow;
+  if (landscapeNow) state.portraitGateDismissed = false;
+  updateOrientationMode();
+  if (changed && state.mode !== 'loading') {
+    releaseAllInputs();
+    reapplyLayoutView();
+  }
+}
+
+function isPortraitViewport() {
+  return window.innerHeight > window.innerWidth;
+}
+
+function updateOrientationMode() {
+  const gate = $('rotateGate');
+  if (!gate) return;
+  const show = state.mode !== 'loading' && isPortraitViewport() && !state.portraitGateDismissed;
+  gate.classList.toggle('hidden', !show);
+}
+
+function reapplyLayoutView() {
+  if (!state.stage) return;
+  if (state.mode === 'title') state.stage.setView('title');
+  else if (state.mode === 'play') applyScene();
+  else if (state.mode === 'gallery') {
+    const tab = state.galleryTab;
+    if (tab === 'character') {
+      const g = state.galleryRig;
+      state.stage.setView('stage', { rigMode: g.mode });
+      state.stage.rig.root.position.set(g.x, 0, state.stage.stageBaseZ);
+      state.stage.rig.root.rotation.set(0, 0, g.currentYaw);
+    } else {
+      state.stage.setView(GALLERY_VIEWS[tab]);
+    }
+  }
+}
+
+async function enterLandscapeFullscreen() {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+  } catch { /* WebView may own fullscreen */ }
+  try { await screen.orientation?.lock?.('landscape'); } catch { /* needs fullscreen / supported WebView */ }
 }
 
 // ---------------------------------------------------------------------------
@@ -114,6 +165,7 @@ function openTitle() {
   $('hud').classList.remove('photo');
   showOnly(['titleScreen']);
   state.stage.setView('title');
+  updateOrientationMode();
   refreshRunCount();
 }
 
@@ -127,6 +179,8 @@ function startRun() {
   state.settlementShownFor = null;
   state.lastStats = null;
   state.player = { y: -0.12, yaw: 0, targetYaw: 0, keys: { up: false, down: false } };
+  releaseAllInputs();
+  try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* optional lock */ }
   closeSheet();
   $('eventLayer').classList.add('hidden');
   $('settlement').classList.add('hidden');
@@ -143,7 +197,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.1`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.2`;
     }
   } catch { /* localStorage may be unavailable */ }
 }
@@ -240,6 +294,7 @@ function syncEvent() {
 
 function renderEvent(ev) {
   const session = state.session;
+  releaseAllInputs();
   const tag = $('evTag');
   tag.textContent = ev.tag;
   tag.className = `event-tag ${TAG_CLASS[ev.id] || ''}`;
@@ -263,10 +318,7 @@ function chooseOption(optionId) {
   if (!outcome) return;
   $('eventLayer').classList.add('hidden');
   state.renderedEvent = null;
-  state.player.keys.up = false;
-  state.player.keys.down = false;
-  $('btnForward').classList.remove('down');
-  $('btnBack').classList.remove('down');
+  releaseAllInputs();
   applyScene();
   updateHud();
   showToast(`<b>${outcome.label}</b> · ${outcome.hint}<br>${outcome.broadcast}`, 4200);
@@ -297,8 +349,7 @@ function cycleCamera() {
 
 function openSheet() {
   $('menuSheet').classList.remove('hidden');
-  state.player.keys.up = false;
-  state.player.keys.down = false;
+  releaseAllInputs();
 }
 function closeSheet() { $('menuSheet').classList.add('hidden'); }
 
@@ -407,12 +458,13 @@ function drawLogCard(summary) {
 
   ctx.fillStyle = '#2c8f8a'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
   ctx.fillText('关键取舍', 102, 890);
-  const labels = summary.choices.slice(0, 5).map((c) => (c.option === 'A' ? 'A' : 'B') + ' · ' + c.label);
-  ctx.font = '800 33px "Microsoft YaHei","PingFang SC",sans-serif';
+  const labels = summary.choices.slice(0, 8).map((c) => (c.option === 'A' ? 'A' : 'B') + ' · ' + c.label);
+  const dense = labels.length > 6;
+  ctx.font = `800 ${dense ? 26 : 30}px "Microsoft YaHei","PingFang SC",sans-serif`;
   labels.forEach((line, i) => {
-    const y = 944 + i * 48;
+    const y = (dense ? 927 : 940) + i * (dense ? 35 : 42);
     ctx.fillStyle = i % 2 ? '#2c8f8a' : '#f28b3c';
-    ctx.beginPath(); ctx.arc(116, y - 10, 8, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(116, y - 9, dense ? 6.5 : 8, 0, TAU); ctx.fill();
     ctx.fillStyle = '#1c4252';
     ctx.fillText(line, 144, y);
   });
@@ -476,8 +528,7 @@ function showSettlement() {
   state._logCanvas = canvas;
   $('settlement').classList.remove('hidden');
   $('thirdControls').classList.add('hidden');
-  state.player.keys.up = false;
-  state.player.keys.down = false;
+  releaseAllInputs();
 }
 
 function saveLogCard() {
@@ -504,8 +555,7 @@ function triFor(group) {
 function openGallery(returnTo = 'title') {
   state.mode = 'gallery';
   state.galleryReturn = returnTo;
-  state.player.keys.up = false;
-  state.player.keys.down = false;
+  releaseAllInputs();
   closeSheet();
   $('eventLayer').classList.add('hidden');
   $('settlement').classList.add('hidden');
@@ -573,6 +623,25 @@ function shortestAngle(a) {
 // ---------------------------------------------------------------------------
 // Input
 // ---------------------------------------------------------------------------
+function hasPointerKey(key) {
+  for (const rec of activePointers.values()) if (rec.key === key) return true;
+  return false;
+}
+
+function releaseAllInputs() {
+  for (const [id, rec] of [...activePointers]) {
+    try { if (rec.el.hasPointerCapture?.(id)) rec.el.releasePointerCapture(id); } catch { /* already released */ }
+    rec.el.classList.remove('down');
+  }
+  activePointers.clear();
+  if (state.player) {
+    state.player.keys.up = false;
+    state.player.keys.down = false;
+  }
+  $('btnForward')?.classList.remove('down');
+  $('btnBack')?.classList.remove('down');
+}
+
 function bindUI() {
   $('btnStart').addEventListener('click', startRun);
   $('btnGallery').addEventListener('click', () => openGallery('title'));
@@ -584,6 +653,12 @@ function bindUI() {
   $('btnCycleCameraSheet').addEventListener('click', () => { closeSheet(); cycleCamera(); });
   $('btnRestartRun').addEventListener('click', () => { closeSheet(); startRun(); });
   $('btnPauseTitle').addEventListener('click', () => { closeSheet(); openTitle(); });
+  $('btnFullscreen').addEventListener('click', () => { closeSheet(); enterLandscapeFullscreen(); });
+  $('btnRotateContinue').addEventListener('click', () => {
+    state.portraitGateDismissed = true;
+    updateOrientationMode();
+    state.lastTime = performance.now() / 1000;
+  });
   $('btnSaveLog').addEventListener('click', saveLogCard);
   $('btnRunAgain').addEventListener('click', startRun);
   $('btnToTitle').addEventListener('click', openTitle);
@@ -601,12 +676,24 @@ function bindUI() {
     if (btn) setGalleryRig(btn.dataset.rig);
   });
   const hold = (el, key) => {
-    const down = (e) => { e.preventDefault(); state.player.keys[key] = true; el.classList.add('down'); };
-    const up = () => { state.player.keys[key] = false; el.classList.remove('down'); };
+    const down = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      activePointers.set(e.pointerId, { el, key });
+      el.classList.add('down');
+      try { el.setPointerCapture(e.pointerId); } catch { /* pointer capture is best-effort */ }
+    };
+    const up = (e) => {
+      const rec = activePointers.get(e.pointerId);
+      if (!rec || rec.el !== el) return;
+      activePointers.delete(e.pointerId);
+      el.classList.toggle('down', hasPointerKey(key));
+    };
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
-    el.addEventListener('pointerleave', up);
+    el.addEventListener('lostpointercapture', up);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
   };
   hold($('btnForward'), 'up');
   hold($('btnBack'), 'down');
@@ -624,11 +711,16 @@ function bindUI() {
     if (e.code === 'ArrowUp' || e.code === 'KeyW') state.player.keys.up = false;
     if (e.code === 'ArrowDown' || e.code === 'KeyS') state.player.keys.down = false;
   });
-  window.addEventListener('blur', () => {
-    state.player.keys.up = false; state.player.keys.down = false;
-    $('btnForward').classList.remove('down'); $('btnBack').classList.remove('down');
+  window.addEventListener('blur', releaseAllInputs);
+  document.addEventListener('visibilitychange', () => {
+    state.lastTime = performance.now() / 1000;
+    if (document.hidden) {
+      releaseAllInputs();
+    } else if (state.mode === 'play' && state.session && !state.session.finished && !state.session.eventOpen) {
+      // Returning from background never fast-forwards the shift: pause behind the menu sheet.
+      openSheet();
+    }
   });
-  document.addEventListener('visibilitychange', () => { state.lastTime = performance.now() / 1000; });
 }
 
 // ---------------------------------------------------------------------------
@@ -641,11 +733,16 @@ function updatePlay(dt) {
     updateHud();
     return;
   }
+  const sheetOpen = !$('menuSheet').classList.contains('hidden');
+  if (sheetOpen) {
+    state._liveParams = { pointerMoving: false, alert: session.hidden.alert, stageRigMode: undefined };
+    return;
+  }
   const p = state.player;
   const isThird = session.scene === 'bridge' && state.cameraMode === 'third';
   let moving = false;
   if (isThird && !session.eventOpen) {
-    const dir = (p.keys.up ? 1 : 0) - (p.keys.down ? 1 : 0);
+    const dir = ((p.keys.up || hasPointerKey('up')) ? 1 : 0) - ((p.keys.down || hasPointerKey('down')) ? 1 : 0);
     if (dir !== 0) {
       p.targetYaw = dir > 0 ? 0 : Math.PI;
       const diff = shortestAngle(p.targetYaw - p.yaw);
@@ -723,6 +820,12 @@ function frame(nowMs) {
   const now = nowMs / 1000;
   const dt = clamp(now - state.lastTime, 0, 0.05);
   state.lastTime = now;
+  // A portrait phone with rotation lock gets a clear rotate prompt; while it
+  // is up the simulation is frozen rather than running unseen behind it.
+  if (!$('rotateGate').classList.contains('hidden')) {
+    requestAnimationFrame(frame);
+    return;
+  }
   try {
     if (state.mode === 'play') updatePlay(dt);
     else if (state.mode === 'gallery') updateGallery(dt);
@@ -739,7 +842,7 @@ function frame(nowMs) {
 // Expose a small deterministic surface for browser smoke tests and the team.
 window.__poachuan = {
   state, startRun, openTitle, openGallery, setGalleryTab, setGalleryRig, chooseOption, skipBeat,
-  cycleCamera, drawLogCard, RIG, LIMITS,
+  cycleCamera, drawLogCard, releaseAllInputs, enterLandscapeFullscreen, RIG, LIMITS,
 };
 
 boot();

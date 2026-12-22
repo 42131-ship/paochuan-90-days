@@ -19,9 +19,14 @@ export const BEATS = [
     intro: '老轨：雾大，盯紧仪表。先跟我值一班。',
   },
   {
-    id: 'storm', badge: '风暴窗口 · 06:10', title: '全船强制协作', duration: 14, eventAt: 0.55,
+    id: 'storm', badge: '风暴窗口 · 06:10', title: '全船强制协作', duration: 13, eventAt: 0.55,
     scene: 'bridge', event: 'storm_blackout',
     intro: '广播：横摇 12°，风暴窗口已开启。',
+  },
+  {
+    id: 'handover', badge: '08:00 交接班', title: '航海日志', duration: 12, eventAt: 0.5,
+    scene: 'bridge', event: 'handover_log',
+    intro: '交班时间到。老轨把航海日志推到你面前。',
   },
   {
     id: 'meal', badge: '用餐窗口 · 09:00', title: '十分钟喘息', duration: 12, eventAt: 0.5,
@@ -29,12 +34,22 @@ export const BEATS = [
     intro: '广播：风小了一点。去喘口气吧。',
   },
   {
-    id: 'shift3', badge: '20:00–24:00 班', title: '设备告警', duration: 15, eventAt: 0.55,
+    id: 'shift3', badge: '20:00–24:00 班', title: '设备告警', duration: 13, eventAt: 0.55,
     scene: 'bridge', event: 'device_help',
     intro: '广播：油水分离器 15ppm 报警，已持续 2 班次。',
   },
   {
-    id: 'port', badge: '港口窗口 · 04:30', title: '离泊倒计时', duration: 13, eventAt: 0.5,
+    id: 'night4', badge: '00:00–04:00 夜班', title: '眼皮打架', duration: 12, eventAt: 0.5,
+    scene: 'bridge', event: 'night_coffee',
+    intro: '广播：最后一班，值班的人别让眼皮先下班。',
+  },
+  {
+    id: 'dawn', badge: '04:00 风暴余波', title: '第 23 天', duration: 12, eventAt: 0.5,
+    scene: 'bridge', event: 'fresh_vegetables',
+    intro: '广播：第 23 天未靠港。新鲜蔬菜库存见底。',
+  },
+  {
+    id: 'port', badge: '港口窗口 · 04:30', title: '离泊倒计时', duration: 12, eventAt: 0.5,
     scene: 'ship', event: 'port_mooring',
     intro: '引航员已就位，拖轮在左舷待命。',
   },
@@ -73,6 +88,22 @@ export const EVENTS = {
       },
     ],
   },
+  handover_log: {
+    id: 'handover_log', tag: 'L1 值班判断 · 交接班', title: '“一切正常”四个字最好写',
+    body: '航海日志摊在面前。偏航和油水分离器的橙灯，都还不算致命。',
+    options: [
+      {
+        id: 'A', label: '如实写下，再口头交接', hint: '考核+ · 老轨多看你一眼',
+        effects: { fatigue: 2, seasick: 0, sanity: 2, assessment: 1, hidden: { rating: 1 } },
+        broadcast: '老轨：字写得歪，事儿记得全。行。',
+      },
+      {
+        id: 'B', label: '只写“一切正常”交差', hint: '考核− · 省事但心虚',
+        effects: { fatigue: -1, seasick: 0, sanity: -4, assessment: -1, hidden: { rating: -1 } },
+        broadcast: '老轨：日志糊弄过去，下一班就得替你擦屁股。',
+      },
+    ],
+  },
   meal_break: {
     id: 'meal_break', tag: '用餐窗口 · 09:00', title: '难得风小了一点，去哪儿喘口气？',
     body: '豆芽盆在桌边晃，泡面罐头在柜子里响。你可以选一个地方待一会儿。',
@@ -86,6 +117,38 @@ export const EVENTS = {
         id: 'B', label: '去走廊吹吹风', hint: '晕船↓ · 心理↑ · 去走廊',
         effects: { fatigue: -3, seasick: -9, sanity: 4, assessment: 0, scene: 'corridor' },
         broadcast: '走廊的灯一闪一闪，海腥味总算没那么顶了。',
+      },
+    ],
+  },
+  night_coffee: {
+    id: 'night_coffee', tag: 'L1 生活判断 · 夜班', title: '最后一班，眼皮比船还沉',
+    body: '第三杯速溶咖啡在柜子里招手。走廊尽头有冷水，也有十分钟风。',
+    options: [
+      {
+        id: 'A', label: '去走廊冷水洗把脸', hint: '疲劳↓ · 心理↑',
+        effects: { fatigue: -6, seasick: 0, sanity: 3, assessment: 0 },
+        broadcast: '冷水一激灵，走廊的灯都精神了。',
+      },
+      {
+        id: 'B', label: '再来一杯浓咖啡硬顶', hint: '疲劳↓↓ · 心理− · 心跳加速',
+        effects: { fatigue: -10, seasick: 1, sanity: -5, assessment: 0 },
+        broadcast: '老轨：少喝点，别把心口喝得比主机还响。',
+      },
+    ],
+  },
+  fresh_vegetables: {
+    id: 'fresh_vegetables', tag: 'L1 生活判断 · 第 23 天', title: '豆芽盆里只剩最后一把绿',
+    body: '二十三天没靠港。大厨说晚饭缺一口青菜，你柜子里还藏着最后一把豆芽。',
+    options: [
+      {
+        id: 'A', label: '端给大厨，全船加一勺汤', hint: '心理↑ · 考核+ · 全船好感',
+        effects: { fatigue: 0, seasick: 0, sanity: 5, assessment: 1, hidden: { rating: 1 } },
+        broadcast: '大厨：好家伙，这盆豆芽比工资条还暖。',
+      },
+      {
+        id: 'B', label: '藏回柜子，自己偷偷吃', hint: '心理− · 考核− · 别让人看见',
+        effects: { fatigue: 2, seasick: 0, sanity: -3, assessment: -1, hidden: { rating: -1 } },
+        broadcast: '老轨：柜子里的豆芽味，全船都闻见了。',
       },
     ],
   },
@@ -256,4 +319,3 @@ export class GameSession {
     };
   }
 }
-
