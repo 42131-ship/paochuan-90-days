@@ -1,9 +1,9 @@
 {
   "name": "paochuan-90-days-p0-demo",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
-  "description": "跑船90天 P0 手机横屏 H5 垂直切片：六岗位职责链 + 岗位职责板 + Sculta 3D 四工位真实动作 + 零资源 WebAudio 音效（无构建依赖，Three.js + Sculta Rattle OBJ）",
+  "description": "跑船90天 P0 手机横屏 H5 垂直切片：六岗位 3D 船员现场模型 + 头顶名字/职位 + 职责链 + Sculta 3D 四工位真实动作 + 零资源 WebAudio 音效（无构建依赖，Three.js + Sculta Rattle OBJ）",
   "scripts": {
     "test": "node tests/rig.test.mjs && node tests/game.test.mjs",
     "serve": "python -m http.server 8765 --bind 127.0.0.1"

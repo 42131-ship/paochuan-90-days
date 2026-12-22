@@ -262,3 +262,25 @@
 | 权限与身份修正 | Goon `access_string` / `slot_card` / `requires_supervisor_job` | 日志章改为「值班交接章」：阿岚（值班水手）填写交班记录 → 大副复核 → 你（实习水手）只负责盖交接章；船长仅在离泊鸣笛等关键节拍下口令/验收；应急舵机/排污阀为老轨授权并旁站 |
 | 区分岗位与个人 | 用户质疑“每个人每个职位职责” | `workType:'role'|'personal'`：绑扎/舵机/交接章/排污/保养/离泊 6 项为岗位工作，泡面/洗脸 2 项为个人休息（不计岗位考核加分，不进派工链）；日志卡以 [岗位]/[个人] 标识 |
 | 可见性与自动验证 | 前车之鉴：名字≠职责 | HUD 新增岗位职责板（六张角色卡），每拍警报/工作台显示岗位链；自动测试校验六角色有职责/权限、每任务角色有效、岗位/个人分类、无船长章误用、crew 六人 |
+
+---
+
+## 2026-12-23 凌晨 · 每人 3D 现场模型、头顶名字+职位、未来联机同画风调研（v0.8）
+
+**本次任务**：用户明确要求「每个人看它肯定是有 3D 现场模型的，包括后续联机开始了，也得做出画风一致的每个人的模型，头顶的名字以及名字后面的职位，这样才能分辨」。本轮给五位 NPC 做同款 Q 版 3D 身体+岗位装备、放置到主场景现场，给每名在场角色投屏头顶「名字 + 职位」标签；玩家第三人称头像改为独立配色（实习水手），避免与阿岚同模同色。未来联机沿用同一工厂与标签契约。
+
+### 参考阅读
+
+- `mrdoob/three.js` — `examples/jsm/renderers/CSS2DRenderer.js`（raw 文件成功读取，7,971 字节）：`CSS2DObject` 有 `center` 偏移；`CSS2DRenderer.renderObject` 遍历可见对象，取世界矩阵→`camera.matrixWorldInverse`/投影→NDC，`visible = z >= -1 && z <= 1`，不显示时设 `display:none`，显示时用 `translate(-cx%,-cy%) translate(tx,ty)` 和距离/`renderOrder` 的 `z-index`。**借鉴**：头顶牌 = 3D 世界锚点 → 相机投影 → NDC → DOM 定位，超出深度范围即隐藏；我们用自己约 35 行 `getCrewLabelData()` + `updateCrewLabels()` 实现同样思路（不引 `CSS2DRenderer`、不做旋转/距离排序，保持零构建小体积）。**不照搬**：CSS2DRenderer 管所有 CSS 对象 z-index/旋转；我们只服务少量船员名牌，`pointer-events:none`，并把名字与职位做成同一胶囊。
+- `pmndrs/drei` README（10,313★，868 行）：屏幕空间/HTML 覆盖层是其文档中的正式抽象（README 的 ScreenSpace/ScreenSizer/ScreenQuad 目录）；说明 3D 角色名牌常用 DOM overlay 而非在 3D 里挤出文字。**不照搬**：它是 React Three Fiber 生态，本项目零构建纯 Three，不用 R3F。
+- `mozilla/hubs` README（2,227★）：客户端代码用于在线 3D 协作平台，覆盖 desktop/mobile/VR；提示联机场景里「谁是谁」的 avatar 与身份标识必须客户端统一。**本轮取舍**：不实现网络层；先把 `CrewActor` 构造契约做成 `{ lib, materials, roleId }` 纯工厂、`Stage.getCrewLabelData()` 返回 `{ roleId, name, tag, nx, ny, visible }`，未来远端玩家只需按同一角色表/同一套模型工厂追加一条 actor+label，即可与本地 NPC 画风、头顶名字+职位一致。
+
+### 落地决定
+
+| 决策 | 依据 | 实施 |
+| --- | --- | --- |
+| 每个 NPC 都有完整 3D 身体，不只用头像/文字 | 用户要求每人 3D 现场模型；前作《渔力全开》Q 版统一画风红线 | 复用现有 Sculta `char_*` 24 件刚体骨架（无软蒙皮）做全部船员；新增 6 件 Sculta 岗位装备：`npc_captain_visor`、`npc_captain_braid`、`npc_epaulettes`、`npc_safety_helmet`、`npc_hi_vis_vest`、`npc_toolbelt_pouch`（共 129 OBJ，character 组 30 个）；`CrewActor` 按岗位换装+配色 |
+| 一眼分辨六个角色 | 用户要能分辨；纯换名不够 | 你=橙帽+奶白衫+青绿背带裤（Stage 第三人称 rig 单独 intern 调色）；阿岚=原版奶油帽+橙衫+青绿背带裤；老轨=橙安全帽+深青制服+工具袋；大副=白安全帽+奶白衫+深青裤+金肩章；老周=黄安全帽+橙色高可视背心+青绿裤；船长=白顶帽+深青帽檐/领口+金帽徽/金肩章+奶白衫+深青裤 |
+| 现场站位，不只站图鉴 | 用户强调“现场模型” | `Stage` 在 bridge/bridge-fixed/bridge-photo/bridge-third 生成老轨（左前）、大副（右后）、船长（中后）三名现场模型；corridor 生成老周（前左）、阿岚（后右）；角色图鉴 `stage` 视图六人列队（你+五名 NPC）。酒馆/走廊/标题/港口等其他视图不强行塞人，避免挡镜头。 |
+| 头顶名字 + 后面的职位 | 用户明确要求 | 每名在场角色 `labelAnchor` 系在头顶（rig 本地 z2.18）；`Stage.getCrewLabelData` 投影到 NDC，`main.updateCrewLabels` 输出胶囊 DOM：`<b>名字</b><span style=角色色>职位</span>`，如「老轨 [轮机长]」「大副 [甲板部负责人]」「老周 [水手长]」「阿岚 [值班水手]」「船长 [全船总指挥]」「你 [实习水手]」。第三人称（third）时显示「你」。照片模式/工作台/标题/结算隐藏；名牌 `pointer-events:none` 不挡触控。 |
+| 联机可复用契约 | 用户说后续联机也要这样 | `CrewActor(lib, materials, roleId)` 无单机状态；`ROLE_TAGS/CREW_ROLE_IDS/ROLES` 共用；未来只把远端条目附在 `getCrewLabelData()` 并实例化同款 `CrewActor`，网络实现不在本轮。 |

@@ -1724,6 +1724,90 @@
       "vertices": 1280,
       "triangles": 2580,
       "bytes": 113226
+    },
+    {
+      "id": "npc_captain_visor",
+      "group": "character",
+      "color": "dash_navy",
+      "file": "npc_captain_visor.obj",
+      "dims": [
+        0.62,
+        0.332,
+        0.1245
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 9218
+    },
+    {
+      "id": "npc_captain_braid",
+      "group": "character",
+      "color": "accent",
+      "file": "npc_captain_braid.obj",
+      "dims": [
+        0.768,
+        0.771,
+        0.145
+      ],
+      "vertices": 647,
+      "triangles": 1294,
+      "bytes": 54562
+    },
+    {
+      "id": "npc_epaulettes",
+      "group": "character",
+      "color": "accent",
+      "file": "npc_epaulettes.obj",
+      "dims": [
+        0.84,
+        0.16,
+        0.0845
+      ],
+      "vertices": 382,
+      "triangles": 756,
+      "bytes": 31190
+    },
+    {
+      "id": "npc_safety_helmet",
+      "group": "character",
+      "color": "container_yellow",
+      "file": "npc_safety_helmet.obj",
+      "dims": [
+        0.91,
+        0.91,
+        0.5848
+      ],
+      "vertices": 578,
+      "triangles": 1152,
+      "bytes": 49225
+    },
+    {
+      "id": "npc_hi_vis_vest",
+      "group": "character",
+      "color": "hull_orange",
+      "file": "npc_hi_vis_vest.obj",
+      "dims": [
+        0.57,
+        0.534,
+        0.5
+      ],
+      "vertices": 576,
+      "triangles": 1136,
+      "bytes": 44394
+    },
+    {
+      "id": "npc_toolbelt_pouch",
+      "group": "character",
+      "color": "wood_warm",
+      "file": "npc_toolbelt_pouch.obj",
+      "dims": [
+        0.19,
+        0.27,
+        0.235
+      ],
+      "vertices": 128,
+      "triangles": 248,
+      "bytes": 9291
     }
   ]
 }

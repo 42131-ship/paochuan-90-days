@@ -7,6 +7,7 @@ import { RIG, LIMITS } from './rigMath.js';
 import { ActionStation } from './actions.js';
 import { Work3DStation } from './work3d.js';
 import { GameAudio } from './audioscape.js';
+import { ROLE_TAGS, CREW_ROLE_IDS } from './crew.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -39,6 +40,40 @@ function initRoleBoard() {
       + `<div class="role-block"><b>职责</b><ul>${r.duties.map((d) => `<li>${d}</li>`).join('')}</ul></div>`
       + `<div class="role-block authority"><b>权限边界</b><p>${r.authority}</p></div></article>`;
   }).join('');
+}
+
+function initCrewLabels() {
+  const layer = $('crewLabels'); if (!layer) return;
+  layer.innerHTML = ''; state._crewTags = new Map();
+  for (const roleId of ['intern', ...CREW_ROLE_IDS]) {
+    const r = ROLES[roleId]; if (!r) continue;
+    const el = document.createElement('div');
+    el.className = 'crew-tag hidden'; el.dataset.role = roleId; el.style.setProperty('--role-color', r.color);
+    el.innerHTML = `<b class="crew-name">${roleId === 'intern' ? '你' : r.name}</b><span class="crew-role">${ROLE_TAGS[roleId]}</span>`;
+    layer.appendChild(el); state._crewTags.set(roleId, el);
+  }
+}
+
+// v0.8: project 3D crew head anchors to screen-space "名字 + 职位" tags.
+// Same contract is ready for future multiplayer avatars: remote crew can be
+// appended to Stage.getCrewLabelData() with { roleId, name, nx, ny, visible }.
+function updateCrewLabels() {
+  const layer = $('crewLabels'); if (!layer) return;
+  const hide = state.mode !== 'play' || state.workOpen || state.cameraMode === 'photo' || !state.stage?.getCrewLabelData;
+  layer.classList.toggle('hidden', hide);
+  if (hide) return;
+  const rect = layer.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) return;
+  const data = state.stage.getCrewLabelData(); const seen = new Set();
+  for (const d of data) {
+    const el = state._crewTags?.get(d.roleId); if (!el) continue;
+    seen.add(d.roleId);
+    if (!d.visible) { el.classList.add('hidden'); continue; }
+    el.classList.remove('hidden');
+    el.style.left = `${(d.nx * rect.width).toFixed(1)}px`;
+    el.style.top = `${(d.ny * rect.height).toFixed(1)}px`;
+  }
+  for (const [roleId, el] of state._crewTags || []) if (!seen.has(roleId)) el.classList.add('hidden');
 }
 
 const state = {
@@ -128,6 +163,7 @@ async function boot() {
     }
     bindUI();
     initRoleBoard();
+    initCrewLabels();
     $('btnSound').addEventListener('click', toggleSound);
     updateSoundButton();
     resize();
@@ -265,7 +301,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.7`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.8`;
     }
   } catch { /* localStorage may be unavailable */ }
 }
@@ -845,7 +881,7 @@ function setGalleryTab(tab) {
     bridge: ['P0 主空间 · 驾驶台', '圆润大表盘、粗拨杆、橙色舵轮、警示灯、咖啡杯与暖色顶灯；A 层仪表随船轻晃，B 层 HUD 钉屏不晃。', `bridge · ${triFor('bridge').toLocaleString()} 个三角面 · 14 个 Sculta OBJ · 6.8 × 6.0 × 2.95 m`],
     corridor: ['P0 连接空间 · 走廊', '奶油下墙 + 薄荷上墙、珊瑚色舱门、青色扶手与圆舷窗；所有物件来自同一色板与圆角语言。', `corridor · ${triFor('corridor').toLocaleString()} 个三角面 · 11 个 Sculta OBJ · 1.7 × 8.0 × 2.45 m`],
     cabin: ['P0 生活空间 · 宿舍', '铺位、木桌、圆窗、豆芽盆、泡面、家人照片与橙色海报；汇款/生活感反哺心理 SAN 的落点。', `cabin · ${triFor('cabin').toLocaleString()} 个三角面 · 16 个 Sculta OBJ · 4.2 × 4.1 × 2.35 m`],
-    character: ['阿岚 · 刚性分段骨骼与受约束步态', 'Q 版圆润船员，头大身短、短手短脚。Idle / Walk / Carry 三态；髋 ±16°、膝仅向后 24°、摆臂 ±12.5°，脚踝反向找平。', '21 个角色/道具部件 · Sculta Rattle 建模 · 无软蒙皮权重'],
+    character: ['六名船员 · 同款刚性分段骨架与岗位外观', '你（橙帽奶白衫·实习水手）、阿岚（奶油帽橙衫·值班水手）、老轨（橙安全帽+工具袋·轮机长）、大副（白安全帽+金肩章·甲板部负责人）、老周（黄安全帽+橙背心·水手长）、船长（白帽金徽+金肩章·全船总指挥）。同一套 Q 版 Sculta 身体骨架，无软蒙皮；头顶始终显示名字+职位。', '129 个 Sculta OBJ · 角色/装备 30 个 · Idle/Walk/Carry 三态限位不变'],
   }[tab];
   $('galleryInfo').innerHTML = `<b>${info[0]}</b>${info[1]}<small>${info[2]}</small>`;
 }
@@ -1107,6 +1143,7 @@ function frame(nowMs) {
     // The workstation covers the 3D view in this P0 slice; keep the frozen
     // Three frame behind it instead of burning GPU on an invisible render.
     if (state.stage && !state.workOpen) state.stage.update(dt, now, params);
+    updateCrewLabels();
   } catch (err) {
     console.error(err);
     fatal(`运行错误：${err.message}`);

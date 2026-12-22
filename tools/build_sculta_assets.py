@@ -761,7 +761,42 @@ WORK3D = [
 ]
 
 
-ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D
+# v0.8 crew role accessories: every named crew member is a complete Sculta
+# rigid-segment character (reusing the char_* body parts with role palettes)
+# plus these Sculta-authored costume pieces. Group "character" keeps them out
+# of the main stage groups; CrewActor instances them per role.
+NPC = [
+    asset("npc_captain_visor", "character", "dash_navy", chain(
+        S("round_box", [0.62, 0.34, 0.055, 0.025], (0, 0.40, 0.635), rot=(-14, 0, 0), seg=16),
+    ), note="船长白色大檐帽的深青帽檐（挂到头部组，替换原帽带）"),
+    asset("npc_captain_braid", "character", "accent", chain(
+        S("torus", [0.348, 0.036], (0, 0, 0.615), seg=32),
+        S("sphere", [0.06], (0, 0.36, 0.655), scale=(1.0, 0.45, 1.15), seg=20),
+    ), note="船长帽金色帽箍+正面帽徽"),
+    asset("npc_epaulettes", "character", "accent", chain(
+        S("round_box", [0.24, 0.16, 0.045, 0.018], (-0.30, 0.02, 0.565), seg=16),
+        S("round_box", [0.24, 0.16, 0.045, 0.018], (0.30, 0.02, 0.565), seg=16),
+        S("sphere", [0.027], (-0.30, 0.02, 0.60), seg=14),
+        S("sphere", [0.027], (0.30, 0.02, 0.60), seg=14),
+    ), note="高级船员肩章：船长与大副共用，挂到躯干组"),
+    asset("npc_safety_helmet", "character", "container_yellow", chain(
+        S("sphere", [0.43], (0, 0, 0.73), scale=(1.03, 1.0, 0.68), seg=32),
+        S("cylinder", [0.455, 0.06], (0, 0, 0.665), seg=32),
+        S("round_box", [0.12, 0.44, 0.08, 0.035], (0, 0, 0.925), seg=16),
+    ), note="安全帽：老轨/大副/老周共用几何，运行时按岗位换成橙/白/黄材质"),
+    asset("npc_hi_vis_vest", "character", "hull_orange", chain(
+        S("round_box", [0.50, 0.07, 0.50, 0.030], (0, 0.232, 0.34), seg=20),
+        S("round_box", [0.50, 0.07, 0.50, 0.030], (0, -0.232, 0.34), seg=20),
+        S("round_box", [0.06, 0.36, 0.10, 0.025], (-0.255, 0, 0.46), seg=16),
+        S("round_box", [0.06, 0.36, 0.10, 0.025], (0.255, 0, 0.46), seg=16),
+    ), note="水手长橙色高可视背心，挂到躯干组"),
+    asset("npc_toolbelt_pouch", "character", "wood_warm", chain(
+        S("round_box", [0.19, 0.14, 0.16, 0.045], (0.265, 0.13, 0.26), seg=16),
+        S("box", [0.07, 0.20, 0.05], (0.265, 0.03, 0.39)),
+    ), note="轮机长腰侧工具袋，挂到躯干组"),
+]
+
+ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC
 
 
 def spec_hash(a):

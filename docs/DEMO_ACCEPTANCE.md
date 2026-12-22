@@ -1,7 +1,7 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v0.7（手机横屏 + 现场警报 + 真实手势 + 4 项 Sculta 3D 工位 + 零资源 WebAudio 音效 + 六岗位职责链与岗位职责板）** · 8 节拍 / 8 项工作 / 单机 · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
+范围：`demo/` 静态 H5 原型 **v0.8（手机横屏 + 现场警报 + 真实手势 + 4 项 Sculta 3D 工位 + 零资源 WebAudio + 六岗位职责链 + 六名同画风 3D 船员与头顶名字/职位名牌）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
 ## 1. 本轮用户纠偏与硬规则
 
@@ -30,6 +30,8 @@
 **v0.6 追加调研（先于写音效代码）**：`KilledByAPixel/ZzFX`（`AudioContext.createBuffer`/`createBufferSource`/`createGain` 纯代码合成，无资源短音效；不照搬逐样本大缓冲，改用振荡器+噪声节点实时合成）、`chr15m/jsfxr`（波形/频率滑变/包络设计；偏 8-bit，全用会假且不引库）、`goldfire/howler.js`、`Tonejs/Tone.js`（成熟库的超集，仅借首次手势解锁/master mute/切页暂停约定）。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.6 条目。
 
 **v0.7 追加调研（先于改岗位职责）**：`Space-Wizards/space-station-14`（Captain/ChiefEngineer 岗位 YAML：description、supervisors、accessGroups、startingGear、职责描述本地化）、`tgstation/tgstation`（`job_types/captain.dm` 的职责描述/supervisors/departments/job_flags）、`goonstation/goonstation`（`job_parent.dm` 的 requires_supervisor_job/ID卡权限、`jobs_command.dm` 的 Captain access_string/slot_card）。结论：岗位是数据实体，职责/上级/权限边界必须显式；任务带派工→执行→带班旁站→验收链；实习生只在授权旁站下协助，不代盖船长章；个人休息不派工不占考核。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.7 条目。
+
+**v0.8 追加调研（先于写船员模型/名牌）**：`mrdoob/three.js` `examples/jsm/renderers/CSS2DRenderer.js`（raw 7,971B：世界矩阵→相机投影→NDC→DOM，`visible = z in [-1,1]`，translate(-center%)；自写轻量投影，不引库）、`pmndrs/drei` README（屏幕空间/HTML overlay 是角色名牌常规方式；不引 React）、`mozilla/hubs` README（在线 3D 协作客户端，avatar/身份跨端统一）。取舍：六人共用 Sculta 刚体身体+岗位装备/配色；头顶 DOM 胶囊「名字+职位」；`CrewActor`+`getCrewLabelData()` 留作联机远端玩家复用。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.8 条目。
 
 ## 2. 资产口径（延续）
 
@@ -82,7 +84,7 @@
 - **环境底噪**：`startAmbient` 在 `startRun` 调用；棕噪声过 340Hz 低通 + 55Hz 正弦 + 82.41Hz 三角波，极低音量；进入工作台 `setDuck(true)` 目标电平降为 32%；关闭工作台恢复；结算/标题/图鉴停；HUD 静音时拆除环境节点，取消静音后在 play 中重建。
 - **HUD 静音开关**：`#btnSound` 位于 HUD 右上（与 🎥、☰ 同区，不压警报栏）。点击 `toggleSound()`：`audio.toggleMuted()` → `master.gain.value=0`、停所有活动循环并拆环境节点，写 `localStorage['pc90-muted-v1']='1'`，按钮变 🔇、`aria-pressed='true'`、`aria-label='开启音效'`；再点恢复 `master=0.82`/重建环境/写 `'0'`/按钮 🔊/`aria-pressed='false'`。静音期间 `sfx()` 只累加 `mutedEvents` 并返回 false，**不创建任何 WebAudio 声部**。
 - **动作声部映射（17 类短音 + 2 类循环）**：见 [`demo/README.md`](../demo/README.md) 的 v0.6 音效节；`ActionStation` 与 `Work3DStation` 均接收 `onSound` 回调，由 `main.js:handleActionSound` 分派短音与 `water/horn` 循环。所有音频异常被隔离（audio 失败不影响手势/结算）。
-- **自动化实测（`actions-smoke.mjs`，v0.6 时 39/39、v0.7 现 41/41，Edge headless + Swiftshader，真实 CDP 触摸）**：
+- **自动化实测（`actions-smoke.mjs`，v0.6 时 39/39、v0.7 时 41/41、v0.8 现 43/43，Edge headless + Swiftshader，真实 CDP 触摸）**：
   - 首次点击开始后：`{supported:true, unlocked:true, running:true, ambient:true, total:1, aria:'false', text:'🔊', ui:1}`。
   - 点击 HUD 静音后：`{muted:true, gain:0, aria:'true', text:'🔇', before:3, after:3, mutedEvents:1, ambient:false, loops:0, stored:'1'}`。
   - 再点取消静音：`{muted:false, gain:0.81999999, aria:'false', text:'🔊', ambient:true, stored:'0'}`。
@@ -125,6 +127,45 @@
   - 真实点击 HUD 岗位板：`{visible:true,cards:6,roles:[intern,chiefEngineer,chiefMate,bosun,ratedSeafarer,captain],footer:true,scrollH:342,clientH:342}`，返回后隐藏。
   - 8 拍逐拍读取 `#alertDuty + #wsDutyChain` 文本：全部命中预期岗位/部门/角色/验收词；泡面、洗脸两拍只显示个人休息、无派工箭头/无验收；值班交接拍教练含「值班交接章」且不含「拿起船长章」。
 
+## 2f. v0.8 六名船员 3D 现场模型与头顶「名字 + 职位」名牌验收
+
+**模型资产**
+
+- `tools/build_sculta_assets.py` 新增 `NPC` 6 件（全部 `sculta_compose` 建模、`sculta_inspect solid_check_passed=True`）：`npc_captain_visor`（船长深青帽檐，挂头部）、`npc_captain_braid`（金色帽箍+帽徽）、`npc_epaulettes`（船长/大副金肩章，挂躯干）、`npc_safety_helmet`（通用安全帽：老轨橙/大副白/老周黄，运行时克隆材质换色）、`npc_hi_vis_vest`（老周橙色高可视背心）、`npc_toolbelt_pouch`（老轨木色工具袋）。
+- 全库 **129 个 Sculta OBJ / 101,300 三角面 / 4,040,584 B（约 3.85 MiB）**；`character` 组由 24→30（含新 NPC 装备），`work3d` 仍 32。
+- `demo/src/crew.js`：`CrewActor(lib, baseMaterials, roleId)` 用 `CharacterRig` 同一套刚体 `char_*` 骨架（无软蒙皮/无自由布娃娃）实例化每名 NPC，`crewMaterials` 以岗位调色板重映射材质键；`_addRoleCostume` 挂岗位装备并隐藏原帽子（船长保留白帽体改挂帽檐/帽徽）。`ROLE_TAGS` 提供头顶职位短标签。
+- 六人辨识：
+  - **你（intern，第三人称头像）**：`cream→hull_orange`（橙帽）、`shirt→container_cream`（奶白衫）、`overalls→trim_teal`、`accent→container_yellow`；与阿岚原版区分，`Stage.rig = new CharacterRig(lib, crewMaterials(materials,'intern'))`。
+  - **阿岚（ratedSeafarer）**：不覆盖调色板，保留 Sculta 奶油帽+橙帽带/橙袖+青绿背带裤。
+  - **老轨（chiefEngineer）**：橙安全帽（`helmet-chiefEngineer`）+深青衬衫/长裤+工具袋。
+  - **大副（chiefMate）**：白安全帽+金色肩章+奶白衫+深青裤。
+  - **老周（bosun）**：黄安全帽+橙色高可视背心+青绿裤。
+  - **船长（captain）**：白顶帽体+深青帽檐+金帽箍/帽徽+金肩章+奶白衫+深青裤。
+
+**现场站位（主 Stage.scene，非图鉴独享）**
+
+- `Stage._layoutCrew(viewName)`：`bridge/bridge-fixed/bridge-photo/bridge-third` 显示 3 人：老轨（左前 `x=-2.18,y=.62`, yaw π+.32, scale .80，面向镜头略朝中）、大副（右后 `x=1.05,y=1.75`, yaw π-.22, scale .78，位于警报栏左侧不遮挡）、船长（中后 `x=0,y=2.18`, yaw π, scale .78，在控制台后可见头部/帽/上半身）；`corridor` 显示老周（前左 x=-.42,y=.15,yaw π+.16,scale.72）与阿岚（后右 x=.42,y=1.45,yaw π-.16,scale.72，适配 1.7m 窄走廊，不穿墙）；`stage`（角色图鉴）六人列队（你前景大 + 五 NPC 后排）。其他视图隐藏。NPC 每帧 `rig.update(dt,'idle')` 有轻微待机呼吸/摇摆。
+- 实拍目视：驾驶台 3 人（老轨橙帽左前、大副白帽中右、船长白顶帽金徽中后）全部可见且名牌不被警报遮挡；走廊老周/阿岚全身可见不穿墙；图鉴六人全部入镜（你橙帽奶白衫、老轨橙帽、大副白帽、船长白帽金扣、老周黄帽橙背心、阿岚奶油帽橙衫）。
+
+**头顶名字 + 职位标签**
+
+- `CrewActor.labelAnchor`（rig 本地 z=2.18，随骨骼 root .92 缩放）与 `Stage.playerLabelAnchor`；`Stage.getCrewLabelData()` 对每个 visible actor `getWorldPosition` → `camera.project` → `{roleId,name,tag,nx,ny,visible}`（`visible = z∈(-1,1) 且 |ndc.x|<1.12, |ndc.y|<1.16`）；第三人称或 `stage` 视图追加 `intern`（名字「你」）。
+- `main.js:initCrewLabels/updateCrewLabels`：为 `intern + CREW_ROLE_IDS` 建 `.crew-tag` DOM（`<b class=crew-name>名字</b><span class=crew-role style=--role-color>职位</span>`）；每帧把标签定位到 `nx*rect.width, ny*rect.height`，`transform:translate(-50%,-100%)` 悬在头顶；`.crew-tag::after` 小三角指向角色；`pointer-events:none`；`#hud.photo .crew-labels` 隐藏，`workOpen`/非 play 也隐藏。
+- 名牌映射：`你→实习水手`、`老轨→轮机长`、`大副→甲板部负责人`、`老周→水手长`、`阿岚→值班水手`、`船长→全船总指挥`，各带 `ROLES[roleId].color` 职位底色。驾驶台三名牌 + 第三人称玩家名牌实拍见 `p0-alert-rail.jpg`；走廊两名牌实拍见 `p0-crew-corridor.jpg`；角色图鉴实拍见 `p0-crew-gallery.jpg`。
+
+**联机复用边界（本轮不实现网络）**
+
+- `CrewActor(lib,materials,roleId)` 无单机状态；`crewMaterials`/`ROLE_TAGS`/`CREW_ROLE_IDS` 纯数据；`Stage.getCrewLabelData()` 返回数组可以追加远端条目 `{roleId, name: 远端昵称, tag: ROLE_TAGS[roleId], nx, ny, visible}`。远端玩家只需遵循同一 ROLES 岗位与 `CrewActor` 工厂即可保证画风、体型、头顶名字+职位一致。
+- 尚未实现：WebSocket/服务器权威同步、远端玩家移动插值、名牌防冒名/审核、房间/匹配；这些不伪装成已落地。
+
+**自动化证据（v0.8）**
+
+- `browser-smoke.mjs` **44/44 通过**（新增第 44 项）：切第三人称后 `playerVisible=true, cameraMode='third'`，可见名牌含 `intern/你/实习水手`、`chiefEngineer/老轨/轮机长`、`chiefMate/大副/甲板部负责人`、`captain/船长/全船总指挥`；无 console error。
+- `actions-smoke.mjs` **43/43 通过**（新增两项）：
+  - 驾驶台：`npcCount=5, allRigged=true`，visible=[chiefEngineer,chiefMate,captain]，名牌三项文字/坐标均有效，`captainVisor/engineerHelmet/bosunVest` 均存在。
+  - 夜班洗脸拍进入走廊前：`view='corridor'`，visible=[bosun,ratedSeafarer]，名牌 `{老周,水手长}`、`{阿岚,值班水手}`，其余 3 人隐藏。
+- `game.test.mjs`（规则/六岗）与 `rig.test.mjs`（38,262 断言）继续通过。
+
 ## 3. 新交互流程与防绕过
 
 1. **现场警报**：班次走到 `alertAt` 时 `session.taskActive=true`、班次计时冻结；`syncAlert()` 在右上角显示卡片（现场警报标签 / 标题 / 现场情况 / 需要动作 / 点按开工·亲手处理）。不弹居中模态，不出现 A/B 选项。
@@ -161,7 +202,7 @@
 - 混合（前 3 项 good，余 rough）：考核 **+3** → ¥6,740；未知 quality 降级按 rough 处理（第一项 rough + 其余 good → 5）。
 - 用餐拍场景 `cabin`，下一拍回 `bridge`；`skip()` 未触发警报时只把警报提前且返回 false；任务未完成时 `skip()` 持续 false；完成后才能进入下一拍；计时在任务挂起时冻结；状态 0–100。
 
-### 5.2 横屏布局/输入生命周期 `node demo/tests/browser-smoke.mjs`（43/43 通过）
+### 5.2 横屏布局/输入生命周期 `node demo/tests/browser-smoke.mjs`（44/44 通过）
 
 环境：Microsoft Edge headless（Chromium SwiftShader WebGL），CDP 模拟 844×390 DPR1.5 触摸手机；另切 390×844 / 915×412 / 896×414。全部真实坐标点击先过 `elementFromPoint` 防遮挡校验；手势用真实 `Input.dispatchTouchEvent`。
 
@@ -179,7 +220,7 @@
 11. 进入下一拍：出现不同工作警报「应急舵机失压 / 转动手轮，建立应急油压」，仍无选项。
 12. 915×412 与 896×414 视口不溢出、警报卡在视口内；无 console error。
 
-### 5.3 八项动作 + 音效 + 岗位职责全流程 `node demo/tests/actions-smoke.mjs`（41/41 通过）
+### 5.3 八项动作 + 音效 + 岗位职责 + 3D 船员名牌全流程 `node demo/tests/actions-smoke.mjs`（43/43 通过）
 
 用真实 CDP touchStart / touchMove / touchEnd 逐项完成：
 
@@ -195,15 +236,18 @@
 | 8 | 汽笛离泊 | hold 1.5s | 6 | 56 / 47 / 94 |
 
 - 每项都检查：工作台 2 个步骤、0 个 `.option-btn`、开始前 actions=0；完成后 percent=100%、quality=good，**但收工前 session.actions 仍为 i**；收工后才变 i+1 且统计精确等于上表；skip 仅在该项完成后推进到下一拍。
-- 3D 手轮实测（`actions-smoke` 走真实触摸+相机投影）：舵机与排污阀由 `workEngine===work3d`、`state.kind==='wheel'` 驱动，分别顺时针 2.0 / 1.5 圈，真实手势均一次 quality=good、percent=100%，收工前无奖励，收工后统计精确；`actions-smoke` 日志摘要 41/41 通过（含 v0.6 音效四项 + v0.7 岗位两项）。驱动端细测 waste=0、rotation 精确到 12.56637 / 9.42478。
+- 3D 手轮实测（`actions-smoke` 走真实触摸+相机投影）：舵机与排污阀由 `workEngine===work3d`、`state.kind==='wheel'` 驱动，分别顺时针 2.0 / 1.5 圈，真实手势均一次 quality=good、percent=100%，收工前无奖励，收工后统计精确；`actions-smoke` 日志摘要 43/43 通过（含 v0.6 音效四项 + v0.7 岗位两项 + v0.8 3D 船员/名牌两项）。驱动端细测 waste=0、rotation 精确到 12.56637 / 9.42478。
 - v0.6 音效实测：4 项——首次手势解锁 AudioContext/环境启动/HUD🔊、HUD 静音（gain=0、阻断声部、停 ambient/loops、localStorage=1、aria 更新）、再次点击恢复（gain≈0.82、ambient=true、stored=0）、整局声部统计（270 次短声部、17 种均命中、water 循环2/horn循环1、结束 openLoops=0、结算 ambient=false）。详见 2d。
-- v0.7 岗位实测：`actions-smoke` 现为 **41/41**；新增 HUD 岗位板六卡无滚动检查与 8 拍职责链/个人休息分类检查，全部通过。`game.test.mjs` 岗位断言通过；具体见 2e。
+- v0.7/v0.8 实测：`actions-smoke` 现为 **43/43**；岗位板六卡无滚动 + 8 拍职责链（41/41 基础），再加驾驶台 3 名 3D 船员/头顶名牌/装备与走廊老周/阿岚实拍视野（43/43）；`browser-smoke` 44/44 新增第三人称玩家 `你/实习水手` 名牌与 intern 独立外观。`game.test.mjs` 岗位断言通过；具体见 2e/2f。
 - 3D 维护扫刷实测（`actions-smoke` 走真实触摸+相机投影）：钢丝刷一趟横扫 6 行 → 3D 面板锈点 184/184 全部清除，自动进 paint 阶段并换成 Sculta 漆刷，`wastedScrub=3588`；漆刷 7 行 → 702/702 点全覆盖、`overspray=0`、quality=good、Three 面板变湿亮高光。
 - 最终：8/8 good、考核 6、薪津 ¥7,280、通过、结算可见、日志卡 1080×1920、8 条动手记录全部 `:good`、PNG blob 有效；点「再跑一条船期」后工作台复位为全新未完成的绑扎任务（`completed=false, next=0, tension=0, actions=0, assessment=0`，防重玩沿用上一局完成态）；无 console error。
 - 说明：SwiftShader 软件渲染下 2D/3D 动作全流程耗时数分钟，属于测试环境性能特征；工作台打开时已冻结主 Stage 的 Three 渲染，仅 `Work3DStation` 按当前动作渲染，仍待真机 GPU 性能验收与进一步按需重绘优化。
 
-## 6. 实拍证据（32 张，均位于 `docs/assets/demo/`）
+## 6. 实拍证据（34 张，均位于 `docs/assets/demo/`）
 
+- **v0.8 3D 船员现场（驾驶台）**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v0.8 更新：老轨左前橙帽、大副中右白帽金肩章、船长相隔控制台中后白顶帽金徽；头顶胶囊名牌分别显示名字+职位；警报压力仍清楚）。
+- **v0.8 3D 船员现场（走廊）**：[`p0-crew-corridor.jpg`](assets/demo/p0-crew-corridor.jpg)（老周前左黄帽橙背心+「老周｜水手长」，阿岚后右奶油帽橙衫+「阿岚｜值班水手」；不再穿墙/悬浮）。
+- **v0.8 六名船员图鉴**：[`p0-crew-gallery.jpg`](assets/demo/p0-crew-gallery.jpg)（角色图鉴：你橙帽奶白衫前景 + 老轨橙帽、大副白帽、船长白帽金扣、老周黄帽橙背心、阿岚奶油帽橙衫后排；同一套 Sculta 刚体骨架/画风）。
 - **六岗位职责板**：[`p0-role-board.jpg`](assets/demo/p0-role-board.jpg)（v0.7 新增：你/老轨/大副/老周/阿岚/船长六张卡，每岗职责+权限边界+上级，844×390 无滚动；页脚区分岗位工作与个人休息）。
 - **现场警报**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v0.7 更新：HUD 右上 📋/🔊/🎥/☰ 四按钮；警报含「老周」喊话与岗位职责链「派工 大副→执行 你·实习水手→带班/旁站 老周·水手长→验收 大副」；底栏禁用跳过）。
 - **Sculta 3D 绑扎**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（v0.7 更新：3D 货箱/导环/缠带轴/棘轮 + 工作站职责芯片栏）→ [`p0-work-lashing-route.jpg`](assets/demo/p0-work-lashing-route.jpg)（绑带链节铺过两个 3D 导环、棘轮手柄待命、32%）→ [`p0-work-lashing-done.jpg`](assets/demo/p0-work-lashing-done.jpg)（手柄拉满、货箱停稳、100%、绿色横幅）。
@@ -220,7 +264,7 @@
 ## 7. 尚未验证 / 下一步
 
 - **4 项主工作已完成 Sculta 3D 工位**：绑扎、除锈→刷漆、应急舵机、油水分离器由 `Work3DStation` 渲染真实 Sculta 模型（货箱/导环/棘轮/绑带链节/护栏底板/钢丝刷/漆刷、舵机台/橙手轮/表盘/指针/状态灯、分离器机柜/红手轮/表盘/电子屏），带 Three 光照/阴影/透视；工具/手轮随手指刚体移动或旋转，**暂无独立船员手部骨骼动画**，锈/漆/电子屏为动态贴图材质而非独立几何；其余 4 项（值班交接章、泡面注水、冷水冲脸、汽笛）仍是 Canvas2D 真实手势特写，后续可继续升级为 Sculta 3D 工位。
-- **岗位职责已数据化/可见，但 NPC 现场形体仍有限**：六岗职责/权限/上级、任务四段职责链、岗位板、日志[岗位]/[个人]均已落地；老轨/大副/老周/阿岚/船长目前主要通过警报、教练栏、广播、岗位板与验收徽章出现，只有阿岚有 3D 模型/步态/搬运动作，老周/大副/老轨/船长尚无独立现场模型、对讲头像或带班镜头。下一步可给 NPC 加现场站位/头像/对讲反馈与不同岗位的制服/道具。
+- **六名船员已有同画风 3D 现场模型+名牌，但未进工位近景或联机**：驾驶台老轨/大副/船长、走廊老周/阿岚、角色图鉴六人均已实拍；全员同一套 Sculta 刚体骨架+岗位装备/调色，不是单独只给阿岚。边界：NPC 目前只做 Idle 待机，未进入四个 3D 工位特写现场（工位仍是工具/手轮/面板）、没有指向/交底/交接微动作或对讲头像；未来联机的模型工厂 `CrewActor` 与名牌数据契约已留好，但 WebSocket 同步、远端玩家身份防冒名/昵称审核、房间匹配尚未实现。
 - **真机**：iOS/Android WebView、bilibilitoy/TapTap 触摸精度、帧率与发热；当前只在 Edge headless 验收；Canvas 每帧重绘可在真机数据后做脏区/按需重绘优化。
 - **音频边界**：v0.6 已接入零资源 WebAudio 合成音效、环境底噪、Duck、静音持久化、连续水流/汽笛循环清理，并在 Edge headless 自动验证；**仍未做真机 iOS Safari/Android WebView 的首次手势解锁、静音键/蓝牙路由、音量平衡与人耳试听**；无 BGM/语音/外置音频文件。
 - **内容量和数值**：8 个任务为首轮真实动作样片，数值/质量阈值需试玩校准；终版 15 分钟节奏、完整 74 卡池、更多动作类型（阀门、消防、厨房、系解缆等）待后续。

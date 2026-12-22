@@ -159,6 +159,10 @@ try {
   await realClick('#btnRoleClose'); await sleep(160);
   const boardClosed = await evalJS("document.getElementById('roleBoard').classList.contains('hidden')");
   check('HUD crew duty board opens with six named role cards (duties + authority), fits landscape without scrolling, closes cleanly', board.visible && board.cards === 6 && JSON.stringify(board.roles) === JSON.stringify(['intern','chiefEngineer','chiefMate','bosun','ratedSeafarer','captain']) && board.names.every(Boolean) && board.scrollH <= board.clientH + 1 && board.footer && boardClosed, JSON.stringify(board));
+  await waitFor("document.querySelectorAll('.crew-tag:not(.hidden)').length >= 3", 4000);
+  const bridgeCrew = await evalJS("(()=>{const p=window.__poachuan;const st=p.state.stage;const tags=[...document.querySelectorAll('.crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent,x:e.style.left,y:e.style.top}));const npc=st.npcs;return {tags,npcCount:npc.size,visible:[...npc.values()].filter(a=>a.root.visible).map(a=>a.roleId),allRigged:[...npc.values()].every(a=>a.rig&&a.rig.parts.char_head_skin&&a.rig.root.visible),caps:{captainVisor:!!npc.get('captain').rig.head.getObjectByName('npc_captain_visor'),engineerHelmet:!!npc.get('chiefEngineer').rig.head.getObjectByName('helmet-chiefEngineer'),bosunVest:!!npc.get('bosun').rig.torso.getObjectByName('npc_hi_vis_vest')}};})()");
+  const bridgeTag = (r, n, t) => bridgeCrew.tags.some((x) => x.role === r && x.name === n && x.tag === t && parseFloat(x.x) > 0 && parseFloat(x.y) > 0);
+  check('bridge shows on-site Sculta 3D crew with overhead name + role tags (老轨轮机长/大副甲板部负责人/船长全船总指挥)', bridgeCrew.npcCount === 5 && bridgeCrew.allRigged && bridgeCrew.visible.includes('chiefEngineer') && bridgeCrew.visible.includes('chiefMate') && bridgeCrew.visible.includes('captain') && bridgeTag('chiefEngineer','老轨','轮机长') && bridgeTag('chiefMate','大副','甲板部负责人') && bridgeTag('captain','船长','全船总指挥') && bridgeCrew.caps.captainVisor && bridgeCrew.caps.engineerHelmet && bridgeCrew.caps.bosunVest, JSON.stringify(bridgeCrew));
   const kinds = ['lash_cargo', 'emergency_steer', 'handover_stamp', 'meal_pour', 'separator_valve', 'wash_face', 'rust_paint', 'port_horn'];
   const expectAssessment = [1, 2, 3, 3, 4, 4, 5, 6];
   const expectStats = [[51, 42, 73], [56, 45, 75], [58, 45, 77], [48, 43, 83], [53, 45, 84], [45, 44, 88], [53, 46, 91], [56, 47, 94]];
@@ -175,6 +179,10 @@ try {
   const dutyResults = [];
   for (let i = 0; i < kinds.length; i++) {
     const task = kinds[i];
+    if (task === 'wash_face') {
+      await waitFor("window.__poachuan.state.stage.view === 'corridor' && window.__poachuan.state.session.scene === 'corridor'", 4000);
+      await sleep(260);
+    }
     await openTask();
     const meta = await evalJS("({taskId:window.__poachuan.state.session.currentTask.id,kind:window.__poachuan.state.workEngine.state.kind,variant:window.__poachuan.state.workEngine.state.variant,steps:document.querySelectorAll('#wsSteps li').length,options:document.querySelectorAll('.option-btn').length,title:document.getElementById('wsTitle').textContent,beforeActions:window.__poachuan.state.session.actions.length,beforeDone:window.__poachuan.state.workEngine.completed})");
     check(`task ${i + 1} ${task}: on-site workbench with 2 steps and zero option buttons`, meta.taskId === task && meta.steps === 2 && meta.options === 0 && meta.beforeActions === i && meta.beforeDone === false, JSON.stringify({ kind: meta.kind, variant: meta.variant, title: meta.title }));
@@ -183,6 +191,11 @@ try {
     const isPersonal = task === 'meal_pour' || task === 'wash_face';
     const dutyOk = dutyExpect[task].every((k) => dutyText.includes(k)) && (isPersonal ? (!dutyText.includes('→') && !dutyText.includes('验收')) : (dutyText.includes('派工') && dutyText.includes('→'))) && (task !== 'handover_stamp' || (/值班交接章/.test(duty.coach) && !/拿起船长章/.test(duty.coach)));
     dutyResults.push({ task, pass: dutyOk, ws: duty.ws.replace(/\\s+/g, ' ').slice(0, 90) });
+    if (task === 'wash_face') {
+      const corridor = await evalJS("(()=>{const st=window.__poachuan.state.stage;const tags=[...document.querySelectorAll('.crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent}));return {view:st.view,visible:[...st.npcs.values()].filter(a=>a.root.visible).map(a=>a.roleId),tags};})()");
+      const okC = corridor.view === 'corridor' && JSON.stringify([...corridor.visible].sort()) === JSON.stringify(['bosun','ratedSeafarer']) && corridor.tags.some((x) => x.role === 'bosun' && x.name === '老周' && x.tag === '水手长') && corridor.tags.some((x) => x.role === 'ratedSeafarer' && x.name === '阿岚' && x.tag === '值班水手');
+      dutyResults.push({ task: 'corridor-crew', pass: okC, detail: corridor });
+    }
     let ok = false;
     if (task === 'lash_cargo') ok = await lash();
     else if (task === 'emergency_steer' || task === 'separator_valve') ok = await wheel();
@@ -212,7 +225,9 @@ try {
   fs.writeFileSync(path.join(SHOTS, 'actions-log-card.png'), Buffer.from(dataUrl.split(',')[1], 'base64'));
   const aud = await evalJS("(()=>{const a=window.__poachuan.state.audio;const need=['ui','alert','hook','ratchet','lock','scratch','paint','stageSwap','wheelTick','wheelReverse','stampUp','stampThud','bubble','ripple','hornSteam','collect','success'];return {total:a.totalVoices,active:a.activeVoices,counts:a.sfxCounts,loops:a.loopStarts,missing:need.filter(k=>!(a.sfxCounts[k]>0)),ambient:a.ambientActive,openLoops:a.activeLoops(),supported:a.supported};})()");
   check('all 8 actions trigger distinct synthesized sounds (hook/ratchet/scratch/paint/wheel/water/horn/stamp/Chimes); loops cleaned up', aud.supported && aud.missing.length === 0 && aud.total >= 50 && aud.loops.water >= 2 && aud.loops.horn >= 1 && aud.openLoops === 0 && aud.ambient === false, JSON.stringify({ total: aud.total, loops: aud.loops, missing: aud.missing, openLoops: aud.openLoops, counts: aud.counts }));
-  check('all 8 beats display their duty chain in alert + workstation: dispatcher/executor/on-site/verifier or explicit personal-rest label', dutyResults.every((r) => r.pass), JSON.stringify(dutyResults.filter((r) => !r.pass)));
+  check('all 8 beats display their duty chain in alert + workstation: dispatcher/executor/on-site/verifier or explicit personal-rest label', dutyResults.filter((r) => r.task !== 'corridor-crew').every((r) => r.pass), JSON.stringify(dutyResults.filter((r) => r.task !== 'corridor-crew' && !r.pass)));
+  const corridorCrew = dutyResults.find((r) => r.task === 'corridor-crew');
+  check('corridor shows on-site Sculta 3D bosun + rated seafarer with overhead name + role tags (老周水手长/阿岚值班水手)', !!corridorCrew && corridorCrew.pass, JSON.stringify(corridorCrew?.detail || {}));
   // Replay hygiene: "再跑一条船期" must hand back a fresh, unfinished lashing task.
   await realClick('#btnRunAgain');
   await waitFor("window.__poachuan.state.mode === 'play' && window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 10000);

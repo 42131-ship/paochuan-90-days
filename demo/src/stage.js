@@ -1,12 +1,36 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { createModel } from './assets.js';
 import { CharacterRig } from './character.js';
+import { CrewActor, crewMaterials, CREW_ROLE_IDS, ROLE_TAGS } from './crew.js';
+import { ROLES } from './game.js';
 import { SkyDome, Ocean, Rain, moodColors } from './environment.js';
 import { RIG } from './rigMath.js';
 
 // World coordinates are Y-up. Sculta assets keep their native Z-up frames
 // under `worldRoot`, which is rotated -90° about X.
 const toWorld = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+// On-site crew placement in Sculta local coordinates (X right, Y depth, Z up).
+// Names + roles are projected to DOM tags by main.js: name first, then role.
+const CREW_LAYOUTS = {
+  bridge: [
+    { role: 'chiefEngineer', x: -2.18, y: 0.62, z: 0, yaw: Math.PI + 0.32, scale: 0.80 },
+    { role: 'chiefMate', x: 1.05, y: 1.75, z: 0, yaw: Math.PI - 0.22, scale: 0.78 },
+    { role: 'captain', x: 0.0, y: 2.18, z: 0, yaw: Math.PI, scale: 0.78 },
+  ],
+  corridor: [
+    { role: 'bosun', x: -0.42, y: 0.15, z: 0, yaw: Math.PI + 0.16, scale: 0.72 },
+    { role: 'ratedSeafarer', x: 0.42, y: 1.45, z: 0, yaw: Math.PI - 0.16, scale: 0.72 },
+  ],
+  // Gallery character tab: all five NPCs behind the player intern avatar.
+  stage: [
+    { role: 'chiefEngineer', x: -3.25, y: 1.55, z: 0.85, yaw: Math.PI + 0.12, scale: 0.80 },
+    { role: 'chiefMate', x: -2.45, y: 1.95, z: 0.85, yaw: Math.PI + 0.06, scale: 0.80 },
+    { role: 'captain', x: 0.0, y: 1.95, z: 0.85, yaw: Math.PI, scale: 0.82 },
+    { role: 'bosun', x: 1.73, y: 1.75, z: 0.85, yaw: Math.PI - 0.06, scale: 0.80 },
+    { role: 'ratedSeafarer', x: 3.05, y: 1.55, z: 0.85, yaw: Math.PI - 0.12, scale: 0.80 },
+  ],
+};
 
 const VIEWS = {
   title: {
@@ -158,8 +182,20 @@ export class Stage {
     });
 
     // Character rig lives under worldRoot so its local frame is also Z-up.
-    this.rig = new CharacterRig(lib, materials);
+    // Third-person avatar is YOU (intern): orange cap + cream shirt + teal overalls.
+    // 阿岚 (rated seafarer) is a separate crew actor below with the original palette.
+    this.rig = new CharacterRig(lib, crewMaterials(materials, 'intern'));
     this.worldRoot.add(this.rig.root);
+    this.playerLabelAnchor = new THREE.Object3D();
+    this.playerLabelAnchor.position.set(0, 0, 2.18);
+    this.rig.root.add(this.playerLabelAnchor);
+    this.npcs = new Map();
+    for (const roleId of CREW_ROLE_IDS) {
+      const actor = new CrewActor(lib, materials, roleId);
+      actor.root.visible = false;
+      this.worldRoot.add(actor.root);
+      this.npcs.set(roleId, actor);
+    }
     this.rigMode = 'idle';
     this.charY = -0.25;
 
@@ -250,6 +286,7 @@ export class Stage {
         this.rigMode = opts.rigMode || 'idle';
       }
     }
+    this._layoutCrew(name);
 
     if (v.cam) {
       this.camera.position.set(...v.cam);
@@ -259,6 +296,47 @@ export class Stage {
       this.camera.position.copy(c);
       this.camera.lookAt(this.tmpLook.copy(toWorld(...v.lookLocal)));
     }
+  }
+
+  _layoutCrew(viewName) {
+    for (const actor of this.npcs.values()) actor.setVisible(false);
+    let layout = CREW_LAYOUTS[viewName];
+    if (!layout && viewName.startsWith('bridge')) layout = CREW_LAYOUTS.bridge;
+    if (!layout) return;
+    for (const slot of layout) {
+      const actor = this.npcs.get(slot.role); if (!actor) continue;
+      actor.root.position.set(slot.x, slot.y, slot.z);
+      actor.root.rotation.set(0, 0, slot.yaw);
+      actor.root.scale.setScalar(slot.scale);
+      actor.setVisible(true);
+      actor.rig.reset('idle');
+      actor.rig.setMode('idle');
+    }
+  }
+
+  // Project visible crew head anchors + player third-person anchor to normalized
+  // screen coordinates. main.js turns these into "名字 + 职位" DOM tags. Future
+  // multiplayer avatars can append {roleId, displayName, anchor} to this list.
+  getCrewLabelData() {
+    const out = [];
+    const push = (roleId, anchor, displayName) => {
+      const world = new THREE.Vector3();
+      anchor.getWorldPosition(world);
+      const ndc = world.clone().project(this.camera);
+      const role = ROLES[roleId];
+      out.push({
+        roleId, name: displayName || role.name, tag: ROLE_TAGS[roleId] || role.short,
+        nx: ndc.x * 0.5 + 0.5, ny: -ndc.y * 0.5 + 0.5,
+        visible: ndc.z > -1 && ndc.z < 1 && Math.abs(ndc.x) < 1.12 && Math.abs(ndc.y) < 1.16,
+      });
+    };
+    for (const actor of this.npcs.values()) {
+      if (actor.root.visible) push(actor.roleId, actor.labelAnchor);
+    }
+    if (this.rig.root.visible && (this.view === 'bridge-third' || this.view === 'stage')) {
+      push('intern', this.playerLabelAnchor, ROLES.intern.name);
+    }
+    return out;
   }
 
   configureOutsideLight(mood) {
@@ -434,6 +512,9 @@ export class Stage {
         this.rigMode = mode;
       }
       this.rig.update(dt, mode);
+    }
+    for (const actor of this.npcs.values()) {
+      if (actor.root.visible) actor.update(dt, 'idle');
     }
 
     // Dials.
