@@ -1,0 +1,638 @@
+// 3D hands-on workstations (Three.js): lashing cargo and rust→paint maintenance.
+// All geometry comes from Sculta Rattle OBJ assets (group "work3d") and the
+// existing Sculta kit palette. Three.js only lights/poses them, computes ray /
+// plane intersections, and maps real pointer strokes onto a dynamic texture.
+// See docs/RESEARCH_LOG.md (2026-12-22 late night) for the reference survey.
+import * as THREE from '../vendor/three.module.min.js';
+import { createModel } from './assets.js';
+
+const W = 960;
+const H = 540;
+const TAU = Math.PI * 2;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const dist2 = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+const rnd = (seed) => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
+
+// Panel texture resolution (2:1 for the 6.35 × 3.15 m board).
+const PW = 1024;
+const PH = 512;
+const PANEL = { x: -3.175, zMin: 0.575, zMax: 3.725, width: 6.35, height: 3.15, frontY: 0.49 };
+
+function rr(ctx, x, y, w, h, r) {
+  const q = Math.min(r, w / 2, h / 2);
+  ctx.beginPath(); ctx.moveTo(x + q, y);
+  ctx.arcTo(x + w, y, x + w, y + h, q); ctx.arcTo(x + w, y + h, x, y + h, q);
+  ctx.arcTo(x, y + h, x, y, q); ctx.arcTo(x, y, x + w, y, q); ctx.closePath();
+}
+
+export class Work3DStation {
+  constructor(canvas, lib, materials, { onComplete } = {}) {
+    this.canvas = canvas;
+    this.lib = lib;
+    this.materials = materials;
+    this.onComplete = onComplete || (() => {});
+    this.task = null;
+    this.state = null;
+    this.open = false;
+    this.completed = false;
+    this.quality = 'good';
+    this.clock = 0;
+    this.doneAt = 0;
+    this.pointer = { id: null, x: -100, y: -100, down: false };
+    this.raycaster = new THREE.Raycaster();
+    this.vec2 = new THREE.Vector2();
+    this.vec3 = new THREE.Vector3();
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setSize(W, H, false);
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 60);
+    this.world = new THREE.Group();
+    this.world.rotation.x = -Math.PI / 2; // Sculta Z-up → Three Y-up
+    this.scene.add(this.world);
+
+    this.hemi = new THREE.HemisphereLight(0xd9f4ff, 0x244b55, 1.55);
+    this.scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(0xffe2b6, 3.25);
+    this.sun.position.set(-4.2, 8.2, 7.5);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(this.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -4, near: 1, far: 26 });
+    this.sun.shadow.bias = -0.00045;
+    this.scene.add(this.sun);
+    this.fill = new THREE.DirectionalLight(0x87d7ff, 1.15);
+    this.fill.position.set(6, 3.5, 4);
+    this.scene.add(this.fill);
+
+    this.cargoRoot = new THREE.Group();
+    this.maintRoot = new THREE.Group();
+    this.world.add(this.cargoRoot, this.maintRoot);
+    this.cargoRoot.visible = false;
+    this.maintRoot.visible = false;
+    this._buildCargo();
+    this._buildMaintenance();
+    this._bind();
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  _model(id, opts = {}) { return createModel(this.lib, id, this.materials, opts); }
+
+  // ---------------------------------------------------------------- geometry
+  _buildCargo() {
+    const root = this.cargoRoot;
+    const stage = new THREE.Group(); stage.name = 'cargo-static'; root.add(stage);
+    const deck = this._model('work_cargo_deck', { castShadow: false, receiveShadow: true }); stage.add(deck);
+    stage.add(this._model('work_bg_containers_teal', { receiveShadow: true }));
+    stage.add(this._model('work_bg_containers_coral', { receiveShadow: true }));
+    const spool = this._model('work_rig_spool'); spool.position.set(-3.25, -1.16, 0); stage.add(spool);
+    stage.add(this._model('work_rig_ratchet_body'));
+    this.cargoRig = new THREE.Group(); root.add(this.cargoRig);
+    this.cargoRig.add(this._model('work_cargo_crate', { receiveShadow: true }));
+    this.cargoRig.add(this._model('work_cargo_guards'));
+    this.cargoRig.add(this._model('work_cargo_label'));
+    // Two physical Sculta guide rings.
+    this.guideRings = [];
+    for (const p of [{ x: -1.58, z: 2.12 }, { x: 1.58, z: 2.10 }]) {
+      const mat = this.materials.container_yellow.clone();
+      mat.emissive = new THREE.Color(0xffa62b); mat.emissiveIntensity = 0.25;
+      const mesh = new THREE.Mesh(this.lib.byId.work_rig_ring.geometry, mat);
+      mesh.castShadow = true; mesh.position.set(p.x, -1.16, p.z);
+      root.add(mesh); this.guideRings.push({ mesh, mat });
+    }
+    this.cargoLever = this._model('work_rig_lever'); root.add(this.cargoLever);
+    // Sculta-modeled strap links arranged along the live rigging curve.
+    this.linkPool = [];
+    for (let i = 0; i < 72; i++) {
+      const m = this._model('work_strap_link'); m.visible = false; root.add(m); this.linkPool.push(m);
+    }
+    // Pulsing target beacon uses the Sculta guide-ring geometry.
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.9, depthTest: false });
+    this.cargoBeacon = new THREE.Mesh(this.lib.byId.work_rig_ring.geometry, beaconMat);
+    this.cargoBeacon.renderOrder = 6; root.add(this.cargoBeacon);
+  }
+
+  _buildMaintenance() {
+    const root = this.maintRoot;
+    root.add(this._model('work_maint_wall', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_maint_frame', { receiveShadow: true }));
+    // The panel geometry comes from Sculta; we add only planar UVs for the
+    // runtime-painted rust/paint texture.
+    const baseGeo = this.lib.byId.work_maint_panel.geometry;
+    if (!baseGeo.getAttribute('uv')) {
+      const pos = baseGeo.getAttribute('position');
+      const bb = baseGeo.boundingBox;
+      const uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        uv[i * 2] = (pos.getX(i) - bb.min.x) / Math.max(1e-6, bb.max.x - bb.min.x);
+        uv[i * 2 + 1] = (pos.getZ(i) - bb.min.z) / Math.max(1e-6, bb.max.z - bb.min.z);
+      }
+      baseGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+    this.baseCanvas = document.createElement('canvas'); this.baseCanvas.width = PW; this.baseCanvas.height = PH;
+    this.rustCanvas = document.createElement('canvas'); this.rustCanvas.width = PW; this.rustCanvas.height = PH;
+    this.paintLayerCanvas = document.createElement('canvas'); this.paintLayerCanvas.width = PW; this.paintLayerCanvas.height = PH;
+    this.displayCanvas = document.createElement('canvas'); this.displayCanvas.width = PW; this.displayCanvas.height = PH;
+    this.rustCtx = this.rustCanvas.getContext('2d');
+    this.paintCtx = this.paintLayerCanvas.getContext('2d');
+    this.displayCtx = this.displayCanvas.getContext('2d');
+    this._drawSteelBase();
+    this.panelTexture = new THREE.CanvasTexture(this.displayCanvas);
+    this.panelTexture.colorSpace = THREE.SRGBColorSpace;
+    this.panelTexture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    this.panelMat = new THREE.MeshStandardMaterial({ map: this.panelTexture, roughness: 0.58, metalness: 0.16 });
+    this.panelMesh = new THREE.Mesh(baseGeo, this.panelMat);
+    this.panelMesh.castShadow = true; this.panelMesh.receiveShadow = true;
+    root.add(this.panelMesh);
+    this.wireTool = new THREE.Group();
+    this.wireTool.add(this._model('work_tool_wire_head'), this._model('work_tool_wire_handle'));
+    root.add(this.wireTool);
+    this.paintTool = new THREE.Group();
+    this.paintTool.add(this._model('work_tool_paint_handle'), this._model('work_tool_paint_ferrule'), this._model('work_tool_paint_bristles'));
+    root.add(this.paintTool);
+  }
+
+  _drawSteelBase() {
+    const c = this.baseCanvas.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, PH);
+    g.addColorStop(0, '#c7dade'); g.addColorStop(.42, '#9bb6be'); g.addColorStop(1, '#7696a0');
+    c.fillStyle = g; c.fillRect(0, 0, PW, PH);
+    const rng = rnd(112);
+    for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(238,250,248,${0.025 + rng() * 0.07})`; c.fillRect(20 + rng() * (PW - 160), 18 + rng() * (PH - 36), 40 + rng() * 170, 1.5 + rng() * 2); }
+    c.strokeStyle = 'rgba(16,58,72,.22)'; c.lineWidth = 5; rr(c, 14, 14, PW - 28, PH - 28, 36); c.stroke();
+    for (const [x, y] of [[38, 38], [PW - 38, 38], [38, PH - 38], [PW - 38, PH - 38]]) { c.fillStyle = '#54737c'; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill(); c.fillStyle = '#d6e6e4'; c.beginPath(); c.arc(x - 2, y - 2, 4, 0, TAU); c.fill(); }
+  }
+
+  // ------------------------------------------------------------------- input
+  _bind() {
+    const toLogical = (e) => {
+      const r = this.canvas.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) / Math.max(1, r.width)) * W, y: ((e.clientY - r.top) / Math.max(1, r.height)) * H };
+    };
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (!this.open || this.completed || this.pointer.id !== null) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      const p = toLogical(e);
+      Object.assign(this.pointer, p, { id: e.pointerId, down: true });
+      try { this.canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      this._onDown(p.x, p.y);
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.pointer.id !== null && e.pointerId !== this.pointer.id) return;
+      const p = toLogical(e);
+      this.pointer.x = p.x; this.pointer.y = p.y;
+      if (this.open && !this.completed) this._onMove(p.x, p.y, this.pointer.down);
+    });
+    const end = (e) => {
+      if (this.pointer.id !== null && e.pointerId !== this.pointer.id) return;
+      if (!this.pointer.down && this.pointer.id === null) return;
+      if (this.pointer.down && this.open && !this.completed) this._onUp(e.type === 'pointercancel' || e.type === 'lostpointercapture');
+      this.pointer.down = false; this.pointer.id = null;
+    };
+    this.canvas.addEventListener('pointerup', end);
+    this.canvas.addEventListener('pointercancel', end);
+    this.canvas.addEventListener('lostpointercapture', end);
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  _releasePointer() {
+    if (this.pointer.id !== null) {
+      try { if (this.canvas.hasPointerCapture?.(this.pointer.id)) this.canvas.releasePointerCapture(this.pointer.id); } catch { /* ignore */ }
+    }
+    this.pointer.id = null; this.pointer.down = false;
+    if (this.state) { this.state.grabbing = false; this.state.dragging = false; this.state.scrubbing = false; this.state.painting = false; }
+  }
+
+  start(task) {
+    if (!task) return;
+    if (!this.task || this.task.id !== task.id) { this.task = task; this._setup(task); }
+    this.open = true;
+  }
+
+  close() { this.open = false; this._releasePointer(); }
+
+  reset() {
+    this.open = false; this._releasePointer();
+    this.task = null; this.state = null; this.completed = false; this.quality = 'good';
+    this.clock = 0; this.doneAt = 0;
+    this.cargoRoot.visible = false; this.maintRoot.visible = false;
+  }
+
+  _setup(task) {
+    this.completed = false; this.quality = 'good'; this.clock = 0; this.doneAt = 0;
+    this._releasePointer();
+    if (task.action === 'lashing') {
+      this.cargoRoot.visible = true; this.maintRoot.visible = false;
+      this.camera.fov = 34; this.camera.position.set(1.55, 3.05, 8.9); this.camera.lookAt(-0.05, 1.25, 0.05);
+      this.sun.position.set(-4.2, 8.2, 7.5); this.fill.position.set(6, 3.5, 4);
+      this.state = {
+        kind: 'lashing', phase: 'route', next: 0,
+        start: { x: -3.25, y: -1.16, z: 0.50 }, points: [{ x: -3.25, y: -1.16, z: 0.50 }],
+        checkpoints: [
+          { x: -1.58, y: -1.16, z: 2.12, label: '左导环' },
+          { x: 1.58, y: -1.16, z: 2.10, label: '右导环' },
+          { x: 2.45, y: -1.16, z: 0.70, label: '棘轮' },
+        ],
+        dragging: false, livePoint: null, tension: 0, handleOffsetX: 0, handleSpan: 0.26,
+        grabX: 0, grabHandleOff: 0, lastDir: 0, strokes: 0, slackDrops: 0, missedGrabs: 0, lockedAt: 0,
+        startScreen: null, handleScreen: null, tensionPoints: null,
+      };
+      this._projectLashing();
+    } else {
+      // maintenance / rust→paint
+      this.cargoRoot.visible = false; this.maintRoot.visible = true;
+      this.camera.fov = 32; this.camera.position.set(0.55, 2.72, 7.35); this.camera.lookAt(0, 2.12, 0.0);
+      this.sun.position.set(-3.8, 7.6, 8.4); this.fill.position.set(5.5, 3.2, 5.8);
+      const rustDefs = [
+        { x: 185, y: 180, rx: 108, ry: 64 }, { x: 360, y: 318, rx: 122, ry: 68 }, { x: 545, y: 190, rx: 92, ry: 58 },
+        { x: 705, y: 330, rx: 140, ry: 68 }, { x: 872, y: 190, rx: 82, ry: 58 }, { x: 470, y: 392, rx: 70, ry: 38 },
+        { x: 625, y: 115, rx: 55, ry: 34 }, { x: 858, y: 382, rx: 52, ry: 34 },
+      ];
+      const rustPoints = [], paintPoints = [];
+      for (let y = 46; y <= PH - 46; y += 24) {
+        for (let x = 46; x <= PW - 46; x += 24) {
+          paintPoints.push({ x, y, alive: true });
+          if (rustDefs.some((d) => ((x - d.x) / (d.rx * 0.9)) ** 2 + ((y - d.y) / (d.ry * 0.9)) ** 2 <= 1)) rustPoints.push({ x, y, alive: true });
+        }
+      }
+      // Draw rust into its offscreen CanvasTexture layer.
+      const rc = this.rustCtx; rc.clearRect(0, 0, PW, PH); rc.save(); rr(rc, 8, 8, PW - 16, PH - 16, 30); rc.clip();
+      const rng = rnd(4102);
+      for (const d of rustDefs) {
+        for (let i = 0; i < 22; i++) {
+          const a = rng() * TAU, rad = rng() ** 0.65;
+          const x = d.x + Math.cos(a) * d.rx * 0.80 * rad, y = d.y + Math.sin(a) * d.ry * 0.80 * rad;
+          const rr0 = Math.min(d.rx, d.ry) * (0.28 + rng() * 0.55);
+          const g = rc.createRadialGradient(x - rr0 * .25, y - rr0 * .3, rr0 * .1, x, y, rr0);
+          const warm = rng() > .5;
+          g.addColorStop(0, warm ? 'rgba(230,138,66,.98)' : 'rgba(190,86,42,.98)');
+          g.addColorStop(.55, warm ? 'rgba(166,72,36,.96)' : 'rgba(120,54,32,.96)');
+          g.addColorStop(1, 'rgba(80,36,25,0)');
+          rc.fillStyle = g; rc.beginPath(); rc.arc(x, y, rr0, 0, TAU); rc.fill();
+        }
+        for (let i = 0; i < 26; i++) {
+          const a = rng() * TAU, r = rng() ** .5;
+          rc.fillStyle = rng() > .45 ? 'rgba(92,42,26,.72)' : 'rgba(244,160,86,.82)';
+          rc.beginPath(); rc.arc(d.x + Math.cos(a) * d.rx * r, d.y + Math.sin(a) * d.ry * r, 1.3 + rng() * 3.4, 0, TAU); rc.fill();
+        }
+      }
+      rc.restore();
+      this.paintCtx.clearRect(0, 0, PW, PH);
+      this.state = {
+        kind: 'maintenance', stage: 'rust', rustPoints, paintPoints, rustDefs,
+        rustCleared: 0, paintCleared: 0, rustTotal: rustPoints.length, paintTotal: paintPoints.length,
+        overspray: 0, wastedScrub: 0, scrubbing: false, painting: false,
+        lastX: null, lastY: null, toolU: 846, toolV: 404, lastDirX: 1, lastDirY: 0, dirty: true,
+      };
+      this.wireTool.visible = true; this.paintTool.visible = false;
+      this._refreshPanelTexture();
+      this._placeTools();
+    }
+    this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
+    this._projectLashing();
+  }
+
+  // --------------------------------------------------------------- math/map
+  _planeHit(lx, ly, planeZw) {
+    this.vec2.set((lx / W) * 2 - 1, -((ly / H) * 2 - 1));
+    this.raycaster.setFromCamera(this.vec2, this.camera);
+    const ray = this.raycaster.ray;
+    if (Math.abs(ray.direction.z) < 1e-6) return null;
+    const t = (planeZw - ray.origin.z) / ray.direction.z;
+    if (t <= 0) return null;
+    const x = ray.origin.x + ray.direction.x * t;
+    const yw = ray.origin.y + ray.direction.y * t; // world Y = local Z
+    return { x, z: yw };
+  }
+
+  _projectLocal(x, y, z) {
+    this.vec3.set(x, z, -y).project(this.camera);
+    return { sx: (this.vec3.x * 0.5 + 0.5) * W, sy: (-this.vec3.y * 0.5 + 0.5) * H };
+  }
+
+  _projectLashing() {
+    const s = this.state;
+    if (!s || s.kind !== 'lashing') return;
+    this.camera.updateMatrixWorld(true); this.camera.updateProjectionMatrix();
+    s.startScreen = this._projectLocal(s.start.x, s.start.y, s.start.z);
+    for (const cp of s.checkpoints) Object.assign(cp, this._projectLocal(cp.x, cp.y, cp.z));
+    s.tensionPoints = {
+      center: this._projectLocal(2.45, -1.16, 0.70),
+      left: this._projectLocal(2.45 - s.handleSpan, -1.16, 0.70),
+      right: this._projectLocal(2.45 + s.handleSpan, -1.16, 0.70),
+    };
+    s.handleScreen = this._projectLocal(2.45 + s.handleOffsetX, -1.16, 0.70);
+  }
+
+  // Pointer in logical canvas pixels → maintenance texture pixel.
+  _pointerToPanel(lx, ly) {
+    const hit = this._planeHit(lx, ly, -PANEL.frontY); // local y +0.49 → world z -0.49
+    if (!hit) return null;
+    return this._localToPanel(hit.x, hit.z);
+  }
+
+  _localToPanel(x, z) {
+    return { x: ((x - PANEL.x) / PANEL.width) * PW, y: (1 - ((z - PANEL.zMin) / PANEL.height)) * PH };
+  }
+
+  _panelToLocal(px, py) {
+    return { x: PANEL.x + (px / PW) * PANEL.width, z: PANEL.zMin + (1 - py / PH) * PANEL.height };
+  }
+
+  // Public helper used by tests: texture pixel → logical canvas pixel (960×540).
+  projectPanelToScreen(px, py) {
+    const l = this._panelToLocal(px, py);
+    return this._projectLocal(l.x, PANEL.frontY, l.z);
+  }
+
+  // ------------------------------------------------------------------ input
+  _onDown(lx, ly) {
+    const s = this.state; if (!s) return;
+    if (s.kind === 'lashing') {
+      const hit = this._planeHit(lx, ly, 1.16); // local y = -1.16 → world z +1.16
+      if (!hit) return;
+      if (s.phase === 'route') {
+        const end = s.points[s.points.length - 1];
+        if (dist2(hit.x, hit.z, end.x, end.z) <= 0.46) { s.dragging = true; s.livePoint = { x: hit.x, y: -1.16, z: hit.z }; }
+        else s.missedGrabs++;
+      } else if (s.phase === 'tension') {
+        const hx = 2.45 + s.handleOffsetX;
+        if (dist2(hit.x, hit.z, hx, 0.70) <= 0.42) { s.grabbing = true; s.grabX = hit.x; s.grabHandleOff = s.handleOffsetX; }
+        else s.missedGrabs++;
+      }
+    } else if (s.kind === 'maintenance') {
+      const p = this._pointerToPanel(lx, ly);
+      if (!p) return;
+      if (s.stage === 'rust') {
+        if (p.x >= 0 && p.x <= PW && p.y >= 0 && p.y <= PH) { s.scrubbing = true; s.lastX = p.x; s.lastY = p.y; this._stampRust(p.x, p.y); this._maybeFinishRust(); }
+      } else if (s.stage === 'paint') {
+        if (p.x >= 0 && p.x <= PW && p.y >= 0 && p.y <= PH) { s.painting = true; s.lastX = p.x; s.lastY = p.y; this._stampPaint(p.x, p.y); this._maybeFinishPaint(); }
+      }
+    }
+  }
+
+  _onMove(lx, ly, down) {
+    const s = this.state; if (!s) return;
+    if (s.kind === 'lashing') {
+      const hit = this._planeHit(lx, ly, 1.16); if (!hit) return;
+      if (s.phase === 'route' && s.dragging && down) {
+        s.livePoint = { x: hit.x, y: -1.16, z: hit.z };
+        const cp = s.checkpoints[s.next];
+        if (cp && dist2(hit.x, hit.z, cp.x, cp.z) <= 0.40) {
+          s.points.push({ x: cp.x, y: cp.y, z: cp.z }); s.next++;
+          if (s.next >= s.checkpoints.length) { s.phase = 'tension'; s.dragging = false; s.livePoint = null; s.handleOffsetX = 0; s.lastDir = 0; }
+        }
+      } else if (s.phase === 'tension' && s.grabbing && down) {
+        const off = clamp(s.grabHandleOff + (hit.x - s.grabX), -s.handleSpan, s.handleSpan);
+        const dx = off - s.handleOffsetX; s.handleOffsetX = off;
+        if (Math.abs(dx) > 0.0005) {
+          s.tension = clamp(s.tension + Math.abs(dx) * 45, 0, 100);
+          const dir = Math.sign(dx);
+          if (s.lastDir !== 0 && dir !== s.lastDir) s.strokes++;
+          s.lastDir = dir;
+          if (s.tension >= 100) {
+            s.tension = 100; s.phase = 'locked'; s.grabbing = false; s.lockedAt = this.clock;
+            this._finish(s.slackDrops <= 2 && s.missedGrabs <= 4 ? 'good' : 'rough');
+          }
+        }
+      }
+    } else if (s.kind === 'maintenance') {
+      const p = this._pointerToPanel(lx, ly); if (!p) return;
+      s.toolU = clamp(p.x, -20, PW + 20); s.toolV = clamp(p.y, -20, PH + 20);
+      if (down && s.stage === 'rust' && s.scrubbing) {
+        const d = dist2(s.lastX, s.lastY, p.x, p.y);
+        if (d > 0.4) {
+          const n = Math.max(1, Math.ceil(d / 6.5));
+          for (let i = 1; i <= n; i++) {
+            const qx = lerp(s.lastX, p.x, i / n), qy = lerp(s.lastY, p.y, i / n);
+            if (qx >= 0 && qx <= PW && qy >= 0 && qy <= PH) this._stampRust(qx, qy);
+            if (s.stage !== 'rust') break;
+          }
+          s.lastDirX = p.x - s.lastX; s.lastDirY = p.y - s.lastY;
+          s.lastX = p.x; s.lastY = p.y;
+          this._maybeFinishRust();
+        }
+      } else if (down && s.stage === 'paint' && s.painting) {
+        const d = dist2(s.lastX, s.lastY, p.x, p.y);
+        if (d > 0.4) {
+          const n = Math.max(1, Math.ceil(d / 6));
+          for (let i = 1; i <= n; i++) {
+            const qx = lerp(s.lastX, p.x, i / n), qy = lerp(s.lastY, p.y, i / n);
+            if (qx >= 0 && qx <= PW && qy >= 0 && qy <= PH) this._stampPaint(qx, qy);
+            if (s.stage !== 'paint') break;
+          }
+          s.lastDirX = p.x - s.lastX; s.lastDirY = p.y - s.lastY;
+          s.lastX = p.x; s.lastY = p.y;
+          this._maybeFinishPaint();
+        }
+      }
+    }
+  }
+
+  _onUp(cancelled) {
+    const s = this.state; if (!s) return;
+    if (s.kind === 'lashing') {
+      if (s.phase === 'route' && s.dragging) { s.dragging = false; s.livePoint = null; if (!cancelled) s.slackDrops++; }
+      s.grabbing = false;
+    } else if (s.kind === 'maintenance') {
+      s.scrubbing = false; s.painting = false; s.lastX = null; s.lastY = null;
+    }
+  }
+
+  _finish(quality) {
+    if (this.completed) return;
+    this.completed = true; this.quality = quality === 'rough' ? 'rough' : 'good'; this.doneAt = this.clock;
+    this._releasePointer();
+    this.onComplete({ quality: this.quality, taskId: this.task.id, action: this.task.action });
+  }
+
+  // ------------------------------------------------------- maintenance masks
+  _stampRust(x, y) {
+    const s = this.state; const R = 62;
+    const rc = this.rustCtx;
+    rc.save(); rc.globalCompositeOperation = 'destination-out';
+    const g = rc.createRadialGradient(x, y, R * .15, x, y, R * 1.1);
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(.72, 'rgba(0,0,0,.93)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    rc.fillStyle = g; rc.beginPath(); rc.arc(x, y, R * 1.1, 0, TAU); rc.fill(); rc.restore();
+    let hit = false;
+    for (const p of s.rustPoints) if (p.alive && dist2(p.x, p.y, x, y) <= R * .92) { p.alive = false; s.rustCleared++; hit = true; }
+    if (!hit && x > 6 && x < PW - 6 && y > 6 && y < PH - 6) s.wastedScrub += 6.5;
+    s.dirty = true;
+  }
+  _maybeFinishRust() {
+    const s = this.state; if (s.stage !== 'rust') return;
+    if (s.rustCleared / Math.max(1, s.rustTotal) >= 0.94) {
+      s.rustCleared = s.rustTotal; for (const p of s.rustPoints) p.alive = false;
+      this.rustCtx.clearRect(0, 0, PW, PH);
+      s.stage = 'paint'; s.scrubbing = false; s.painting = false; s.lastX = null; s.lastY = null; s.lastY = null; s.dirty = true;
+      this.wireTool.visible = false; this.paintTool.visible = true;
+      this._releasePointer();
+    }
+  }
+  _stampPaint(x, y) {
+    const s = this.state; const R = 64; const pc = this.paintCtx;
+    pc.save();
+    const g = pc.createRadialGradient(x - R * .22, y - R * .25, 2, x, y, R);
+    g.addColorStop(0, 'rgba(86,207,191,.99)'); g.addColorStop(.62, 'rgba(43,159,155,.99)'); g.addColorStop(1, 'rgba(25,119,124,.98)');
+    pc.fillStyle = g; pc.beginPath(); pc.arc(x, y, R, 0, TAU); pc.fill();
+    pc.strokeStyle = 'rgba(195,255,242,.20)'; pc.lineWidth = 9; pc.lineCap = 'round';
+    pc.beginPath(); pc.moveTo(x - R * .34, y - R * .3); pc.lineTo(x + R * .22, y - R * .3); pc.stroke();
+    pc.restore();
+    for (const p of s.paintPoints) if (p.alive && dist2(p.x, p.y, x, y) <= R * .93) { p.alive = false; s.paintCleared++; }
+    s.dirty = true;
+  }
+  _maybeFinishPaint() {
+    const s = this.state; if (s.stage !== 'paint') return;
+    if (s.paintCleared / Math.max(1, s.paintTotal) >= 0.94) {
+      s.paintCleared = s.paintTotal; for (const p of s.paintPoints) p.alive = false;
+      const pc = this.paintCtx;
+      const g = pc.createLinearGradient(0, 0, PW, PH);
+      g.addColorStop(0, '#2ba39c'); g.addColorStop(.48, '#49c1b3'); g.addColorStop(1, '#237e87');
+      pc.fillStyle = g; pc.fillRect(0, 0, PW, PH);
+      s.stage = 'done'; s.painting = false; s.lastX = null; s.lastY = null; s.dirty = true;
+      this.panelMat.roughness = 0.24; this.panelMat.metalness = 0.22;
+      this._finish(s.wastedScrub <= 6500 && s.overspray <= 1500 ? 'good' : 'rough');
+    }
+  }
+
+  _refreshPanelTexture() {
+    const s = this.state; if (!s || s.kind !== 'maintenance') return;
+    const c = this.displayCtx;
+    c.clearRect(0, 0, PW, PH);
+    c.drawImage(this.baseCanvas, 0, 0);
+    if (s.stage === 'rust') c.drawImage(this.rustCanvas, 0, 0);
+    c.drawImage(this.paintLayerCanvas, 0, 0);
+    if (s.stage === 'done') {
+      c.save(); c.globalAlpha = .20; c.fillStyle = '#ffffff';
+      c.beginPath(); c.moveTo(-60, PH); c.lineTo(300, 0); c.lineTo(430, 0); c.lineTo(70, PH); c.fill();
+      c.globalAlpha = .10; c.beginPath(); c.moveTo(170, PH); c.lineTo(510, 0); c.lineTo(575, 0); c.lineTo(235, PH); c.fill();
+      c.globalAlpha = 1; c.restore();
+      for (let i = 0; i < 20; i++) { const sx = 40 + (i * 173) % (PW - 80), sy = 30 + (i * 79) % (PH - 60); c.fillStyle = 'rgba(230,255,248,.68)'; c.beginPath(); c.arc(sx, sy, 2 + (i % 3), 0, TAU); c.fill(); }
+    } else {
+      this.panelMat.roughness = 0.58; this.panelMat.metalness = 0.16;
+    }
+    this.panelTexture.needsUpdate = true;
+    s.dirty = false;
+  }
+
+  _placeTools() {
+    const s = this.state; if (!s || s.kind !== 'maintenance') return;
+    const l = this._panelToLocal(s.toolU, s.toolV);
+    const tilt = clamp((s.lastDirX || 0) / 80, -1, 1);
+    if (s.stage === 'rust') {
+      this.wireTool.position.set(l.x + 0.20, 0.27, l.z + 0.02);
+      this.wireTool.rotation.set(0, -0.22 + tilt * 0.10, -0.13 + Math.abs(s.lastDirY || 0) * 0.0003);
+    } else {
+      this.paintTool.position.set(l.x + 0.20, 0.26, l.z);
+      this.paintTool.rotation.set(0, -0.34 + tilt * 0.10, -0.10);
+    }
+  }
+
+  // ----------------------------------------------------------------- update
+  update(dt, now) {
+    if (!this.open || !this.state) return;
+    const s = this.state;
+    this.clock += dt;
+    if (s.kind === 'lashing') {
+      const amp = s.phase === 'locked' ? 0 : 0.015 + (1 - s.tension / 100) * 0.052;
+      this.cargoRig.rotation.y = Math.sin(this.clock * 7.2) * amp;
+      this.cargoRig.rotation.x = Math.sin(this.clock * 3.1) * amp * 0.15;
+      this.cargoLever.position.set(2.45 + s.handleOffsetX, -1.27, 0.70);
+      this.cargoLever.rotation.y = clamp(s.handleOffsetX * 1.6, -.40, .40) * -1;
+      // Rope path from spool → rings → live pointer / ratchet.
+      const pts = s.points.map((p) => ({ x: p.x, z: p.z }));
+      if (s.phase === 'route' && s.dragging && s.livePoint) pts.push({ x: s.livePoint.x, z: s.livePoint.z });
+      else if (s.phase !== 'route') pts.push({ x: 2.45 + s.handleOffsetX, z: 0.70 });
+      this._layoutStraps(pts);
+      // Guide-ring pulse on the next required point, ratchet at tension phase.
+      let target = null, beaconScale = 0.6, beaconRot = 0;
+      if (!this.completed) {
+        if (s.phase === 'route') {
+          const cp = s.checkpoints[s.next];
+          if (s.next < 2) { target = { x: cp.x, z: cp.z }; beaconScale = 0.55; }
+          else if (!s.dragging) { target = { x: cp.x, z: cp.z }; beaconScale = 0.48; }
+          if (!s.dragging && s.next === 0) { target = { x: -3.25, z: 0.50 }; beaconScale = 0.52; }
+        } else if (s.phase === 'tension' && !s.grabbing) { target = { x: 2.45 + s.handleOffsetX, z: 0.70 }; beaconScale = 0.52; }
+      }
+      const pulse = 0.5 + 0.5 * Math.sin(this.clock * 5.5);
+      if (target) {
+        this.cargoBeacon.visible = true;
+        this.cargoBeacon.position.set(target.x, -1.175, target.z);
+        const sc = (1 - (s.phase === 'route' && s.next === 0 && !s.dragging ? 0.2 : 0)) * (beaconScale + pulse * 0.15);
+        this.cargoBeacon.scale.setScalar(sc); this.cargoBeacon.material.opacity = 0.5 + pulse * 0.4;
+        this.cargoBeacon.rotation.y = 0;
+      } else this.cargoBeacon.visible = false;
+      for (let i = 0; i < this.guideRings.length; i++) {
+        this.guideRings[i].mat.emissiveIntensity = (s.phase === 'route' && s.next === i) ? 0.7 + pulse * 0.7 : 0.2;
+      }
+      this._projectLashing();
+    } else if (s.kind === 'maintenance') {
+      if (s.dirty) this._refreshPanelTexture();
+      // Near-complete spotlight: gently pulse the painting material emissive.
+      if (s.stage === 'done') this.panelMat.emissive = new THREE.Color(0x0d3a35);
+      else this.panelMat.emissive = new THREE.Color(0x000000);
+      this._placeTools();
+      // small idle oscillation of tool angle makes it feel hand-held
+      const wob = Math.sin(this.clock * 5) * 0.015;
+      this.wireTool.rotation.z += wob;
+      this.paintTool.rotation.z += wob;
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  _layoutStraps(pts) {
+    if (pts.length < 2) { for (const m of this.linkPool) m.visible = false; return; }
+    const segs = []; let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i].x - pts[i - 1].x, dz = pts[i].z - pts[i - 1].z; const len = Math.hypot(dx, dz);
+      if (len > 1e-5) { segs.push({ x0: pts[i - 1].x, z0: pts[i - 1].z, dx, dz, len, start: total }); total += len; }
+    }
+    if (!segs.length) { for (const m of this.linkPool) m.visible = false; return; }
+    const n = Math.min(this.linkPool.length, Math.max(2, Math.round(total / 0.235)));
+    const step = total / n;
+    for (let i = 0; i < this.linkPool.length; i++) {
+      const m = this.linkPool[i];
+      if (i >= n) { m.visible = false; continue; }
+      const d = (i + 0.5) * step; const seg = segs.find((s) => d >= s.start && d <= s.start + s.len) || segs[segs.length - 1];
+      if (!seg) { m.visible = false; continue; }
+      const t = clamp((d - seg.start) / seg.len, 0, 1);
+      m.visible = true;
+      m.position.set(seg.x0 + seg.dx * t, -1.155, seg.z0 + seg.dz * t);
+      m.rotation.set(0, Math.atan2(-seg.dz, seg.dx), 0);
+      m.scale.set(clamp(step / 0.27, 0.72, 1.35), 1, 1);
+    }
+  }
+
+  // ------------------------------------------------------------------ coach
+  coach() {
+    const s = this.state; if (!this.task || !s) return { progress: 0, step: 0, hint: '', done: false, quality: this.quality };
+    let progress = 0, step = 0, hint = '';
+    if (s.kind === 'lashing') {
+      progress = s.phase === 'route' ? (s.next / s.checkpoints.length) * 0.32 : 0.32 + (s.tension / 100) * 0.68;
+      if (this.completed) { progress = 1; step = 2; hint = '绑带绷直，棘轮扣死，货箱不再跳了。'; }
+      else if (s.phase === 'route') {
+        step = 0;
+        if (s.dragging) hint = `拖向：${s.checkpoints[s.next]?.label || '棘轮'}`;
+        else if (s.next === 0) hint = '按住左侧缠带轴上的带扣，拖过 0/3 个受力点';
+        else hint = `继续按住绑带末端，拖向：${s.checkpoints[s.next]?.label || '棘轮'}`;
+      } else { step = 1; hint = `棘轮张力 ${Math.round(s.tension)}% · 按住手柄左右往复拉紧`; }
+    } else if (s.kind === 'maintenance') {
+      const rp = s.rustCleared / Math.max(1, s.rustTotal), pp = s.paintCleared / Math.max(1, s.paintTotal);
+      progress = s.stage === 'rust' ? rp * 0.5 : s.stage === 'paint' ? 0.5 + pp * 0.5 : 1;
+      step = this.completed ? 2 : (s.stage === 'rust' ? 0 : 1);
+      hint = this.completed ? '锈净见钢，新漆上光；护栏底板焕然一新。' : s.stage === 'rust' ? `钢丝刷来回除锈 · 已清除 ${Math.round(rp * 100)}%` : `换刷子蘸漆，拖过底板 · 已刷匀 ${Math.round(pp * 100)}%`;
+    }
+    return { progress: clamp(progress, 0, 1), step, hint, done: this.completed, quality: this.quality, action: this.task.action, stage: s.stage || '' };
+  }
+}
+
+export const WORK3D_DIMENSIONS = Object.freeze({ width: W, height: H, panelWidth: PW, panelHeight: PH });

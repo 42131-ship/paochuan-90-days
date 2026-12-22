@@ -64,7 +64,7 @@ export const BEATS = [
 // completed cleanly; 'rough' still requires full completion but is graded down.
 export const TASKS = {
   lash_cargo: {
-    id: 'lash_cargo', action: 'lashing', variant: 'cargo',
+    id: 'lash_cargo', action: 'lashing', variant: 'cargo', renderer: '3d',
     tag: 'L1 风暴抢修', title: '甲板货箱松动', need: '去甲板绑扎加固', alertLine: '横摇 12°，2 号箱开始跳了！',
     coach: '绑扎不是点一下就好：把绑带拖过三个受力导环，再按住棘轮左右拉紧。',
     steps: ['按住带扣，把绑带依次拖过 3 个导环', '按住棘轮手柄左右往复拉紧，直到张力满格'],
@@ -160,7 +160,7 @@ export const TASKS = {
     },
   },
   rust_paint: {
-    id: 'rust_paint', action: 'maintenance', variant: 'rail',
+    id: 'rust_paint', action: 'maintenance', variant: 'rail', renderer: '3d',
     tag: 'L1 维护保养', title: '护栏底板锈蚀掉漆', need: '先除锈，再刷漆', alertLine: '风暴过后，栏杆底板锈了一片，趁天亮快处理。',
     coach: '两步都别省：先用钢丝刷来回刷掉锈斑，锈净了再换漆刷，把新漆刷匀。',
     steps: ['钢丝刷来回刷：锈层擦掉露亮钢，覆盖到 94%', '换漆刷拖过底板：湿亮新漆覆盖到 94%'],

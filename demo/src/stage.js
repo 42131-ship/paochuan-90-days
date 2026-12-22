@@ -123,6 +123,7 @@ export class Stage {
       this.worldRoot.add(this.groups[groupName]);
     }
     for (const entry of lib.entries) {
+      if (entry.group === 'work3d') continue; // owned by Work3DStation, not the main stage
       if (entry.group === 'character') {
         if (entry.id === 'char_stage_floor' || entry.id === 'char_stage_stripe') {
           this.mount('stage', entry.id);

@@ -596,8 +596,23 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 .ws-count { font-size: 10px; font-weight: 800; color: #a9d5ce; letter-spacing: .3px; }
 .ws-close { padding: 5px 10px !important; min-height: 30px !important; font-size: 10.5px !important; border-radius: 11px !important; box-shadow: 0 2px 0 #c8af84 !important; }
 .ws-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 10px; align-items: stretch; }
-.ws-stage { min-width: 0; min-height: 0; border-radius: 18px; overflow: hidden; background: #071f2b; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 241, 210, .16); }
-#actionCanvas { display: block; height: 100%; max-height: 100%; width: auto; max-width: 100%; aspect-ratio: 16 / 9; background: #0a2b39; touch-action: none; cursor: crosshair; border-radius: 16px; }
+.ws-stage { position: relative; min-width: 0; min-height: 0; border-radius: 18px; overflow: hidden; background: #071f2b; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 241, 210, .16); }
+#actionCanvas, #action3dCanvas { display: block; height: 100%; max-height: 100%; width: auto; max-width: 100%; aspect-ratio: 16 / 9; background: #0a2b39; touch-action: none; cursor: crosshair; border-radius: 16px; }
+#action3dCanvas {
+  background:
+    radial-gradient(420px 220px at 72% 22%, rgba(120, 198, 206, .38), transparent 72%),
+    linear-gradient(180deg, #174d62 0%, #0d3345 48%, #071f2d 100%) !important;
+}
+.ws-done-banner {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  height: 42px; padding: 0 22px; border-radius: 22px; white-space: nowrap;
+  background: rgba(26, 125, 112, .95); color: #fff8e8; border: 2px solid rgba(255, 241, 210, .5);
+  font-size: 16px; font-weight: 900; letter-spacing: .3px; pointer-events: none;
+  box-shadow: 0 5px 0 rgba(4, 22, 31, .35), 0 10px 24px rgba(0, 0, 0, .3);
+  animation: toast-in .22s ease both;
+}
+.ws-done-banner.rough { background: rgba(148, 91, 39, .95); }
 .ws-coach { display: flex; flex-direction: column; min-height: 0; padding: 10px 11px; border-radius: 17px; background: rgba(255, 248, 232, .97); color: var(--ink); box-shadow: 0 4px 0 rgba(0, 0, 0, .22); overflow: hidden; }
 .ws-eyebrow { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; font-size: 8.5px; font-weight: 800; letter-spacing: .2px; color: #5f7a7e; }
 .ws-eyebrow .eyebrow-dot { width: 6px; height: 6px; flex: 0 0 auto; }

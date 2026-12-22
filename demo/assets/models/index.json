@@ -1276,6 +1276,272 @@
       "vertices": 168,
       "triangles": 332,
       "bytes": 12948
+    },
+    {
+      "id": "work_cargo_deck",
+      "group": "work3d",
+      "color": "engine_teal",
+      "file": "work_cargo_deck.obj",
+      "dims": [
+        9.6,
+        5.8,
+        0.36
+      ],
+      "vertices": 540,
+      "triangles": 1076,
+      "bytes": 39646
+    },
+    {
+      "id": "work_cargo_crate",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_cargo_crate.obj",
+      "dims": [
+        2.7,
+        2.12,
+        2.11
+      ],
+      "vertices": 544,
+      "triangles": 1084,
+      "bytes": 40309
+    },
+    {
+      "id": "work_cargo_guards",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_cargo_guards.obj",
+      "dims": [
+        2.62,
+        0.15,
+        1.7
+      ],
+      "vertices": 720,
+      "triangles": 1416,
+      "bytes": 56732
+    },
+    {
+      "id": "work_cargo_label",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_cargo_label.obj",
+      "dims": [
+        1.4,
+        0.1,
+        0.58
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12768
+    },
+    {
+      "id": "work_bg_containers_teal",
+      "group": "work3d",
+      "color": "container_teal",
+      "file": "work_bg_containers_teal.obj",
+      "dims": [
+        3.5,
+        1.6,
+        4.115
+      ],
+      "vertices": 348,
+      "triangles": 692,
+      "bytes": 26710
+    },
+    {
+      "id": "work_bg_containers_coral",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_bg_containers_coral.obj",
+      "dims": [
+        2.4,
+        1.5,
+        3.65
+      ],
+      "vertices": 346,
+      "triangles": 688,
+      "bytes": 25729
+    },
+    {
+      "id": "work_rig_spool",
+      "group": "work3d",
+      "color": "accent",
+      "file": "work_rig_spool.obj",
+      "dims": [
+        0.52,
+        0.52,
+        0.4
+      ],
+      "vertices": 226,
+      "triangles": 448,
+      "bytes": 16936
+    },
+    {
+      "id": "work_rig_ring",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_rig_ring.obj",
+      "dims": [
+        0.5,
+        0.0975,
+        0.5
+      ],
+      "vertices": 392,
+      "triangles": 784,
+      "bytes": 34639
+    },
+    {
+      "id": "work_rig_ratchet_body",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_rig_ratchet_body.obj",
+      "dims": [
+        0.52,
+        0.295,
+        0.91
+      ],
+      "vertices": 230,
+      "triangles": 456,
+      "bytes": 17218
+    },
+    {
+      "id": "work_rig_lever",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_rig_lever.obj",
+      "dims": [
+        0.58,
+        0.245,
+        0.24
+      ],
+      "vertices": 2376,
+      "triangles": 4748,
+      "bytes": 221289
+    },
+    {
+      "id": "work_strap_link",
+      "group": "work3d",
+      "color": "accent",
+      "file": "work_strap_link.obj",
+      "dims": [
+        0.31,
+        0.055,
+        0.105
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 9500
+    },
+    {
+      "id": "work_maint_wall",
+      "group": "work3d",
+      "color": "engine_teal",
+      "file": "work_maint_wall.obj",
+      "dims": [
+        12.0,
+        0.3,
+        6.4
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 16875
+    },
+    {
+      "id": "work_maint_frame",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_maint_frame.obj",
+      "dims": [
+        7.2,
+        0.34,
+        3.95
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 16266
+    },
+    {
+      "id": "work_maint_panel",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_maint_panel.obj",
+      "dims": [
+        6.35,
+        0.14,
+        3.15
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 17172
+    },
+    {
+      "id": "work_tool_wire_handle",
+      "group": "work3d",
+      "color": "wood_warm",
+      "file": "work_tool_wire_handle.obj",
+      "dims": [
+        1.0,
+        0.15,
+        0.24
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 14012
+    },
+    {
+      "id": "work_tool_wire_head",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_tool_wire_head.obj",
+      "dims": [
+        0.44,
+        0.18,
+        0.38
+      ],
+      "vertices": 272,
+      "triangles": 540,
+      "bytes": 20961
+    },
+    {
+      "id": "work_tool_paint_handle",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_tool_paint_handle.obj",
+      "dims": [
+        1.0,
+        0.15,
+        0.21
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 13965
+    },
+    {
+      "id": "work_tool_paint_ferrule",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_tool_paint_ferrule.obj",
+      "dims": [
+        0.26,
+        0.17,
+        0.3
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 9102
+    },
+    {
+      "id": "work_tool_paint_bristles",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_tool_paint_bristles.obj",
+      "dims": [
+        0.52,
+        0.17,
+        0.42
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 9346
     }
   ]
 }

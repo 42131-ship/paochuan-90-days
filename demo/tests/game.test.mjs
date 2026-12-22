@@ -46,6 +46,10 @@ assert.match(rustPaintSteps, /钢丝刷.*锈/);
 assert.match(rustPaintSteps, /漆刷|刷漆|新漆/);
 assert.match(TASKS.lash_cargo.steps.join('|'), /导环/);
 assert.match(TASKS.lash_cargo.steps.join('|'), /拉紧/);
+assert.equal(TASKS.lash_cargo.renderer, '3d', 'lashing uses Sculta 3D workstation');
+assert.equal(TASKS.rust_paint.renderer, '3d', 'rust→paint uses Sculta 3D panel + tools');
+assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 2);
+assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 6);
 
 // Best path: complete all eight actions cleanly. Work tasks give +1 each,
 // life/meal tasks restore vitals but give no assessment bonus.

@@ -59,66 +59,77 @@ async function openTask() {
   await waitFor("window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 6000);
   await realClick('#btnOpenTask');
   await waitFor("window.__poachuan.state.workOpen && !document.getElementById('workstation').classList.contains('hidden')", 5000);
-  await sleep(180); rectCanvas = await rect('#actionCanvas');
+  await sleep(180);
+  const visibleCanvas = await evalJS("document.querySelector('.ws-stage canvas:not(.hidden)').id");
+  rectCanvas = await rect(visibleCanvas === 'action3dCanvas' ? '#action3dCanvas' : '#actionCanvas');
 }
 async function wheel(capture, label) {
-  const s = await evalJS("(()=>{const s=window.__poachuan.state.actions.state;return {cx:s.center.x,cy:s.center.y,r:s.radius,rot:s.rotation,turns:s.turns}})()");
+  const s = await evalJS("(()=>{const s=window.__poachuan.state.workEngine.state;return {cx:s.center.x,cy:s.center.y,r:s.radius,rot:s.rotation,turns:s.turns}})()");
   const a0 = -Math.PI / 2;
   await touch('touchStart', [map(s.cx + Math.cos(a0) * s.r, s.cy + Math.sin(a0) * s.r)]);
   const n = Math.ceil(s.turns * Math.PI * 2 / 0.62) + 1;
   for (let i = 1; i <= n; i++) { const a = a0 + i * 0.62; await touch('touchMove', [map(s.cx + Math.cos(a) * s.r, s.cy + Math.sin(a) * s.r)]); }
   await touch('touchEnd', []);
-  const ok = await waitFor("window.__poachuan.state.actions.completed", 3500);
-  if (!ok) console.log('wheel not complete', await evalJS("({rot:window.__poachuan.state.actions.state.rotation,waste:window.__poachuan.state.actions.state.waste,grabbing:window.__poachuan.state.actions.state.grabbing})"));
+  const ok = await waitFor("window.__poachuan.state.workEngine.completed", 3500);
+  if (!ok) console.log('wheel not complete', await evalJS("({rot:window.__poachuan.state.workEngine.state.rotation,waste:window.__poachuan.state.workEngine.state.waste,grabbing:window.__poachuan.state.workEngine.state.grabbing})"));
   return ok;
 }
 async function stamp() {
-  const s = await evalJS("(()=>{const s=window.__poachuan.state.actions.state;return {sx:s.stamp.x,sy:s.stamp.y,tx:s.target.x,ty:s.target.y}})()");
+  const s = await evalJS("(()=>{const s=window.__poachuan.state.workEngine.state;return {sx:s.stamp.x,sy:s.stamp.y,tx:s.target.x,ty:s.target.y}})()");
   await touch('touchStart', [map(s.sx, s.sy)]); await sleep(50);
   for (let i = 1; i <= 6; i++) { await touch('touchMove', [map(s.sx + (s.tx - s.sx) * i / 6, s.sy + (s.ty - s.sy) * i / 6)]); await sleep(15); }
   await sleep(90); await touch('touchEnd', []);
-  return waitFor("window.__poachuan.state.actions.completed", 6000);
+  return waitFor("window.__poachuan.state.workEngine.completed", 6000);
 }
 async function hold() {
-  const h = await evalJS("(()=>{const h=window.__poachuan.state.actions.state.hit;return {x:h.x,y:h.y}})()");
+  const h = await evalJS("(()=>{const h=window.__poachuan.state.workEngine.state.hit;return {x:h.x,y:h.y}})()");
   await touch('touchStart', [map(h.x, h.y)]);
-  const ok = await waitFor("window.__poachuan.state.actions.completed", 16000);
+  const ok = await waitFor("window.__poachuan.state.workEngine.completed", 16000);
   await touch('touchEnd', []);
   return ok;
 }
-async function lash(capture, label) {
-  const s = await evalJS("(()=>{const s=window.__poachuan.state.actions.state;return {start:s.start,cps:s.checkpoints,hx:s.handleX,hy:s.handleY}})()");
-  await touch('touchStart', [map(s.start.x, s.start.y)]); await sleep(50);
-  for (const p of s.cps) { await touch('touchMove', [map(p.x, p.y)]); await sleep(55); }
-  await touch('touchEnd', []); await sleep(120);
-  await touch('touchStart', [map(s.hx, s.hy)]); await sleep(50);
-  for (const x of [920, 500, 920, 500, 920]) { await touch('touchMove', [map(x, s.hy)]); await sleep(55); }
+async function lash() {
+  // Sculta 3D lashing: targets are camera-projected points of the 3D rings /
+  // ratchet on the interaction plane. Touch is still real CDP touch.
+  const T = await evalJS("(()=>{const s=window.__poachuan.state.work3d.state;return {start:s.startScreen,cps:s.checkpoints.map(c=>({x:c.sx,y:c.sy})),tp:s.tensionPoints,hs:s.handleScreen};})()");
+  await touch('touchStart', [map(T.start.sx, T.start.sy)]); await sleep(50);
+  for (const p of T.cps) { await touch('touchMove', [map(p.x, p.y)]); await sleep(60); }
+  await touch('touchEnd', []); await sleep(130);
+  await touch('touchStart', [map(T.hs.sx, T.hs.sy)]); await sleep(50);
+  for (const p of [T.tp.right, T.tp.left, T.tp.right, T.tp.left, T.tp.right]) { await touch('touchMove', [map(p.sx, p.sy)]); await sleep(70); }
   await touch('touchEnd', []);
-  return waitFor("window.__poachuan.state.actions.completed", 4000);
+  return waitFor("window.__poachuan.state.work3d.completed", 4000);
 }
-async function sweep(rows) {
-  await touch('touchStart', [map(158, rows[0])]); await sleep(20);
+async function panelPoint(px, py) {
+  const q = await evalJS(`window.__poachuan.state.work3d.projectPanelToScreen(${px}, ${py})`);
+  return map(q.sx, q.sy);
+}
+async function sweepPanel(rows, x0, x1) {
   let dir = 1;
+  await touch('touchStart', [await panelPoint(x0, rows[0])]); await sleep(20);
   for (let r = 0; r < rows.length; r++) {
-    const y = rows[r]; const endX = dir > 0 ? 804 : 158;
-    await touch('touchMove', [map(endX, y)]); await sleep(10);
-    if (r < rows.length - 1) { const ny = rows[r + 1]; await touch('touchMove', [map(endX, ny)]); await sleep(10); }
+    const y = rows[r]; const endX = dir > 0 ? x1 : x0;
+    await touch('touchMove', [await panelPoint(endX, y)]); await sleep(12);
+    if (r < rows.length - 1) { await touch('touchMove', [await panelPoint(endX, rows[r + 1])]); await sleep(12); }
     dir *= -1;
   }
-  await touch('touchMove', [map(dir > 0 ? 158 : 804, rows[rows.length - 1])]); await sleep(10);
-  await touch('touchEnd', []); await sleep(100);
+  await touch('touchMove', [await panelPoint(dir > 0 ? x0 : x1, rows[rows.length - 1])]); await sleep(12);
+  await touch('touchEnd', []); await sleep(130);
 }
 async function maintenance() {
-  await sweep([205, 238, 271, 304, 337, 370]);
-  let st = await evalJS("({stage:window.__poachuan.state.actions.state.stage,rc:window.__poachuan.state.actions.state.rustCleared,rt:window.__poachuan.state.actions.state.rustTotal,waste:window.__poachuan.state.actions.state.wastedScrub})");
-  if (st.stage === 'rust') { await sweep([205, 238, 271, 304, 337, 370]); }
-  const rustDone = await waitFor("window.__poachuan.state.actions.state.stage === 'paint'", 2500);
-  if (!rustDone) console.log('rust stage not finished', await evalJS("({stage:window.__poachuan.state.actions.state.stage,rc:window.__poachuan.state.actions.state.rustCleared,rt:window.__poachuan.state.actions.state.rustTotal,waste:window.__poachuan.state.actions.state.wastedScrub})"));
-  await sleep(180);
-  await sweep([200, 233, 266, 299, 332, 365, 375]);
-  st = await evalJS("({stage:window.__poachuan.state.actions.state.stage,pc:window.__poachuan.state.actions.state.paintCleared,pt:window.__poachuan.state.actions.state.paintTotal,over:window.__poachuan.state.actions.state.overspray,waste:window.__poachuan.state.actions.state.wastedScrub,completed:window.__poachuan.state.actions.completed,quality:window.__poachuan.state.actions.quality})");
-  if (!st.completed) { await sleep(160); await sweep([198, 231, 264, 297, 330, 363, 375]); }
-  return waitFor("window.__poachuan.state.actions.completed", 3000);
+  // Sculta 3D panel: gestures hit the real front face via ray/plane, canvas px
+  // 1024×512 maps to the Sculta mesh UVs. First real wire-brush sweep:
+  await sweepPanel([110, 170, 230, 290, 350, 410], 65, 959);
+  let st = await evalJS("({stage:window.__poachuan.state.work3d.state.stage,rc:window.__poachuan.state.work3d.state.rustCleared,rt:window.__poachuan.state.work3d.state.rustTotal,waste:window.__poachuan.state.work3d.state.wastedScrub})");
+  if (st.stage === 'rust') { await sweepPanel([110, 170, 230, 290, 350, 410], 110, 920); }
+  const rustDone = await waitFor("window.__poachuan.state.work3d.state.stage === 'paint'", 2500);
+  if (!rustDone) console.log('rust stage not finished', await evalJS("({stage:window.__poachuan.state.work3d.state.stage,rc:window.__poachuan.state.work3d.state.rustCleared,rt:window.__poachuan.state.work3d.state.rustTotal,waste:window.__poachuan.state.work3d.state.wastedScrub})"));
+  await sleep(160);
+  // Then the real paint-brush sweep over the same Sculta panel:
+  await sweepPanel([88, 148, 208, 268, 328, 388, 448], 65, 959);
+  st = await evalJS("({stage:window.__poachuan.state.work3d.state.stage,pc:window.__poachuan.state.work3d.state.paintCleared,pt:window.__poachuan.state.work3d.state.paintTotal,over:window.__poachuan.state.work3d.state.overspray,waste:window.__poachuan.state.work3d.state.wastedScrub,completed:window.__poachuan.state.work3d.completed,quality:window.__poachuan.state.work3d.quality})");
+  if (!st.completed) { await sleep(160); await sweepPanel([102, 160, 220, 280, 340, 400, 452], 110, 920); }
+  return waitFor("window.__poachuan.state.work3d.completed", 3000);
 }
 
 try {
@@ -135,7 +146,7 @@ try {
   for (let i = 0; i < kinds.length; i++) {
     const task = kinds[i];
     await openTask();
-    const meta = await evalJS("({taskId:window.__poachuan.state.session.currentTask.id,kind:window.__poachuan.state.actions.state.kind,variant:window.__poachuan.state.actions.state.variant,steps:document.querySelectorAll('#wsSteps li').length,options:document.querySelectorAll('.option-btn').length,title:document.getElementById('wsTitle').textContent,beforeActions:window.__poachuan.state.session.actions.length,beforeDone:window.__poachuan.state.actions.completed})");
+    const meta = await evalJS("({taskId:window.__poachuan.state.session.currentTask.id,kind:window.__poachuan.state.workEngine.state.kind,variant:window.__poachuan.state.workEngine.state.variant,steps:document.querySelectorAll('#wsSteps li').length,options:document.querySelectorAll('.option-btn').length,title:document.getElementById('wsTitle').textContent,beforeActions:window.__poachuan.state.session.actions.length,beforeDone:window.__poachuan.state.workEngine.completed})");
     check(`task ${i + 1} ${task}: on-site workbench with 2 steps and zero option buttons`, meta.taskId === task && meta.steps === 2 && meta.options === 0 && meta.beforeActions === i && meta.beforeDone === false, JSON.stringify({ kind: meta.kind, variant: meta.variant, title: meta.title }));
     let ok = false;
     if (task === 'lash_cargo') ok = await lash();
@@ -144,7 +155,7 @@ try {
     else if (task === 'meal_pour' || task === 'wash_face' || task === 'port_horn') ok = await hold();
     else if (task === 'rust_paint') ok = await maintenance();
     await sleep(180);
-    const done = await evalJS("({completed:window.__poachuan.state.actions.completed,quality:window.__poachuan.state.actions.quality,actionDone:window.__poachuan.state.actionDone,percent:document.getElementById('wsPercent').textContent,hint:document.getElementById('wsLiveHint').textContent,actions:window.__poachuan.state.session.actions.length,beforeDone:window.__poachuan.state.actionDone})");
+    const done = await evalJS("({completed:window.__poachuan.state.workEngine.completed,quality:window.__poachuan.state.workEngine.quality,actionDone:window.__poachuan.state.actionDone,percent:document.getElementById('wsPercent').textContent,hint:document.getElementById('wsLiveHint').textContent,actions:window.__poachuan.state.session.actions.length,beforeDone:window.__poachuan.state.actionDone})");
     check(`task ${i + 1} ${task}: real gesture completes it at 100%, graded good, NOT yet rewarded before collect`, ok && done.completed && done.quality === 'good' && done.actionDone === true && done.percent === '100%' && done.actions === i, `${done.hint}`);
     await realClick('#btnTaskDone');
     await waitFor(`window.__poachuan.state.session.actions.length === ${i + 1} && window.__poachuan.state.workOpen === false`, 6000);
@@ -169,7 +180,7 @@ try {
   await waitFor("window.__poachuan.state.mode === 'play' && window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 10000);
   await realClick('#btnOpenTask');
   await sleep(220);
-  const replay = await evalJS("(()=>{const p=window.__poachuan;const a=p.state.actions;return {fresh:!a.completed && a.task && a.task.id==='lash_cargo' && a.state.next===0 && a.state.tension===0,workOpen:p.state.workOpen,actions:p.state.session.actions.length,assessment:p.state.session.assessment};})()");
+  const replay = await evalJS("(()=>{const p=window.__poachuan;const a=p.state.workEngine;return {fresh:!a.completed && a.task && a.task.id==='lash_cargo' && a.state.next===0 && a.state.tension===0,workOpen:p.state.workOpen,actions:p.state.session.actions.length,assessment:p.state.session.assessment};})()");
   check('“再跑一条船期” resets action workbench to a fresh unfinished lashing task', replay.fresh && replay.workOpen && replay.actions === 0 && replay.assessment === 0, JSON.stringify(replay));
   check('no runtime console errors', logs.length === 0, logs.slice(0, 4).join(' | '));
   const failed = results.filter((r) => !r.pass);

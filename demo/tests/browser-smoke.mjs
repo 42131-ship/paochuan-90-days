@@ -88,7 +88,7 @@ const inViewport = (b, w, h, pad = 0) => !!b && b.left >= -pad && b.top >= -pad 
 const W = 844, H = 390;
 let canvasRect = null;
 const mapPoint = (lx, ly) => ({ x: canvasRect.left + lx / 960 * canvasRect.width, y: canvasRect.top + ly / 540 * canvasRect.height });
-async function refreshCanvasRect() { canvasRect = await rect('#actionCanvas'); }
+async function refreshCanvasRect() { canvasRect = await rect('#action3dCanvas'); }
 try {
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
   await setViewport(W, H, 1.5);
@@ -134,8 +134,7 @@ try {
   const galleryLayout = await evalJS(`(() => { const R=(s)=>{const r=document.querySelector(s).getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom};}; const i=R('.gallery-info'), a=R('.rig-actions'); return {info:i,actions:a,btnH:document.querySelector('.rig-actions button').getBoundingClientRect().height,overlap:!(a.left>=i.right||a.right<=i.left||a.bottom<=i.top||a.top>=i.bottom)}; })()`);
   check('gallery info bottom-left, rig actions bottom-right, no overlap, >=44px hits', !galleryLayout.overlap && galleryLayout.info.left <= 16 && galleryLayout.actions.right >= W - 16 && inViewport(galleryLayout.info, W, H) && inViewport(galleryLayout.actions, W, H) && galleryLayout.btnH >= 44, JSON.stringify({ info: [Math.round(galleryLayout.info.left), Math.round(galleryLayout.info.bottom)], actions: [Math.round(galleryLayout.actions.right), Math.round(galleryLayout.actions.bottom)], btnH: Math.round(galleryLayout.btnH) }));
   await realClick('#characterActions [data-rig="carry"]');
-  await sleep(900);
-  check('rig carry button works (crate visible)', await evalJS("window.__poachuan.state.galleryRig.mode === 'carry' && window.__poachuan.state.stage.rig.crate.visible"));
+  check('rig carry button works (crate visible)', await waitFor("window.__poachuan.state.galleryRig.mode === 'carry' && window.__poachuan.state.stage.rig.crate.visible", 4000));
   await realClick('#btnGalleryBack');
   await sleep(250);
   check('gallery back to title', await evalJS("window.__poachuan.state.mode === 'title'"));
@@ -153,9 +152,9 @@ try {
   // ---------- open hands-on workstation via the alert button ----------
   await realClick('#btnOpenTask');
   const wsOpen = await waitFor("window.__poachuan.state.workOpen && !document.getElementById('workstation').classList.contains('hidden')", 4000);
-  check('tapping alert opens hands-on workstation (lashing)', wsOpen && await evalJS("window.__poachuan.state.actions.state.kind === 'lashing'"));
+  check('tapping alert opens Sculta 3D hands-on workstation (lashing)', wsOpen && await evalJS("window.__poachuan.state.workEngine === window.__poachuan.state.work3d && window.__poachuan.state.work3d.state.kind === 'lashing'"));
   await sleep(300); await refreshCanvasRect();
-  const wsLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {shell:r('.ws-shell'),stage:r('.ws-stage'),canvas:r('#actionCanvas'),coach:r('.ws-coach'),steps:document.querySelectorAll('#wsSteps li').length,close:r('#btnWsClose'),doneHidden:document.getElementById('btnTaskDone').classList.contains('hidden'),title:document.getElementById('wsTitle').textContent}; })()`);
+  const wsLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {shell:r('.ws-shell'),stage:r('.ws-stage'),canvas:r('#action3dCanvas'),coach:r('.ws-coach'),steps:document.querySelectorAll('#wsSteps li').length,close:r('#btnWsClose'),doneHidden:document.getElementById('btnTaskDone').classList.contains('hidden'),title:document.getElementById('wsTitle').textContent}; })()`);
   check('workstation fits landscape: 16:9 action canvas left, coach right, 2 real steps', inViewport(wsLayout.shell, W, H) && inViewport(wsLayout.canvas, W, H) && inViewport(wsLayout.coach, W, H) && wsLayout.canvas.width > wsLayout.canvas.height && wsLayout.canvas.right <= wsLayout.coach.left + 1 && wsLayout.steps === 2 && wsLayout.doneHidden === true, JSON.stringify({ canvas: [Math.round(wsLayout.canvas.width), Math.round(wsLayout.canvas.height)], coachW: Math.round(wsLayout.coach.width) }));
 
   // Nothing is rewarded before an actual gesture happens.
@@ -164,35 +163,38 @@ try {
   check('skip/choice cannot bypass pending work: no reward before gesture', before.actions === 0 && before.assessment === 0 && await evalJS("window.__poachuan.state.session.taskActive === true && window.__poachuan.state.session.actions.length === 0"));
 
   // Partial rope route, then go back to bridge: progress must persist and re-open.
-  await touch('touchStart', [mapPoint(160, 365)]);
+  const getTargets = () => evalJS("(()=>{const s=window.__poachuan.state.work3d.state;return {start:s.startScreen,cps:s.checkpoints.map(c=>({x:c.sx,y:c.sy})),tp:s.tensionPoints,hs:s.handleScreen};})()");
+  let TG = await getTargets();
+  await touch('touchStart', [mapPoint(TG.start.sx, TG.start.sy)]);
   await sleep(60);
-  await touch('touchMove', [mapPoint(292, 218)]);
+  await touch('touchMove', [mapPoint(TG.cps[0].x, TG.cps[0].y)]);
   await sleep(80);
   await touch('touchEnd', []);
   await sleep(120);
-  const partial = await evalJS("({next:window.__poachuan.state.actions.state.next,phase:window.__poachuan.state.actions.state.phase,done:window.__poachuan.state.actions.completed})");
+  const partial = await evalJS("({next:window.__poachuan.state.work3d.state.next,phase:window.__poachuan.state.work3d.state.phase,done:window.__poachuan.state.work3d.completed})");
   check('real touch drag threads the first lashing guide ring', partial.next === 1 && partial.phase === 'route' && partial.done === false, JSON.stringify(partial));
   await realClick('#btnWsClose');
   await sleep(150);
   check('“先回驾驶台” keeps real work pending; alert returns with continue cue', await evalJS("window.__poachuan.state.workOpen === false && window.__poachuan.state.session.taskActive === true && window.__poachuan.state.session.actions.length === 0 && !document.getElementById('alertRail').classList.contains('hidden') && document.getElementById('alertCtaText').textContent.includes('继续')"));
   await realClick('#btnOpenTask');
   await sleep(250); await refreshCanvasRect();
-  check('reopening resumes the same lashing progress (no reset)', await evalJS("window.__poachuan.state.actions.state.next === 1 && window.__poachuan.state.actions.state.phase === 'route'"));
+  TG = await getTargets();
+  check('reopening resumes the same lashing progress (no reset)', await evalJS("window.__poachuan.state.work3d.state.next === 1 && window.__poachuan.state.work3d.state.phase === 'route'"));
 
   // Finish route through rings 2/3 with real touch, then ratchet tension.
-  await touch('touchStart', [mapPoint(292, 218)]);
+  await touch('touchStart', [mapPoint(TG.cps[0].x, TG.cps[0].y)]);
   await sleep(50);
-  await touch('touchMove', [mapPoint(674, 202)]); await sleep(60);
-  await touch('touchMove', [mapPoint(762, 384)]); await sleep(80);
+  await touch('touchMove', [mapPoint(TG.cps[1].x, TG.cps[1].y)]); await sleep(60);
+  await touch('touchMove', [mapPoint(TG.cps[2].x, TG.cps[2].y)]); await sleep(80);
   await touch('touchEnd', []);
   await sleep(120);
-  const routed = await evalJS("({phase:window.__poachuan.state.actions.state.phase,next:window.__poachuan.state.actions.state.next,points:window.__poachuan.state.actions.state.points.length})");
+  const routed = await evalJS("({phase:window.__poachuan.state.work3d.state.phase,next:window.__poachuan.state.work3d.state.next,points:window.__poachuan.state.work3d.state.points.length})");
   check('dragging strap through all three guide rings enters ratchet tension phase', routed.phase === 'tension' && routed.next === 3 && routed.points === 4, JSON.stringify(routed));
-  await touch('touchStart', [mapPoint(762, 384)]);
-  for (const x of [920, 500, 920, 500, 920]) { await touch('touchMove', [mapPoint(x, 384)]); await sleep(55); }
+  await touch('touchStart', [mapPoint(TG.hs.sx, TG.hs.sy)]);
+  for (const p of [TG.tp.right, TG.tp.left, TG.tp.right, TG.tp.left, TG.tp.right]) { await touch('touchMove', [mapPoint(p.sx, p.sy)]); await sleep(70); }
   await touch('touchEnd', []);
-  const lashDone = await waitFor("window.__poachuan.state.actions.completed", 4000);
-  const lashState = await evalJS("({phase:window.__poachuan.state.actions.state.phase,tension:window.__poachuan.state.actions.state.tension,quality:window.__poachuan.state.actions.quality,actionDone:window.__poachuan.state.actionDone,actions:window.__poachuan.state.session.actions.length,assessment:window.__poachuan.state.session.assessment})");
+  const lashDone = await waitFor("window.__poachuan.state.work3d.completed", 4000);
+  const lashState = await evalJS("({phase:window.__poachuan.state.work3d.state.phase,tension:window.__poachuan.state.work3d.state.tension,quality:window.__poachuan.state.work3d.quality,actionDone:window.__poachuan.state.actionDone,actions:window.__poachuan.state.session.actions.length,assessment:window.__poachuan.state.session.assessment})");
   check('ratchet pulls tension to 100%, locks strap, grades good — reward still waits for collect', lashDone && lashState.phase === 'locked' && lashState.tension === 100 && lashState.quality === 'good' && lashState.actionDone === true && lashState.actions === 0 && lashState.assessment === 0, JSON.stringify(lashState));
   const doneLayout = await evalJS("(() => {const b=document.getElementById('btnTaskDone').getBoundingClientRect(); return {h:b.height,w:b.width,top:b.top,bottom:b.bottom,right:b.right,hidden:document.getElementById('btnTaskDone').classList.contains('hidden'),closeHidden:document.getElementById('btnWsClose').classList.contains('hidden'),hint:document.getElementById('wsLiveHint').textContent,percent:document.getElementById('wsPercent').textContent};})()");
   check('completion state shows green result + large collect button inside landscape', doneLayout.hidden === false && doneLayout.closeHidden === true && doneLayout.h >= 38 && inViewport({ left: doneLayout.right - doneLayout.w, top: doneLayout.top, right: doneLayout.right, bottom: doneLayout.bottom }, W, H) && doneLayout.percent === '100%', JSON.stringify(doneLayout));

@@ -1,7 +1,7 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v0.3（手机横屏 + 现场警报 + 真实手势动作）** · 8 节拍 / 8 项工作 / 单机 · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
+范围：`demo/` 静态 H5 原型 **v0.4（手机横屏 + 现场警报 + 真实手势，绑扎/除锈刷漆升级 Sculta 3D 工位）** · 8 节拍 / 8 项工作 / 单机 · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
 ## 1. 本轮用户纠偏与硬规则
 
@@ -23,11 +23,32 @@
 | `KyleBanks/powerwash-simulator` | Unity/Shader 教学复刻，核心是 mask 擦除与干净底层对比；非 JS 移动端实现 | 只印证 mask 思路；本项目不引 Unity/GPU RT，先用零构建 Canvas2D 落地 |
 | `3tPepper/TieTheRope` | 实际是 15 段 Rigidbody2D 绳链钩子，不是绑扎/打结手势 | 不盲上自由绳物理；改为明确可测的两段绑扎手势：拖带过导环 + 棘轮往复拉紧，货箱摇晃随张力减小 |
 
+**v0.4 追加调研（仍先于写 3D 代码）**：`ceramicSoda/TexturePaint`（raycaster.intersectObject→`intersect.uv` 连续笔刷写入 DataTexture + marker 跟随；WIP，不照搬其整张 RGBA 逐 texel 循环）、`dgreenheck/threejs-3d-paint`（setFromCamera/intersectObjects 拾取；仅离散换色）、`benpurdy/threejs-decals`（动态贴花技术较老，不适用于实时擦除/覆盖）。结论：绑带用 Sculta 建模的刚性链节沿 3D 路径排布；维护面板用 Sculta 网格 + 运行时 UV + CanvasTexture 动态擦除/沉积；工具为 Sculta 网格刚体贴手。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) 深夜条目。
+
 ## 2. 资产口径（延续）
 
-- 全部 **3D 模型仍是 Sculta Rattle**：91 个 OBJ、67,804 三角面、约 2.53 MiB，全部通过 `sculta_inspect` 闭合校验；未更换建模器/未手写网格。
-- 本轮新增的 `src/actions.js` 是 **Canvas2D 屏幕空间动作特写/UI 表现**，不是 3D 模型资产，也不冒充 Three.js/Sculta 几何。其工具、手部提示、锈层、漆面、绑带、手轮等均为程序化 2D 绘制。
+- 全部 **3D 模型仍是 Sculta Rattle**：v0.4 实测 **110 个 OBJ、82,772 三角面、3,276,804 B（约 3.13 MiB）**，全部通过 `sculta_inspect` 闭合校验；原 91 个未改，另新增 `work3d` **19 个 / 14,968 三角面 / 619,175 B**。
+- 19 个 `work3d` 资产均由 `tools/build_sculta_assets.py` 经 MCP `sculta_compose` 建出、`sculta_inspect` 验证闭合：`work_cargo_deck / work_cargo_crate / work_cargo_guards / work_cargo_label / work_bg_containers_teal / work_bg_containers_coral / work_rig_spool / work_rig_ring / work_rig_ratchet_body / work_rig_lever / work_strap_link / work_maint_wall / work_maint_frame / work_maint_panel / work_tool_wire_handle / work_tool_wire_head / work_tool_paint_handle / work_tool_paint_ferrule / work_tool_paint_bristles`。
+- `src/work3d.js` 是 Three.js 3D 工位，几何全部来自上述 Sculta OBJ；运行时只做透视相机、灯光/阴影、相机射线与平面求交、UV 映射、姿态/实例排布与 CanvasTexture 更新。`work_maint_panel` 的 UV 由运行时按 Sculta 网格包围盒生成（只补贴图坐标，不改几何）；锈层/漆层为运行时交互材质，不是新的 3D 模型。
+- `src/actions.js` v0.3 的 Canvas2D 真实手势引擎继续负责其余 6 项辅助动作（舵机/排污阀手轮、日志章、注水、冲脸、汽笛）；其 2D 画面不冒充 3D 模型资产。
 - 角色刚性分段骨骼未改：`rig.test.mjs` 仍 **38,262 断言通过**，无软蒙皮权重。
+
+## 2b. v0.4 Sculta 3D 工位验收
+
+**绑扎（`lash_cargo`, `task.renderer='3d'`）**
+
+- Sculta 3D 场景：风暴甲板、橙/奶标牌货箱、6 个护角、叠放集装箱剪影、左缠带轴、2 个 3D 导环、右棘轮底座+橙色可动手柄、最多 72 节 Sculta 绑带链节；Three 透视相机 `(1.55,3.05,8.9)` 望向货箱，ACES 色调、PBR 暖主光+冷补光+1024 阴影。
+- 触控命中：输入端按相机投影点（带扣/导环/棘轮）接收真实 Pointer Events；拖动经相机射线与交互平面 `local y=-1.16` 求交，得到 3D 绑带端点。按手指端点与左/右 3D 导环距离 ≤0.40m 自动卡扣并固定该点。
+- 可见动作：货箱绕底部枢轴随 `sin(clock*7.2)` 左右摇摆，张力↑摆幅从约 3.9° 降到 0；Sculta 绑带链节按折线累积长度动态排布（每 0.235m 一节、朝向切线、按段长缩放），从带扣一路铺过导环到棘轮；棘轮手柄（Sculta `work_rig_lever`）随手指左右偏移最多 ±0.26m，张力每移动 1m 增加 45，达到 100% 进入 locked，货箱静止、绑带绷直、目标脉冲圈消失并显示「动作到位」横幅。
+- 质量：松开导致 `slackDrops≤2`、误点≤4 为 good；否则 rough。
+
+**除锈→刷漆（`rust_paint`, `task.renderer='3d'`）**
+
+- Sculta 3D 场景：深青墙、圆角框体、可贴图底板、Sculta 钢丝刷（木柄+双排钢丝束）与 Sculta 漆刷（橙柄+金属箍+青漆毛）。相机 `(0.55,2.72,7.35)`，真实阴影落在面板上。
+- 射线→面板 UV：Pointer Events → 逻辑 960×540 → NDC → Raycaster → 平面 `local y=+0.49` → 面板 1024×512 纹理坐标；只在命中面板前表面时改 mask。
+- 除锈：锈层离屏 canvas 用 `destination-out` 软边笔刷擦除，Sculta 网格上的 CanvasTexture 即时刷新；184 个锈点网格实时计数；80% 以后残余提示、94% 自动清除残锈、切到 paint 阶段并把钢丝刷换成漆刷模型；`wastedScrub` 超 6500 或漆越界 `overspray>1500` 为 rough。
+- 刷漆：漆层 Canvas 以径向渐变湿漆笔划沉积，1024×512 纹理即时更新，702 个覆盖点计数；94% 自动补匀整面，漆材质 roughness 0.58→0.24、metalness 0.16→0.22，并叠高光斜条与闪光点，呈湿亮新漆。工具模型在命中点悬停、随指尖移动并随移动方向轻微倾斜，产生投影。
+- 实测（真实触摸）：rust 184/184 清完、切 paint、waste=3588；paint 702/702 覆完、overspray=0、completed=true、quality=good、无 console error。
 
 ## 3. 新交互流程与防绕过
 
@@ -75,9 +96,9 @@
 3. 竖屏提示可真实点击「仍要继续竖屏预览」，转回横屏自动消失。
 4. 六页签单行 40px 高、验收信息与角色按钮不重叠、角色搬货切换正常。
 5. 开始 → 等现场警报：`left=572, top=55, w=258`，bottom≈196；HUD 状态左/广播中右仍可见；跳过按钮 disabled，文案含警报；**此时 actions=0/assessment=0**。
-6. 点警报开工作台：16:9 Canvas 552×318 在左，教练栏 232 在右，均在视口内；两步清单；收工按钮隐藏。
-7. **真实触摸挂第 1 个导环** → state.next=1；点「先回驾驶台」→ 任务仍 pending、无奖励、警报 CTA 变「继续动作」；重开 → next 仍 1（不重置）；继续拖过第 2/3 导环 → phase=tension、points=4。
-8. 真实触摸按棘轮并左右滑动 → 张力 100%、phase=locked、quality=good、actionDone=true；**此时 session.actions 仍 0、assessment 仍 0**（奖励等待收工）。
+6. 点警报开工作台：`workEngine===work3d`，16:9 的 `#action3dCanvas` 552×318 在左，教练栏 232 在右，均在视口内；两步清单；收工按钮隐藏；屏幕出现 Sculta 3D 货箱/导环/棘轮/集装箱。
+7. **真实触摸从带扣拖挂第 1 个 3D 导环** → state.next=1；点「先回驾驶台」→ 任务仍 pending、无奖励、警报 CTA 变「继续动作」；重开 → next 仍 1（3D 进度不重置）；继续拖过第 2/3 个 3D 受力点（右导环→棘轮）→ phase=tension、points=4。
+8. 真实触摸按住 3D 棘轮手柄、沿张力左右投影点往复滑动 → 张力 100%、phase=locked、quality=good、actionDone=true，3D 货箱停止摇摆并出现绿色「动作到位」横幅；**此时 session.actions 仍 0、assessment 仍 0**（奖励等待收工）。
 9. 收工按钮可见且高 38px 在视口内；真实点击收工后：actions=1、assessment=1、疲劳 51/晕船 42/心理 73、广播含「绑带吃上劲」、警报隐藏、跳过按钮解锁并显示「下班 · 下一班 ⏩」。
 10. 回归：第三人称 58px 拇指键、真实触摸长按滑手前进、长按中旋转清输入并冻结计时、转回横屏可用、截图模式隐藏 HUD、暂停冻结/恢复。
 11. 进入下一拍：出现不同工作警报「应急舵机失压 / 转动手轮，建立应急油压」，仍无选项。
@@ -89,38 +110,38 @@
 
 | 轮次 | 任务 | 引擎 | 收工后累计考核 | 收工后状态（疲劳/晕船/心理） |
 | ---: | --- | --- | ---: | --- |
-| 1 | 绑扎货箱 | lashing | 1 | 51 / 42 / 73 |
+| 1 | 绑扎货箱 | lashing（Sculta 3D 工位） | 1 | 51 / 42 / 73 |
 | 2 | 应急舵机 | wheel 2.0圈 | 2 | 56 / 45 / 75 |
 | 3 | 交接班盖章 | stamp | 3 | 58 / 45 / 77 |
 | 4 | 注水泡面 | hold 2.1s | 3 | 48 / 43 / 83 |
 | 5 | 排污阀 | wheel 1.5圈 | 4 | 53 / 45 / 84 |
 | 6 | 冷水冲脸 | hold 1.6s | 4 | 45 / 44 / 88 |
-| 7 | 除锈→刷漆 | maintenance | 5 | 53 / 46 / 91 |
+| 7 | 除锈→刷漆 | maintenance（Sculta 3D 工位 + CanvasTexture） | 5 | 53 / 46 / 91 |
 | 8 | 汽笛离泊 | hold 1.5s | 6 | 56 / 47 / 94 |
 
 - 每项都检查：工作台 2 个步骤、0 个 `.option-btn`、开始前 actions=0；完成后 percent=100%、quality=good，**但收工前 session.actions 仍为 i**；收工后才变 i+1 且统计精确等于上表；skip 仅在该项完成后推进到下一拍。
-- 维护扫刷实测：钢丝刷一趟横扫 6 行 → 锈点 154/154 全部清除，自动进 paint 阶段，`wastedScrub=2373`；刷漆 7 行 → 407/407 点全覆盖、`overspray=0`、quality=good。
+- 3D 维护扫刷实测（`actions-smoke` 走真实触摸+相机投影）：钢丝刷一趟横扫 6 行 → 3D 面板锈点 184/184 全部清除，自动进 paint 阶段并换成 Sculta 漆刷，`wastedScrub=3588`；漆刷 7 行 → 702/702 点全覆盖、`overspray=0`、quality=good、Three 面板变湿亮高光。
 - 最终：8/8 good、考核 6、薪津 ¥7,280、通过、结算可见、日志卡 1080×1920、8 条动手记录全部 `:good`、PNG blob 有效；点「再跑一条船期」后工作台复位为全新未完成的绑扎任务（`completed=false, next=0, tension=0, actions=0, assessment=0`，防重玩沿用上一局完成态）；无 console error。
-- 说明：SwiftShader 软件渲染下 Canvas2D 动作全流程耗时数分钟，属于测试环境性能特征；工作台打开时已冻结 Three 渲染，仍待真机 GPU 性能验收与进一步按需重绘优化。
+- 说明：SwiftShader 软件渲染下 2D/3D 动作全流程耗时数分钟，属于测试环境性能特征；工作台打开时已冻结主 Stage 的 Three 渲染，仅 `Work3DStation` 按当前动作渲染，仍待真机 GPU 性能验收与进一步按需重绘优化。
 
 ## 6. 实拍证据（28 张，均位于 `docs/assets/demo/`）
 
 - **现场警报**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（右上警报、HUD 可见、「先处理现场警报」禁用按钮）。
-- **绑扎**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg) → [`p0-work-lashing-route.jpg`](assets/demo/p0-work-lashing-route.jpg) → [`p0-work-lashing-done.jpg`](assets/demo/p0-work-lashing-done.jpg)。
+- **Sculta 3D 绑扎**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（3D 货箱/导环/缠带轴/棘轮）→ [`p0-work-lashing-route.jpg`](assets/demo/p0-work-lashing-route.jpg)（绑带链节铺过两个 3D 导环、棘轮手柄待命、32%）→ [`p0-work-lashing-done.jpg`](assets/demo/p0-work-lashing-done.jpg)（手柄拉满、货箱停稳、100%、绿色横幅）。
 - **应急舵机**：[`p0-work-steering-initial.jpg`](assets/demo/p0-work-steering-initial.jpg) → [`p0-work-steering-done.jpg`](assets/demo/p0-work-steering-done.jpg)。
 - **交接班盖章**：[`p0-work-stamp-initial.jpg`](assets/demo/p0-work-stamp-initial.jpg) → [`p0-work-stamp-done.jpg`](assets/demo/p0-work-stamp-done.jpg)（铜章已抬起归位，露出红色合格章）。
 - **注水泡面**：[`p0-work-pour-mid.jpg`](assets/demo/p0-work-pour-mid.jpg)（壶身倾斜、水柱/蒸汽、60%）→ [`p0-work-pour-done.jpg`](assets/demo/p0-work-pour-done.jpg)（「泡面好了！」满杯）。
 - **夜班冲脸**：[`p0-work-wash-done.jpg`](assets/demo/p0-work-wash-done.jpg)（水花、睁眼、成功徽章）。
 - **油水分离器**：[`p0-work-separator-done.jpg`](assets/demo/p0-work-separator-done.jpg)（15→5 ppm、100%）。
-- **除锈→刷漆**： [`p0-work-rust-before.jpg`](assets/demo/p0-work-rust-before.jpg)（满板锈斑）→ [`p0-work-rust-cleaned.jpg`](assets/demo/p0-work-rust-cleaned.jpg)（锈层擦净露出拉丝钢，切到 ② 刷漆）→ [`p0-work-paint-done.jpg`](assets/demo/p0-work-paint-done.jpg)（湿亮新漆、高光、100%）。
+- **Sculta 3D 除锈→刷漆**：[`p0-work-rust-before.jpg`](assets/demo/p0-work-rust-before.jpg)（3D 框体+底板、满板锈斑、钢丝刷就位）→ [`p0-work-rust-cleaned.jpg`](assets/demo/p0-work-rust-cleaned.jpg)（锈层擦净露出拉丝钢，自动换成漆刷，② 刷漆覆盖 50%）→ [`p0-work-paint-done.jpg`](assets/demo/p0-work-paint-done.jpg)（湿亮青漆、Three 高光、100%、绿色横幅）。
 - **汽笛离泊**：[`p0-work-horn-mid.jpg`](assets/demo/p0-work-horn-mid.jpg)（拉环吃劲、蒸汽/声波、71%）→ [`p0-work-horn-done.jpg`](assets/demo/p0-work-horn-done.jpg)。
 - **结算与日志卡**：[`p0-work-settlement.jpg`](assets/demo/p0-work-settlement.jpg)、[`p0-log-card.png`](assets/demo/p0-log-card.png)（1080×1920；「动手记录」8 条 ✓；结余 ¥7,280）。
 - **横屏标题/模型验收回归**：[`p0-title.jpg`](assets/demo/p0-title.jpg)、`p0-gallery-ship/engine/bridge/corridor/cabin/character-walk/character-carry.jpg`、[`p0-rotate-gate.jpg`](assets/demo/p0-rotate-gate.jpg)。旧 v0.2 选择题截图（`p0-event-card.jpg`、`p0-after-choice.jpg`）已从截图库删除，避免与现玩法混淆。
 
 ## 7. 尚未验证 / 下一步
 
-- **动作表现从 2D 特写升级**：当前绑扎/除锈/刷漆是 Canvas2D 动作层，玩家手指确实在画布上完成物理手势；3D 世界仍是 Sculta 静态场景。下一步可在 Sculta 里建模真实甲板货箱、钢丝刷、漆刷与船员手部姿态，用刚体/参数动画把同一手势状态映射到 3D 工位（仍由 Sculta 建模）。本轮不把 2D 画面冒充 3D 手部动画。
+- **3D 工位已完成首轮升级**：绑扎与除锈→刷漆现在由 `Work3DStation` 渲染真实 Sculta 模型（货箱/导环/棘轮/绑带链节/护栏底板/钢丝刷/漆刷），带 Three 光照/阴影/透视；工具随手指刚体移动，**暂无独立船员手部骨骼动画**，锈/漆为动态贴图材质而非独立几何；其余 6 项仍是 Canvas2D 真实手势特写，后续可继续升级为 Sculta 3D 工位。
 - **真机**：iOS/Android WebView、bilibilitoy/TapTap 触摸精度、帧率与发热；当前只在 Edge headless 验收；Canvas 每帧重绘可在真机数据后做脏区/按需重绘优化。
-- **音频**：绑带棘轮声、钢丝刷沙沙声、刷漆声、汽笛/水声均未接入；建议后续作为动作反馈的重要组成，首次手势里同步解锁 AudioContext。
+- **音频**：绑带棘轮声、钢丝刷沙沙声、刷漆声、汽笛/水声均未接入；建议后续作为动作反馈的重要组成，首次手势里同步解锁 AudioContext，并做首次点击/触摸解锁与静音开关。
 - **内容量和数值**：8 个任务为首轮真实动作样片，数值/质量阈值需试玩校准；终版 15 分钟节奏、完整 74 卡池、更多动作类型（阀门、消防、厨房、系解缆等）待后续。
 - **打包**：等用户提供 bilibilitoy/TapTap 打包 CLI 后验证真机包体、方向锁定与全屏。

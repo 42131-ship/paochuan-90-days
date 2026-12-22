@@ -129,3 +129,50 @@
 | 动作层技术 | 零构建 H5、移动端稳定 | 自写 `src/actions.js` Canvas2D 动作引擎（离屏 mask、路径插值、覆盖采样、状态机），不引入新依赖；它是 2D 交互/UI 表现，不改 Sculta 模型资产 |
 | 手柄/阀门/盖章等补充实际动作 | 避免又变成 A/B | 应急舵机与油水分离器：**转动圆形手轮**到目标圈数；交接班：**拖印章到签名位**；夜班：**按住冷水阀**；用餐是自动喘息窗口，无选择题 |
 | 结果真实回写 | 数值服务动作 | 每个动作只有实际完成后才结算；按动作是否干净/完成给不同结果（完成 + 状态/考核变化+广播）；不提供「选 A 直接跳过动作」 |
+
+---
+
+## 2026-12-22 深夜 · 把绑扎 / 除锈刷漆从 2D 特写升级为 Sculta 3D 工位调研
+
+**本次任务**：用户说「继续」。v0.3 的真实手势已成立，但动作画面仍是 Canvas2D 特写；下一步在不破坏现有手势与数值规则的前提下，用 **Sculta Rattle 建模 3D 工位**，把绑扎与除锈→刷漆升级成 Three.js 3D 模型/材质/工具随动，2D 引擎保留给其余辅助动作。
+
+### 检索过程
+
+- GitHub Repository Search：`three.js painting 3d`、`threejs decal`、`threejs paint`、`three.js rope curve`、`threejs interactive 3d texture painting` 等；筛选真正做「指针→模型表面→纹理涂写」的仓库。
+- 精读：`ceramicSoda/TexturePaint`、`dgreenheck/threejs-3d-paint`；另查看了 `benpurdy/threejs-decals` README，确认其核心是动态贴花投影而非连续擦洗 UV 涂写。
+
+### 参考 1：`ceramicSoda/TexturePaint`（Three.js 直接纹理绘制实验）
+
+- 仓库：<https://github.com/ceramicSoda/TexturePaint>
+- 实际查看：`README.md`、`texturePaint.js`、`main.js`。
+- **可借鉴**
+  1. `raycaster.intersectObject(mesh)` → `intersects[0].uv`，把屏幕射线命中的模型 UV 当画笔坐标；只有落在模型表面才上色。→ 我们的 3D 护栏底板用同一 UV 命中思路：命中面板才更新除锈/刷漆 CanvasTexture；空白区/背面不算覆盖。
+  2. 连续按住时 `onpaint` 为 true，每帧在 UV 上应用软边笔刷并 `texture.needsUpdate=true`；另用一个 marker mesh 贴在命中点显示刷子位置。→ 我们用 Canvas2D 离屏层做 mask、直接生成 `CanvasTexture` 贴到 Sculta 面板；每帧只按需更新，避免 CPU 逐 texel 写全图。
+  3. 作者 README 明示仍是开发中 WIP、存在 bug；我们只借交互方法，不引它的类/代码，自己实现 pointer capture、阈值、rough/good 判定。
+- **不照搬**：它使用 `DataTexture` 每帧循环整张 RGBA，手机大分辨率会重；我们用 Canvas2D 笔刷 + 纹理上传，分辨率限制在 1024 级。
+
+### 参考 2：`dgreenheck/threejs-3d-paint`（Three.js 射线拾取涂色 demo）
+
+- 仓库：<https://github.com/dgreenheck/threejs-3d-paint>
+- 实际查看：`README.md`、`public/main.js`。
+- **可借鉴**：`raycaster.setFromCamera(coords, camera)` → `intersectObjects(scene.children, true)` → 取第一个交点修改材质色。→ 我们的工具/锚点命中用相机投影+射线；3D 绑带末端与导环/棘轮手柄用屏幕投影距离做触控友好命中判定（手指不必像素级点击 3D 几何）。
+- **不照搬**：它只把命中方块整体换色（离散涂色），没有连续 UV 笔刷/覆盖进度；我们的除锈/刷漆需连续笔划插值、mask 覆盖和目标点计数（沿用 v0.3 的 94% 收尾策略）。
+
+### 参考 3：`benpurdy/threejs-decals`（动态贴花，2015）
+
+- 仓库：<https://github.com/benpurdy/threejs-decals>
+- 实际查看：README（Dyncamic decals for THREE.js）与文件结构；未精读旧实现（年份早、用法老）。
+- **结论**：投影贴花适合一次性划痕/标志，不是实时擦除/覆盖的材质层。我们改用「同一块 Sculta 面板 + 动态 CanvasTexture」而非贴一堆 decal，避免 decal 数量与 z-fighting。
+
+### 参考 4（沿用当晚早先）：`3tPepper/TieTheRope`
+
+- 仍不采用自由绳链物理。为了既保证「绑带看起来真的在 3D 里收紧」又不手搓 3D 几何，本轮新增 **Sculta 建模的绑带链节 `work_strap_link`**（小段圆角带节）由 Three.js 按曲线实例排布/定向——几何来自 Sculta，运行时只做刚性排布/缩放的骨架式挂接；货箱甲板、导环、棘轮、工具全部是 Sculta 模型。
+
+### 本次对照后的落地决定
+
+| 决策 | 依据 | 实施 |
+| --- | --- | --- |
+| 绑扎升级 3D | 用户「绑扎是真实动作」+ 上轮已承诺可升级 | Sculta 建 `work_cargo_stage`（风暴甲板/货箱）、`work_rig_spool`、`work_rig_ring`×3、`work_rig_ratchet`、`work_strap_link`；Three 渲染真实阴影/PBR 光照；货箱随张力摆动、绑带链节沿导环/棘轮曲线实时收紧、棘轮手柄随拉动偏移 |
+| 除锈→刷漆升级 3D | TexturePaint/3d-paint 的 raycast UV 思路 | Sculta 建 `work_maint_frame` + `work_maint_panel`（独立 UV 贴图面板）+ `work_tool_wire_brush` + `work_tool_paint_brush`；射线只命中面板才改 CanvasTexture：锈层擦除、漆层沉积；工具模型在命中点随手指移动/倾斜，湿漆材质高光由 Three 打光呈现 |
+| 其余 6 项保持 2D 真实手势 | 避免一次重写全部风险；舵轮/盖章/按住等 2D 特写已验收 | `ActionStation` 2D 保留；新 `Work3DStation` 只接 `lash_cargo` 与 `rust_paint`；主界面按 task.renderer 调度 |
+| 测试/重玩 | 防回归 | 所有自动测试改由 `state.workEngine` 读取当前引擎；真实触摸坐标由引擎给出屏幕投影点（3D 用 camera.project）或逻辑像素；继续验证完成前无奖励、收工才回写、重玩复位 |

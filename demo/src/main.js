@@ -5,6 +5,7 @@ import { Stage } from './stage.js';
 import { GameSession, TASKS, VOYAGE_META } from './game.js';
 import { RIG, LIMITS } from './rigMath.js';
 import { ActionStation } from './actions.js';
+import { Work3DStation } from './work3d.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -24,6 +25,8 @@ const state = {
   lastBeat: -1,
   lastScene: null,
   actions: null,
+  work3d: null,
+  workEngine: null,
   workOpen: false,
   actionDone: false,
   alertTaskId: null,
@@ -85,6 +88,12 @@ async function boot() {
     const canvas = $('scene');
     state.stage = new Stage(canvas, lib, state.materials);
     state.actions = new ActionStation($('actionCanvas'), { onComplete: handleActionComplete });
+    try {
+      state.work3d = new Work3DStation($('action3dCanvas'), lib, state.materials, { onComplete: handleActionComplete });
+    } catch (err) {
+      console.warn('3D workstation unavailable, using 2D gestures', err);
+      state.work3d = null;
+    }
     bindUI();
     resize();
     new ResizeObserver(resize).observe($('app'));
@@ -160,6 +169,9 @@ function openTitle() {
   state.actionDone = false;
   state.alertTaskId = null;
   state.actions?.reset();
+  state.work3d?.reset();
+  state.workEngine = null;
+  $('wsDoneBanner').classList.add('hidden');
   state.settlementShownFor = null;
   closeSheet();
   $('alertRail').classList.add('hidden');
@@ -185,6 +197,8 @@ function startRun() {
   state.alertTaskId = null;
   state._coachKey = '';
   state.actions?.reset();
+  state.work3d?.reset();
+  state.workEngine = null;
   state.settlementShownFor = null;
   state.lastStats = null;
   state.player = { y: -0.12, yaw: 0, targetYaw: 0, keys: { up: false, down: false } };
@@ -207,7 +221,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.3`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.4`;
     }
   } catch { /* localStorage may be unavailable */ }
 }
@@ -306,7 +320,8 @@ function syncAlert() {
     $('alertLine').textContent = task.alertLine;
     $('alertNeed').textContent = task.need;
   }
-  const started = state.actions?.task?.id === task.id && state.actions.clock > 0.05 && !state.actions.completed;
+  const started = (state.actions?.task?.id === task.id && state.actions.clock > 0.05 && !state.actions.completed)
+    || (state.work3d?.task?.id === task.id && state.work3d.clock > 0.05 && !state.work3d.completed);
   $('alertCtaText').textContent = started ? '继续动作 · 亲手处理' : '点按开工 · 亲手处理';
   $('alertRail').classList.remove('hidden');
 }
@@ -347,17 +362,26 @@ function renderCoachShell(task) {
 function openWorkstation() {
   const session = state.session;
   if (state.mode !== 'play' || !session || !session.taskActive || session.finished || state.workOpen) return;
-  if (!state.actions) return;
+  if (!state.actions && !state.work3d) return;
   state.workOpen = true;
   state.actionDone = false;
   releaseAllInputs();
   closeSheet();
   $('outcomeToast').classList.add('hidden');
   const task = session.currentTask;
-  state.actions.start(task);
+  const use3d = task.renderer === '3d' && !!state.work3d;
+  const engine = use3d ? state.work3d : state.actions;
+  const other = use3d ? state.actions : state.work3d;
+  other?.close();
+  state.workEngine = engine;
+  engine.start(task);
+  $('actionCanvas').classList.toggle('hidden', use3d);
+  $('action3dCanvas').classList.toggle('hidden', !use3d);
+  $('wsDoneBanner').classList.add('hidden');
+  document.querySelector('.ws-eyebrow').innerHTML = `<span class="eyebrow-dot"></span> ${use3d ? 'Sculta 3D 工位 · 亲手完成 · 不是选择题' : '亲手完成 · 不是选择题'}`;
   renderCoachShell(task);
   $('workstation').classList.remove('hidden');
-  if (state.actions.completed) {
+  if (engine.completed) {
     state.actionDone = true;
     $('btnWsClose').classList.add('hidden');
     $('btnTaskDone').classList.remove('hidden');
@@ -373,9 +397,10 @@ function handleActionComplete(result) {
 }
 
 function refreshActionUI(force = false) {
-  if (!state.workOpen || !state.actions?.task) return;
-  const info = state.actions.coach();
-  const task = state.actions.task;
+  const engine = state.workEngine;
+  if (!state.workOpen || !engine?.task) return;
+  const info = engine.coach();
+  const task = engine.task;
   const pct = Math.round(info.progress * 100);
   const key = `${task.id}|${pct}|${info.step}|${info.hint}|${info.done}|${info.quality}|${info.stage}|${state.actionDone}`;
   if (!force && key === state._coachKey) return;
@@ -396,18 +421,32 @@ function refreshActionUI(force = false) {
   if (state.actionDone) {
     $('btnTaskDone').textContent = info.quality === 'good' ? '收工 · 干得漂亮 ▸' : '收工 · 回值班 ▸';
   }
+  const banner = $('wsDoneBanner');
+  if (engine === state.work3d && state.actionDone) {
+    banner.classList.remove('hidden');
+    banner.classList.toggle('rough', info.quality !== 'good');
+    banner.textContent = info.quality === 'good' ? '✓ 动作到位 · 干净利落' : '✓ 动作完成 · 还能更稳';
+  } else {
+    banner.classList.add('hidden');
+  }
 }
 
 function finishTask() {
   const session = state.session;
   if (!state.workOpen || !state.actionDone || !session || !session.taskActive) return;
-  const outcome = session.resolveTask(state.actions.quality);
+  const engine = state.workEngine;
+  if (!engine) return;
+  const outcome = session.resolveTask(engine.quality);
   if (!outcome) return;
   state.workOpen = false;
   state.actionDone = false;
   state._coachKey = '';
-  state.actions.reset();
+  engine.reset();
+  state.workEngine = null;
   state.alertTaskId = null;
+  $('wsDoneBanner').classList.add('hidden');
+  $('actionCanvas').classList.remove('hidden');
+  $('action3dCanvas').classList.add('hidden');
   $('workstation').classList.add('hidden');
   $('alertRail').classList.add('hidden');
   applyScene();
@@ -419,7 +458,9 @@ function closeWorkstationToBridge() {
   if (!state.workOpen || state.actionDone) return;
   state.workOpen = false;
   state._coachKey = '';
-  state.actions.close();
+  state.workEngine?.close();
+  state.workEngine = null;
+  $('wsDoneBanner').classList.add('hidden');
   $('workstation').classList.add('hidden');
   updateHud();
 }
@@ -622,6 +663,9 @@ function showSettlement() {
   $('workstation').classList.add('hidden');
   state.workOpen = false;
   state.actions?.reset();
+  state.work3d?.reset();
+  state.workEngine = null;
+  $('wsDoneBanner').classList.add('hidden');
   const s = session.summary;
   $('stamp').textContent = s.passed ? '考核通过' : '待改进 · 软重来';
   $('stamp').className = `stamp${s.passed ? ' pass' : ''}`;
@@ -664,6 +708,9 @@ function openGallery(returnTo = 'title') {
   $('workstation').classList.add('hidden');
   state.workOpen = false;
   state.actions?.close();
+  state.work3d?.close();
+  state.workEngine = null;
+  $('wsDoneBanner').classList.add('hidden');
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   $('thirdControls').classList.add('hidden');
@@ -935,8 +982,8 @@ function frame(nowMs) {
   try {
     if (state.mode === 'play') {
       if (state.workOpen) {
-        if (state.actions) {
-          state.actions.update(dt, now);
+        if (state.workEngine) {
+          state.workEngine.update(dt, now);
           refreshActionUI();
         }
         state._liveParams = { pointerMoving: false, alert: state.session?.hidden.alert ?? 0, stageRigMode: undefined };

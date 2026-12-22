@@ -11,7 +11,8 @@
 - **每次开发前必须先调研 GitHub 开源项目对照**：进入新的开发任务时，先搜索并实际查看 2~3 个相关开源仓库的做法，把链接、可借鉴点与项目取舍记到 [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) 后再动手；不得盲目开做。最近一次调研结论与本次改动绑定。
 - **事件与玩法红线（2026-12-22 晚用户纠偏，最高优先级）**：事件**不是 A/B 选择题弹窗**。现场问题触发后，只在屏幕右上角或左侧给出不挡视野的「警报/工作提示」，让玩家先判断下一步该做什么，再亲手完成真实动作。**绑扎必须真的拖绑带/拉紧，除锈必须真的来回刷，刷漆必须真的刷过掉漆面；后续阀门、手轮、盖章等同理。** 未完成动作不得直接给结果；禁止用选项按钮代替劳动过程，禁止只靠进度条自动涨满冒充动作。动作反馈要当帧可见（污垢消失、漆面覆盖、绑带收紧、货箱稳定），动作完成后才回写状态/考核/广播。
 - **Demo 入口**：[`demo/README.md`](demo/README.md)；验收证据 [`docs/DEMO_ACCEPTANCE.md`](docs/DEMO_ACCEPTANCE.md)；风格与骨骼红线 [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md)。
-- 修改 Demo 后至少跑 `node demo/tests/rig.test.mjs`、`node demo/tests/game.test.mjs`；涉及 DOM/渲染/场景再跑 `node demo/tests/browser-smoke.mjs`（需先起本地 HTTP 服务）。角色动作不得放开关节限位或给主角接自由布娃娃；保持 H5 相对路径、无外网请求、**移动端横屏优先**。
+- **v0.4 3D 工位（2026-12-22 深夜）**：绑扎与除锈→刷漆已由 `demo/src/work3d.js`（Three.js，几何全部来自 Sculta `work3d` 19 个 OBJ）实现，其余 6 项仍由 `src/actions.js` Canvas2D 手势层承担；`main.js` 按 `task.renderer === '3d'` 在 `state.work3d` / `state.actions` 间切换 `state.workEngine`。后续改测试请读 `state.workEngine`，勿假设所有任务都是 `state.actions`。
+- 修改 Demo 后至少跑 `node demo/tests/rig.test.mjs`、`node demo/tests/game.test.mjs`；涉及 DOM/渲染/场景再跑 `node demo/tests/browser-smoke.mjs`，涉及完整 8 动作再跑 `node demo/tests/actions-smoke.mjs`（均需先起本地 HTTP 服务）。角色动作不得放开关节限位或给主角接自由布娃娃；保持 H5 相对路径、无外网请求、**移动端横屏优先**。
 
 ## 建模与构建：统一使用 Sculta Rattle
 

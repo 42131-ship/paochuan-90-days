@@ -605,7 +605,92 @@ CABIN = [
 ]
 
 
-ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN
+# ---------------------------------------------------------------------------
+# v0.4 3D hands-on workstations (all geometry still authored via Sculta).
+# Sculta axes: X right, Y depth (towards camera is -Y), Z up. Metres.
+# The runtime only instances/rigidly arranges these assets along gestures.
+# ---------------------------------------------------------------------------
+WORK3D = [
+    asset("work_cargo_deck", "work3d", "engine_teal", chain(
+        S("round_box", [9.6, 5.8, 0.22, 0.09], (0, 0, -0.11), seg=24),
+        C("box", [8.9, 0.05, 0.025], (0, -2.05, 0.008), n=9, pitch=[0, 0.5, 0]),
+        S("round_box", [0.28, 5.5, 0.24, 0.10], (-4.60, 0, 0.02), seg=20),
+        S("round_box", [0.28, 5.5, 0.24, 0.10], (4.60, 0, 0.02), seg=20),
+    ), note="风暴甲板：圆角防滑板+甲板肋条+两侧挡边"),
+    asset("work_cargo_crate", "work3d", "hull_orange", chain(
+        S("round_box", [2.62, 2.0, 2.04, 0.15], (0, 0.02, 1.02), seg=24),
+        S("round_box", [2.70, 2.08, 0.14, 0.06], (0, 0.02, 2.04), seg=24),
+        S("box", [2.68, 0.12, 0.16], (0, -1.0, 1.58)),
+        S("box", [2.68, 0.12, 0.16], (0, -1.0, 0.48)),
+        S("box", [0.16, 0.12, 1.82], (-0.82, -1.0, 1.03)),
+        S("box", [0.16, 0.12, 1.82], (0.82, -1.0, 1.03)),
+    ), note="3D 绑扎/刷漆演示主货箱：橙色圆角箱体+加强筋"),
+    asset("work_cargo_guards", "work3d", "trim_teal", chain(
+        C("round_box", [0.30, 0.15, 0.34, 0.06], (-1.16, -1.02, 0.34), n=3, pitch=[1.16, 0, 0], seg=16),
+        C("round_box", [0.30, 0.15, 0.34, 0.06], (-1.16, -1.02, 1.70), n=3, pitch=[1.16, 0, 0], seg=16),
+    ), note="货箱前脸六个青色护角"),
+    asset("work_cargo_label", "work3d", "cream", chain(
+        S("round_box", [1.40, 0.10, 0.58, 0.04], (0, -1.05, 1.10), seg=20),
+    ), note="货箱正面奶油标牌底板"),
+    asset("work_bg_containers_teal", "work3d", "container_teal", chain(
+        S("round_box", [2.7, 1.5, 2.55, 0.14], (-3.25, 2.15, 1.28), seg=20),
+        S("round_box", [1.6, 1.4, 1.60, 0.14], (-4.60, 2.30, 3.32), seg=20),
+    ), note="货箱后方左舷叠放青色集装箱剪影"),
+    asset("work_bg_containers_coral", "work3d", "container_coral", chain(
+        S("round_box", [2.4, 1.5, 2.20, 0.14], (3.45, 2.20, 1.10), seg=20),
+        S("round_box", [1.8, 1.3, 1.50, 0.12], (3.20, 2.30, 2.90), seg=20),
+    ), note="货箱后方右舷珊瑚色集装箱叠层"),
+    asset("work_rig_spool", "work3d", "accent", chain(
+        S("cylinder", [0.26, 0.12], (0, 0, 0.06), seg=24),
+        S("cylinder", [0.17, 0.28], (0, 0, 0.16), seg=24),
+        S("cylinder", [0.065, 0.40], (0, 0, 0.20), seg=20),
+        S("round_box", [0.30, 0.10, 0.09, 0.03], (0, -0.16, 0.12), seg=16),
+    ), note="绑扎起点缠带轴"),
+    asset("work_rig_ring", "work3d", "container_yellow", chain(
+        S("torus", [0.20, 0.05], (0, 0, 0), rot=(90, 0, 0), seg=28),
+    ), note="导环（运行时实例到左右两个挂点）"),
+    asset("work_rig_ratchet_body", "work3d", "dash_navy", chain(
+        S("cylinder", [0.085, 0.64], (2.45, -1.05, 0.32), seg=24),
+        S("round_box", [0.52, 0.28, 0.46, 0.08], (2.45, -1.12, 0.68), seg=20),
+    ), note="右舷棘轮底座：立轴+圆角机头"),
+    asset("work_rig_lever", "work3d", "hull_orange", chain(
+        S("round_box", [0.58, 0.20, 0.24, 0.09], (0, 0, 0), seg=20),
+        S("round_box", [0.46, 0.06, 0.045, 0.02], (0, -0.115, 0.055)),
+        S("round_box", [0.46, 0.06, 0.045, 0.02], (0, -0.115, -0.055)),
+    ), note="可动棘轮手柄；原点即握把中心"),
+    asset("work_strap_link", "work3d", "accent", chain(
+        S("round_box", [0.31, 0.055, 0.105, 0.025], (0, 0, 0), seg=16),
+    ), note="绑带链节；运行时沿 3D 路径刚性排布，几何来自 Sculta"),
+    asset("work_maint_wall", "work3d", "engine_teal", chain(
+        S("round_box", [12.0, 0.30, 6.4, 0.12], (0, 1.35, 3.15), seg=24),
+    ), note="3D 保养工位背景墙"),
+    asset("work_maint_frame", "work3d", "dash_navy", chain(
+        S("round_box", [7.20, 0.34, 3.95, 0.14], (0, 0.78, 2.15), seg=24),
+    ), note="护栏底板描边框体（深青）"),
+    asset("work_maint_panel", "work3d", "console_gold", chain(
+        S("round_box", [6.35, 0.14, 3.15, 0.06], (0, 0.56, 2.15), seg=24),
+    ), note="可动态贴图面板：运行时 CanvasTexture 表现锈层/钢面/新漆，几何来自 Sculta"),
+    asset("work_tool_wire_handle", "work3d", "wood_warm", chain(
+        S("round_box", [1.0, 0.15, 0.24, 0.07], (0.68, 0, 0), seg=20),
+    ), note="钢丝刷木柄（原点在刷头中心）"),
+    asset("work_tool_wire_head", "work3d", "floor_slate", chain(
+        S("round_box", [0.26, 0.18, 0.38, 0.07], (0.12, 0, 0), seg=16),
+        C("box", [0.28, 0.035, 0.045], (-0.05, -0.06, -0.15), n=5, pitch=[0, 0, 0.075]),
+        C("box", [0.28, 0.035, 0.045], (-0.05, 0.06, -0.15), n=5, pitch=[0, 0, 0.075]),
+    ), note="钢丝刷卡箍+双排十根钢丝束"),
+    asset("work_tool_paint_handle", "work3d", "hull_orange", chain(
+        S("round_box", [1.0, 0.15, 0.21, 0.07], (0.70, 0, 0), seg=20),
+    ), note="漆刷橙色手柄"),
+    asset("work_tool_paint_ferrule", "work3d", "console_gold", chain(
+        S("round_box", [0.26, 0.17, 0.30, 0.055], (0.18, 0, 0), seg=16),
+    ), note="漆刷金属箍"),
+    asset("work_tool_paint_bristles", "work3d", "trim_teal", chain(
+        S("round_box", [0.52, 0.17, 0.42, 0.075], (-0.18, 0, 0), seg=16),
+    ), note="蘸满青漆的漆刷毛；与工具柄组合成整体工具"),
+]
+
+
+ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D
 
 
 def spec_hash(a):
