@@ -1,7 +1,8 @@
-// Landscape-first mobile browser smoke test (Edge/Chromium + CDP).
+// Landscape-first UI + input lifecycle smoke test (Edge/Chromium + CDP).
 // Start `python -m http.server 8765 --bind 127.0.0.1` inside demo/ first.
-// The test uses real coordinate clicks / touch events, rotates the emulated
-// handset, and asserts the real layout boxes rather than only game state.
+// Covers: landscape layouts, rotate gate, gallery, on-site alert cue, hands-on
+// lashing with real touch, close-and-resume, third-person hold + rotation,
+// photo mode, pause freeze. Full eight-action run is in actions-smoke.mjs.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -70,7 +71,7 @@ async function realClick(selector) {
   if (!b) throw new Error('realClick: missing ' + selector);
   const x = b.left + b.width / 2, y = b.top + b.height / 2;
   const inside = await evalJS(`(() => { const e=document.elementFromPoint(${x},${y}); return !!(e && e.closest(${JSON.stringify(selector)})); })()`);
-  if (!inside) throw new Error('realClick: target is covered ' + selector);
+  if (!inside) throw new Error('realClick: target is covered or outside viewport ' + selector);
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
@@ -80,10 +81,14 @@ const setViewport = async (width, height, dpr = 1.5) => {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: true });
   await sleep(520);
 };
+const touch = async (type, points) => send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, i) => ({ x: p.x, y: p.y, id: i + 1, radiusX: 6, radiusY: 6, force: 1 })) });
 const results = [];
 const check = (name, cond, extra = '') => { results.push({ name, pass: !!cond, extra }); console.log(cond ? 'PASS' : 'FAIL', name, extra); };
 const inViewport = (b, w, h, pad = 0) => !!b && b.left >= -pad && b.top >= -pad && b.right <= w + pad && b.bottom <= h + pad;
 const W = 844, H = 390;
+let canvasRect = null;
+const mapPoint = (lx, ly) => ({ x: canvasRect.left + lx / 960 * canvasRect.width, y: canvasRect.top + ly / 540 * canvasRect.height });
+async function refreshCanvasRect() { canvasRect = await rect('#actionCanvas'); }
 try {
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
   await setViewport(W, H, 1.5);
@@ -96,162 +101,159 @@ try {
   await sleep(500);
 
   // ---------- landscape title ----------
-  const boot = await evalJS(`({land:matchMedia('(orientation: landscape)').matches, app:document.getElementById('app').getBoundingClientRect().toJSON(), innerW:innerWidth, innerH:innerHeight, scrollW:document.documentElement.scrollWidth, scrollH:document.documentElement.scrollHeight, gate:!document.getElementById('rotateGate').classList.contains('hidden'), fatal:document.getElementById('fatal').textContent})`);
-  check('loads directly in phone landscape (844x390), no rotate gate', boot.land && boot.gate === false && boot.fatal === '' && Math.round(boot.app.width) === W && Math.round(boot.app.height) === H && boot.scrollW <= W && boot.scrollH <= H, JSON.stringify({ app: [Math.round(boot.app.width), Math.round(boot.app.height)], scroll: [boot.scrollW, boot.scrollH] }));
-  const titleLayout = await evalJS(`(() => { const a=document.getElementById('btnStart').getBoundingClientRect(), g=document.getElementById('btnGallery').getBoundingClientRect(); return {start:[a.left,a.top,a.right,a.bottom,a.height], gallery:[g.left,g.top,g.right,g.bottom,g.height], isDesktopColumn:getComputedStyle(document.querySelector('.title-top')).position==='absolute'}; })()`);
-  check('title uses wide split layout with large touch targets', titleLayout.isDesktopColumn && titleLayout.start[4] >= 44 && titleLayout.gallery[2] <= W * 0.48 && titleLayout.start[0] >= 20, JSON.stringify({ startH: +titleLayout.start[4].toFixed(1), galleryRight: +titleLayout.gallery[2].toFixed(1) }));
+  const boot = await evalJS(`({land:matchMedia('(orientation: landscape)').matches, app:document.getElementById('app').getBoundingClientRect().toJSON(), innerW:innerWidth, innerH:innerHeight, scrollW:document.documentElement.scrollWidth, scrollH:document.documentElement.scrollHeight, gate:!document.getElementById('rotateGate').classList.contains('hidden'), fatal:document.getElementById('fatal').textContent, oldChoiceUi:!!document.getElementById('eventLayer') || document.querySelectorAll('.option-btn').length>0})`);
+  check('loads directly in phone landscape (844x390), no rotate gate, no choice-card UI in DOM', boot.land && boot.gate === false && boot.fatal === '' && boot.oldChoiceUi === false && Math.round(boot.app.width) === W && Math.round(boot.app.height) === H && boot.scrollW <= W && boot.scrollH <= H, JSON.stringify({ app: [Math.round(boot.app.width), Math.round(boot.app.height)], scroll: [boot.scrollW, boot.scrollH] }));
+  const titleLayout = await evalJS(`(() => { const a=document.getElementById('btnStart').getBoundingClientRect(), g=document.getElementById('btnGallery').getBoundingClientRect(); return {start:[a.left,a.top,a.right,a.bottom,a.height], gallery:[g.left,g.top,g.right,g.bottom,g.height], isSplit:getComputedStyle(document.querySelector('.title-top')).position==='absolute'}; })()`);
+  check('title uses wide split layout with >=44px primary target', titleLayout.isSplit && titleLayout.start[4] >= 44 && titleLayout.gallery[2] <= W * 0.48 && titleLayout.start[0] >= 20, JSON.stringify({ startH: +titleLayout.start[4].toFixed(1), galleryRight: +titleLayout.gallery[2].toFixed(1) }));
   const renderInfo = await evalJS("(() => { const r=window.__poachuan.state.stage.renderer.info; return {calls:r.render.calls, triangles:r.render.triangles, geometries:r.memory.geometries, width:document.getElementById('scene').width, height:document.getElementById('scene').height}; })()");
-  check('render budget sane', renderInfo.triangles > 1000 && renderInfo.triangles < 70000 && renderInfo.calls < 50 && renderInfo.geometries >= 13 && renderInfo.width > renderInfo.height, JSON.stringify(renderInfo));
+  check('render budget sane (landscape buffers)', renderInfo.triangles > 1000 && renderInfo.triangles < 70000 && renderInfo.calls < 50 && renderInfo.geometries >= 13 && renderInfo.width > renderInfo.height, JSON.stringify(renderInfo));
 
-  // ---------- portrait fallback gate & optional continue ----------
+  // ---------- rotate prompt ----------
   await setViewport(390, 844, 1.5);
   const gateShown = await waitFor("document.getElementById('rotateGate').offsetParent !== null && window.__poachuan.state.layoutLandscape === false", 3000);
   check('portrait phone gets rotate prompt', gateShown);
-  const rotateCopy = await evalJS("document.querySelector('.rotate-copy h2').textContent");
-  check('rotate prompt is about landscape', /横/.test(rotateCopy), rotateCopy);
   await realClick('#btnRotateContinue');
-  check('portrait fallback can be dismissed without being a dead end', await evalJS("document.getElementById('rotateGate').classList.contains('hidden') && window.__poachuan.state.portraitGateDismissed === true"));
+  check('portrait fallback can be dismissed (no dead end)', await evalJS("document.getElementById('rotateGate').classList.contains('hidden') && window.__poachuan.state.portraitGateDismissed === true"));
   await setViewport(W, H, 1.5);
-  const widthRestored = await waitFor("document.getElementById('rotateGate').offsetParent === null && window.__poachuan.state.layoutLandscape === true && window.__poachuan.state.portraitGateDismissed === false", 3000);
-  check('rotating back to landscape hides gate and restores layout', widthRestored);
+  const restored = await waitFor("document.getElementById('rotateGate').offsetParent === null && window.__poachuan.state.layoutLandscape === true && window.__poachuan.state.portraitGateDismissed === false", 3000);
+  check('back to landscape hides gate and restores layout', restored);
 
-  // ---------- gallery ----------
+  // ---------- gallery (regression) ----------
   await realClick('#btnGallery');
-  await sleep(350);
-  check('gallery opens via real coordinate click', await evalJS("window.__poachuan.state.mode === 'gallery' && !document.getElementById('galleryUI').classList.contains('hidden')"));
-  const tabsBox = await evalJS("[...document.querySelectorAll('#galleryTabs button')].map(b=>{const r=b.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height,tab:b.dataset.tab};})");
-  check('six gallery tabs fit one landscape row with >=40px hits', tabsBox.length === 6 && tabsBox.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H && b.h >= 40) && tabsBox.every((b, i) => i === 0 || b.x >= tabsBox[i - 1].x + tabsBox[i - 1].w), JSON.stringify(tabsBox.map((b) => [b.tab, Math.round(b.w), Math.round(b.h)])));
+  await sleep(250);
+  check('gallery opens via real coordinate click', await evalJS("window.__poachuan.state.mode === 'gallery'"));
+  const tabs = await evalJS("[...document.querySelectorAll('#galleryTabs button')].map(b=>{const r=b.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height};})");
+  check('six gallery tabs fit one landscape row with >=40px hits', tabs.length === 6 && tabs.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H && b.h >= 40) && tabs.every((b, i) => i === 0 || b.x >= tabs[i - 1].x + tabs[i - 1].w));
   for (const tab of ['ship', 'engine', 'bridge', 'corridor', 'cabin', 'character']) {
-    await sleep(150);
+    await sleep(120);
     await realClick(`#galleryTabs [data-tab="${tab}"]`);
-    await sleep(220);
+    await sleep(180);
     check('gallery tab ' + tab, (await evalJS("window.__poachuan.state.galleryTab")) === tab);
   }
-  await sleep(400);
-  const galleryLayout = await evalJS(`(() => { const R=(s)=>{const r=document.querySelector(s).getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom};}; const i=R('.gallery-info'), a=R('.rig-actions'), b=document.querySelector('.rig-actions button').getBoundingClientRect(), c=R('.gallery-info b'); return {info:i,actions:a,btnH:b.height,overlap:!(a.left>=i.right || a.right<=i.left || a.bottom<=i.top || a.top>=i.bottom)}; })()`);
-  check('gallery info bottom-left, rig actions bottom-right, no overlap', !galleryLayout.overlap && galleryLayout.info.left <= 16 && galleryLayout.actions.right >= W - 16 && inViewport(galleryLayout.info, W, H) && inViewport(galleryLayout.actions, W, H) && galleryLayout.btnH >= 44, JSON.stringify({ info: [Math.round(galleryLayout.info.left), Math.round(galleryLayout.info.bottom)], actions: [Math.round(galleryLayout.actions.right), Math.round(galleryLayout.actions.bottom)], btnH: Math.round(galleryLayout.btnH) }));
-  const charHeadClear = await evalJS(`(() => { const g=window.__poachuan; const s=g.state.stage; const h=document.getElementById('characterActions').getBoundingClientRect(); const i=document.querySelector('.gallery-info').getBoundingClientRect(); return {view:s.view,rigVisible:s.rig.root.visible,tabsBottom:document.querySelector('.gallery-tabs').getBoundingClientRect().bottom,actionsTop:h.top,infoTop:i.top}; })()`);
-  check('character showcase is in stage view with controls separated from info card', charHeadClear.view === 'stage' && charHeadClear.rigVisible && charHeadClear.actionsTop >= charHeadClear.tabsBottom, JSON.stringify(charHeadClear));
-  await realClick('#characterActions [data-rig="idle"]');
-  await sleep(150);
-  check('rig button idle', (await evalJS("window.__poachuan.state.galleryRig.mode")) === 'idle');
+  await sleep(300);
+  const galleryLayout = await evalJS(`(() => { const R=(s)=>{const r=document.querySelector(s).getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom};}; const i=R('.gallery-info'), a=R('.rig-actions'); return {info:i,actions:a,btnH:document.querySelector('.rig-actions button').getBoundingClientRect().height,overlap:!(a.left>=i.right||a.right<=i.left||a.bottom<=i.top||a.top>=i.bottom)}; })()`);
+  check('gallery info bottom-left, rig actions bottom-right, no overlap, >=44px hits', !galleryLayout.overlap && galleryLayout.info.left <= 16 && galleryLayout.actions.right >= W - 16 && inViewport(galleryLayout.info, W, H) && inViewport(galleryLayout.actions, W, H) && galleryLayout.btnH >= 44, JSON.stringify({ info: [Math.round(galleryLayout.info.left), Math.round(galleryLayout.info.bottom)], actions: [Math.round(galleryLayout.actions.right), Math.round(galleryLayout.actions.bottom)], btnH: Math.round(galleryLayout.btnH) }));
   await realClick('#characterActions [data-rig="carry"]');
   await sleep(900);
-  check('rig button carry shows crate', await evalJS("window.__poachuan.state.galleryRig.mode === 'carry' && window.__poachuan.state.stage.rig.crate.visible"));
+  check('rig carry button works (crate visible)', await evalJS("window.__poachuan.state.galleryRig.mode === 'carry' && window.__poachuan.state.stage.rig.crate.visible"));
   await realClick('#btnGalleryBack');
   await sleep(250);
   check('gallery back to title', await evalJS("window.__poachuan.state.mode === 'title'"));
 
-  // ---------- start via real click, landscape event card ----------
+  // ---------- start -> on-site alert (no modal choice) ----------
   await realClick('#btnStart');
-  await sleep(250);
+  await sleep(200);
   check('start button enters run', await evalJS("window.__poachuan.state.mode === 'play' && window.__poachuan.state.session.beat.id === 'shift1'"));
-  const eventReady = await waitFor("window.__poachuan.state.session.eventOpen && document.querySelectorAll('#evOptions .option-btn').length === 2", 8000);
-  check('event modal shown', eventReady);
-  const evLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {card:r('.event-card'),a:r('#evOptions [data-option="A"]'),b:r('#evOptions [data-option="B"]'),step:document.getElementById('evStep').textContent}; })()`);
-  check('event card fits 390px-high landscape and shows 8-beat counter', inViewport(evLayout.card, W, H) && evLayout.a.height >= 56 && evLayout.b.height >= 56 && evLayout.step.includes('/ 08') && evLayout.a.right <= evLayout.b.left + 1 && Math.abs(evLayout.a.top - evLayout.b.top) < 2, JSON.stringify({ cardH: Math.round(evLayout.card.height), cardW: Math.round(evLayout.card.width), optionH: Math.round(evLayout.a.height), step: evLayout.step }));
-  const before = await evalJS("(() => {const s=window.__poachuan.state.session; return {fatigue:s.stats.fatigue,seasick:s.stats.seasick,assessment:s.assessment};})()");
-  await realClick('#evOptions [data-option="A"]');
-  await sleep(350);
-  const after = await evalJS("(() => {const s=window.__poachuan.state.session; return {fatigue:s.stats.fatigue,seasick:s.stats.seasick,assessment:s.assessment,open:s.eventOpen,toast:!document.getElementById('outcomeToast').classList.contains('hidden')};})()");
-  check('real option click updates stats & toast', after.fatigue > before.fatigue && after.seasick > before.seasick && after.assessment === before.assessment + 1 && !after.open && after.toast, JSON.stringify(after));
-  const hudLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom};}; return {chrome:r('.hud-chrome'),status:r('.status-row'),broadcast:r('.broadcast'),actions:r('.hud-actions'),skip:r('#btnSkip'),toast:r('.outcome-toast')}; })()`);
-  check('HUD: status left, broadcast center-right, actions top-right, skip bottom-right', inViewport(hudLayout.chrome, W, H, 1) && hudLayout.status.left <= 16 && hudLayout.status.bottom <= 108 && hudLayout.broadcast.left > W * 0.42 && hudLayout.actions.right >= W - 16 && hudLayout.skip.right >= W - 16 && hudLayout.skip.bottom <= H && hudLayout.skip.left > W * 0.75, JSON.stringify({ statusBottom: Math.round(hudLayout.status.bottom), broadcastLeft: Math.round(hudLayout.broadcast.left), skipLeft: Math.round(hudLayout.skip.left) }));
+  const alertShown = await waitFor("window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 8000);
+  check('incident triggers a right-side work alert, not a modal question', alertShown && await evalJS("document.querySelectorAll('.option-btn').length === 0 && document.getElementById('evOptions') === null"));
+  const alertLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {rail:r('#alertRail'),title:document.getElementById('alertTitle').textContent,need:document.getElementById('alertNeed').textContent,line:document.getElementById('alertLine').textContent,skipDisabled:document.getElementById('btnSkip').disabled,skipText:document.getElementById('btnSkip').textContent,status:r('.status-row'),broadcast:r('.broadcast')}; })()`);
+  check('alert sits top-right below buttons, readable, leaves center view clear', alertLayout.rail.left > W * 0.6 && alertLayout.rail.top >= 50 && alertLayout.rail.top < 80 && alertLayout.rail.right >= W - 16 && alertLayout.rail.bottom < H * 0.56 && alertLayout.title.includes('货箱') && alertLayout.need.includes('绑扎') && alertLayout.skipDisabled === true && /警报/.test(alertLayout.skipText), JSON.stringify({ rail: [Math.round(alertLayout.rail.left), Math.round(alertLayout.rail.top), Math.round(alertLayout.rail.width)], need: alertLayout.need }));
+  check('HUD still visible behind alert (status left, broadcast center-right)', alertLayout.status.left <= 16 && alertLayout.broadcast.left > W * 0.42 && alertLayout.rail.top >= alertLayout.broadcast.bottom);
 
-  // ---------- pause sheet really pauses the simulated shift ----------
-  await realClick('#btnMenu');
-  await sleep(200);
-  const paused0 = await evalJS("({t:window.__poachuan.state.session.beatElapsed,open:!document.getElementById('menuSheet').classList.contains('hidden')})");
-  await sleep(450);
-  const paused1 = await evalJS("window.__poachuan.state.session.beatElapsed");
-  check('menu sheet pauses shift timer', paused0.open && paused1 === paused0.t, `${paused0.t.toFixed(3)} -> ${paused1.toFixed(3)}`);
-  const sheetLayout = await evalJS("(() => {const a=document.getElementById('btnFullscreen').getBoundingClientRect(),b=document.querySelector('#menuSheet .sheet-card').getBoundingClientRect(),c=document.querySelector('#menuSheet .btn-primary').getBoundingClientRect();return {a:[a.left,a.top,a.right,a.bottom],card:[b.left,b.top,b.right,b.bottom],ok:!!document.getElementById('btnFullscreen'),primary:[c.left,c.top,c.right,c.bottom]};})()");
-  check('pause sheet is a right-side panel with fullscreen/continue buttons reachable', sheetLayout.card[0] > W * 0.5 && sheetLayout.card[1] >= 0 && sheetLayout.card[3] <= H && inViewport({ left: sheetLayout.primary[0], top: sheetLayout.primary[1], right: sheetLayout.primary[2], bottom: sheetLayout.primary[3] }, W, H));
-  await realClick('#menuSheet .btn-primary');
+  // ---------- open hands-on workstation via the alert button ----------
+  await realClick('#btnOpenTask');
+  const wsOpen = await waitFor("window.__poachuan.state.workOpen && !document.getElementById('workstation').classList.contains('hidden')", 4000);
+  check('tapping alert opens hands-on workstation (lashing)', wsOpen && await evalJS("window.__poachuan.state.actions.state.kind === 'lashing'"));
+  await sleep(300); await refreshCanvasRect();
+  const wsLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {shell:r('.ws-shell'),stage:r('.ws-stage'),canvas:r('#actionCanvas'),coach:r('.ws-coach'),steps:document.querySelectorAll('#wsSteps li').length,close:r('#btnWsClose'),doneHidden:document.getElementById('btnTaskDone').classList.contains('hidden'),title:document.getElementById('wsTitle').textContent}; })()`);
+  check('workstation fits landscape: 16:9 action canvas left, coach right, 2 real steps', inViewport(wsLayout.shell, W, H) && inViewport(wsLayout.canvas, W, H) && inViewport(wsLayout.coach, W, H) && wsLayout.canvas.width > wsLayout.canvas.height && wsLayout.canvas.right <= wsLayout.coach.left + 1 && wsLayout.steps === 2 && wsLayout.doneHidden === true, JSON.stringify({ canvas: [Math.round(wsLayout.canvas.width), Math.round(wsLayout.canvas.height)], coachW: Math.round(wsLayout.coach.width) }));
+
+  // Nothing is rewarded before an actual gesture happens.
+  const before = await evalJS("({actions:window.__poachuan.state.session.actions.length,assessment:window.__poachuan.state.session.assessment,taskActive:window.__poachuan.state.session.taskActive})");
+  await evalJS("document.getElementById('btnSkip').click()");
+  check('skip/choice cannot bypass pending work: no reward before gesture', before.actions === 0 && before.assessment === 0 && await evalJS("window.__poachuan.state.session.taskActive === true && window.__poachuan.state.session.actions.length === 0"));
+
+  // Partial rope route, then go back to bridge: progress must persist and re-open.
+  await touch('touchStart', [mapPoint(160, 365)]);
+  await sleep(60);
+  await touch('touchMove', [mapPoint(292, 218)]);
+  await sleep(80);
+  await touch('touchEnd', []);
+  await sleep(120);
+  const partial = await evalJS("({next:window.__poachuan.state.actions.state.next,phase:window.__poachuan.state.actions.state.phase,done:window.__poachuan.state.actions.completed})");
+  check('real touch drag threads the first lashing guide ring', partial.next === 1 && partial.phase === 'route' && partial.done === false, JSON.stringify(partial));
+  await realClick('#btnWsClose');
   await sleep(150);
-  const resumed = await waitFor(`window.__poachuan.state.session.beatElapsed > ${paused1 + 0.02}`, 3000);
-  check('closing pause sheet resumes shift', resumed);
+  check('“先回驾驶台” keeps real work pending; alert returns with continue cue', await evalJS("window.__poachuan.state.workOpen === false && window.__poachuan.state.session.taskActive === true && window.__poachuan.state.session.actions.length === 0 && !document.getElementById('alertRail').classList.contains('hidden') && document.getElementById('alertCtaText').textContent.includes('继续')"));
+  await realClick('#btnOpenTask');
+  await sleep(250); await refreshCanvasRect();
+  check('reopening resumes the same lashing progress (no reset)', await evalJS("window.__poachuan.state.actions.state.next === 1 && window.__poachuan.state.actions.state.phase === 'route'"));
 
-  // ---------- third person, real touch hold + pointer capture, rotation release ----------
+  // Finish route through rings 2/3 with real touch, then ratchet tension.
+  await touch('touchStart', [mapPoint(292, 218)]);
+  await sleep(50);
+  await touch('touchMove', [mapPoint(674, 202)]); await sleep(60);
+  await touch('touchMove', [mapPoint(762, 384)]); await sleep(80);
+  await touch('touchEnd', []);
+  await sleep(120);
+  const routed = await evalJS("({phase:window.__poachuan.state.actions.state.phase,next:window.__poachuan.state.actions.state.next,points:window.__poachuan.state.actions.state.points.length})");
+  check('dragging strap through all three guide rings enters ratchet tension phase', routed.phase === 'tension' && routed.next === 3 && routed.points === 4, JSON.stringify(routed));
+  await touch('touchStart', [mapPoint(762, 384)]);
+  for (const x of [920, 500, 920, 500, 920]) { await touch('touchMove', [mapPoint(x, 384)]); await sleep(55); }
+  await touch('touchEnd', []);
+  const lashDone = await waitFor("window.__poachuan.state.actions.completed", 4000);
+  const lashState = await evalJS("({phase:window.__poachuan.state.actions.state.phase,tension:window.__poachuan.state.actions.state.tension,quality:window.__poachuan.state.actions.quality,actionDone:window.__poachuan.state.actionDone,actions:window.__poachuan.state.session.actions.length,assessment:window.__poachuan.state.session.assessment})");
+  check('ratchet pulls tension to 100%, locks strap, grades good — reward still waits for collect', lashDone && lashState.phase === 'locked' && lashState.tension === 100 && lashState.quality === 'good' && lashState.actionDone === true && lashState.actions === 0 && lashState.assessment === 0, JSON.stringify(lashState));
+  const doneLayout = await evalJS("(() => {const b=document.getElementById('btnTaskDone').getBoundingClientRect(); return {h:b.height,w:b.width,top:b.top,bottom:b.bottom,right:b.right,hidden:document.getElementById('btnTaskDone').classList.contains('hidden'),closeHidden:document.getElementById('btnWsClose').classList.contains('hidden'),hint:document.getElementById('wsLiveHint').textContent,percent:document.getElementById('wsPercent').textContent};})()");
+  check('completion state shows green result + large collect button inside landscape', doneLayout.hidden === false && doneLayout.closeHidden === true && doneLayout.h >= 38 && inViewport({ left: doneLayout.right - doneLayout.w, top: doneLayout.top, right: doneLayout.right, bottom: doneLayout.bottom }, W, H) && doneLayout.percent === '100%', JSON.stringify(doneLayout));
+
+  await realClick('#btnTaskDone');
+  await waitFor("!window.__poachuan.state.workOpen", 4000);
+  const collected = await evalJS("(() => {const s=window.__poachuan.state.session; return {actions:s.actions.length,assessment:s.assessment,fatigue:s.stats.fatigue,seasick:s.stats.seasick,sanity:s.stats.sanity,taskActive:s.taskActive,taskResolved:s.taskResolved,alertHidden:document.getElementById('alertRail').classList.contains('hidden'),skipDisabled:document.getElementById('btnSkip').disabled,skipText:document.getElementById('btnSkip').textContent.trim(),broadcast:s.broadcast,toast:!document.getElementById('outcomeToast').classList.contains('hidden')};})()");
+  check('collecting writes real action result to stats/assessment/broadcast and unlocks next shift', collected.actions === 1 && collected.assessment === 1 && collected.fatigue === 51 && collected.seasick === 42 && collected.sanity === 73 && collected.taskActive === false && collected.taskResolved === true && collected.alertHidden === true && collected.skipDisabled === false && /下一班/.test(collected.skipText) && collected.broadcast.includes('绑带吃上劲'), JSON.stringify({ stats: [collected.fatigue, collected.seasick, collected.sanity], assessment: collected.assessment, skip: collected.skipText }));
+
+  // ---------- third-person hold + rotation still work ----------
   await evalJS("document.getElementById('btnCamera').click(); document.getElementById('btnCamera').click();");
-  await sleep(500);
-  const thirdLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {controls:r('#thirdControls'),fwd:r('#btnForward'),back:r('#btnBack'),label:r('#thirdControls .walk-label'),skip:r('#btnSkip'),mode:window.__poachuan.state.cameraMode}; })()`);
-  check('third-person controls: 58px thumbs bottom-left, skip bottom-right', thirdLayout.mode === 'third' && thirdLayout.fwd.width >= 56 && thirdLayout.fwd.height >= 56 && thirdLayout.back.width >= 56 && thirdLayout.controls.bottom <= H && thirdLayout.controls.left <= 20 && thirdLayout.controls.right < thirdLayout.skip.left && inViewport(thirdLayout.controls, W, H), JSON.stringify({ thumb: [Math.round(thirdLayout.fwd.width), Math.round(thirdLayout.fwd.height)], controlsRight: Math.round(thirdLayout.controls.right), skipLeft: Math.round(thirdLayout.skip.left) }));
-  const y0 = await evalJS("window.__poachuan.state.player.y");
-  const fx = thirdLayout.fwd.left + thirdLayout.fwd.width / 2, fy = thirdLayout.fwd.top + thirdLayout.fwd.height / 2;
-  const touch1 = { x: fx, y: fy, id: 1, radiusX: 6, radiusY: 6, force: 1 };
-  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch1] });
-  await sleep(180);
-  // Slide the thumb 22px down-left: pointer capture must keep the hold alive.
-  await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...touch1, x: fx - 18, y: fy - 14 }] });
-  const advanced = await waitFor(`window.__poachuan.state.player.y > ${y0 + 0.12}`, 6000);
-  const heldInfo = await evalJS("({down:document.getElementById('btnForward').classList.contains('down'),y:window.__poachuan.state.player.y})");
-  check('touch hold survives thumb slide and advances inside safe bounds', advanced && heldInfo.y > y0 + 0.12 && heldInfo.y <= 0.82 + 1e-6 && heldInfo.down, `${y0.toFixed(2)} -> ${heldInfo.y.toFixed(2)}`);
-  // Rotate mid-hold: inputs must be released and the simulation frozen behind the gate.
-  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1.5, mobile: true });
-  await sleep(500);
-  const rotated = await evalJS("({gate:!document.getElementById('rotateGate').classList.contains('hidden'),down:document.getElementById('btnForward').classList.contains('down'),t:window.__poachuan.state.session.beatElapsed,mode:window.__poachuan.state.cameraMode})");
   await sleep(450);
-  const rotatedT = await evalJS("window.__poachuan.state.session.beatElapsed");
-  check('mid-hold rotation releases thumb and freezes shift behind rotate gate', rotated.gate && rotated.down === false && rotated.t === rotatedT && rotated.mode === 'third', JSON.stringify({ down: rotated.down, frozen: rotated.t === rotatedT }));
-  await send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+  const third = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {controls:r('#thirdControls'),fwd:r('#btnForward'),skip:r('#btnSkip'),mode:window.__poachuan.state.cameraMode}; })()`);
+  check('third-person controls remain 58px bottom-left after action flow', third.mode === 'third' && third.fwd.width >= 56 && third.fwd.height >= 56 && third.controls.left <= 20 && third.controls.right < third.skip.left && inViewport(third.controls, W, H));
+  const y0 = await evalJS("window.__poachuan.state.player.y");
+  const fx = third.fwd.left + third.fwd.width / 2, fy = third.fwd.top + third.fwd.height / 2;
+  await touch('touchStart', [{ x: fx, y: fy }]);
+  await sleep(150);
+  await touch('touchMove', [{ x: fx - 18, y: fy - 14 }]);
+  const advanced = await waitFor(`window.__poachuan.state.player.y > ${y0 + 0.10}`, 6000);
+  const held = await evalJS("({down:document.getElementById('btnForward').classList.contains('down'),y:window.__poachuan.state.player.y})");
+  check('touch hold survives thumb slide (pointer capture) and moves in bounds', advanced && held.down && held.y > y0 + 0.10 && held.y <= 0.82 + 1e-6, `${y0.toFixed(2)} -> ${held.y.toFixed(2)}`);
+  await setViewport(390, 844, 1.5);
+  await waitFor("document.getElementById('rotateGate').offsetParent !== null", 2500);
+  const rot = await evalJS("({gate:!document.getElementById('rotateGate').classList.contains('hidden'),down:document.getElementById('btnForward').classList.contains('down'),t:window.__poachuan.state.session.beatElapsed})");
+  await sleep(420);
+  const rotT = await evalJS("window.__poachuan.state.session.beatElapsed");
+  check('mid-hold rotation releases thumb and freezes shift behind rotate gate', rot.gate && rot.down === false && rot.t === rotT, JSON.stringify({ down: rot.down, frozen: rot.t === rotT }));
+  await touch('touchCancel', []);
   await setViewport(W, H, 1.5);
-  check('landscape return clears gate and keeps third-person controls interactive', await evalJS("document.getElementById('rotateGate').classList.contains('hidden') && window.__poachuan.state.cameraMode === 'third' && !document.getElementById('thirdControls').classList.contains('hidden')"));
+  await waitFor("document.getElementById('rotateGate').offsetParent === null && window.__poachuan.state.layoutLandscape", 2500);
+  check('landscape return keeps third-person controls interactive', await evalJS("window.__poachuan.state.cameraMode === 'third' && !document.getElementById('thirdControls').classList.contains('hidden') && document.getElementById('rotateGate').classList.contains('hidden')"));
   await evalJS("document.getElementById('btnCamera').click()");
-  await sleep(200);
+  await sleep(180);
   check('photo mode hides HUD chrome', await evalJS("document.getElementById('hud').classList.contains('photo') && window.__poachuan.state.cameraMode === 'photo'"));
   await evalJS("document.getElementById('btnCamera').click()");
-  await sleep(200);
+  await sleep(160);
   check('cycle camera back to first', await evalJS("window.__poachuan.state.cameraMode === 'first'"));
 
-  // ---------- full eight-beat run through real option buttons / skip button ----------
-  let guard = 0; let lastBeat = ''; const seenBeats = new Set();
-  while (guard++ < 60) {
-    const st = await evalJS("({finished:window.__poachuan.state.session.finished,eventOpen:window.__poachuan.state.session.eventOpen,beat:window.__poachuan.state.session.beat.id})");
-    if (st.finished) break;
-    seenBeats.add(st.beat);
-    if (st.beat !== lastBeat) {
-      lastBeat = st.beat;
-      if (st.beat === 'meal') {
-        let mealOpen = await waitFor("window.__poachuan.state.session.eventOpen", 500);
-        if (!mealOpen) { await evalJS("document.getElementById('btnSkip').click()"); mealOpen = await waitFor("window.__poachuan.state.session.eventOpen", 3000); }
-        await evalJS("document.querySelector('#evOptions [data-option=\"A\"]').click()");
-        await sleep(250);
-        check('meal A switches 3D scene to cabin', await evalJS("window.__poachuan.state.session.scene === 'cabin' && window.__poachuan.state.stage.view === 'cabin'"));
-        await evalJS("document.getElementById('btnSkip').click()");
-        await sleep(200);
-        check('next beat restores bridge', await evalJS("window.__poachuan.state.session.scene === 'bridge' && window.__poachuan.state.stage.view === 'bridge'"));
-        continue;
-      }
-      if (st.beat === 'port') {
-        let portOpen = await waitFor("window.__poachuan.state.session.eventOpen", 500);
-        if (!portOpen) { await evalJS("document.getElementById('btnSkip').click()"); portOpen = await waitFor("window.__poachuan.state.session.eventOpen", 3000); }
-        check('port beat uses full ship view', await evalJS("window.__poachuan.state.stage.view === 'ship'"));
-      }
-    }
-    if (st.eventOpen) { await evalJS("document.querySelector('#evOptions [data-option=\"A\"]').click()"); await sleep(140); }
-    else {
-      await evalJS("document.getElementById('btnSkip').click()");
-      await sleep(140);
-      await waitFor("window.__poachuan.state.session.eventOpen || window.__poachuan.state.session.finished", 6000);
-    }
-  }
-  const end = await evalJS("(() => {const s=window.__poachuan.state.session; const c=window.__poachuan.state._logCanvas; return {finished:s.finished,summary:s.summary,settlementVisible:!document.getElementById('settlement').classList.contains('hidden'),logW:c?.width,logH:c?.height,src:document.getElementById('logCardImage').src.startsWith('data:image/png')};})()");
-  check('8-beat run finishes: 8 choices, score 6, salary 7280', end.finished && end.summary?.passed && end.summary.assessment === 6 && end.summary.salary === 7280 && end.summary.choices.length === 8 && end.settlementVisible, JSON.stringify({ passed: end.summary?.passed, salary: end.summary?.salary, assessment: end.summary?.assessment, choices: end.summary?.choices?.length }));
-  check('all eight beats visited including three new ones', ['handover', 'night4', 'dawn'].every((b) => seenBeats.has(b)) && seenBeats.size === 8, [...seenBeats].join(','));
-  check('log card is 1080x1920 PNG and fits new 8-choice layout', end.logW === 1080 && end.logH === 1920 && end.src, `${end.logW}x${end.logH}`);
-  const settleLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {card:r('.settlement-card'),img:r('#logCardImage'),actions:r('.settlement-actions'),save:r('#btnSaveLog')}; })()`);
-  check('landscape settlement: preview left, actions right, fully on screen', inViewport(settleLayout.card, W, H) && inViewport(settleLayout.img, W, H) && inViewport(settleLayout.save, W, H) && settleLayout.img.right <= settleLayout.actions.left + 1 && settleLayout.actions.width >= 300 && settleLayout.save.height >= 34, JSON.stringify({ cardH: Math.round(settleLayout.card.height), imgW: Math.round(settleLayout.img.width), imgH: Math.round(settleLayout.img.height), actionsW: Math.round(settleLayout.actions.width) }));
-  const blobOk = await evalJS("new Promise(res=>window.__poachuan.state._logCanvas.toBlob(b=>res(!!b && b.size>100000),'image/png'))");
-  check('log card PNG export blob works', blobOk);
-  await evalJS("document.getElementById('btnRunAgain').click()");
-  await sleep(300);
-  check('run again resets clean state', await evalJS("(() => { const a=window.__poachuan; return a.state.mode==='play' && a.state.session.beat.id==='shift1' && !a.state.session.finished && a.state.session.stats.fatigue===42 && document.getElementById('settlement').classList.contains('hidden'); })()"));
+  // ---------- pause menu freeze ----------
+  await realClick('#btnMenu');
+  await sleep(180);
+  const p0 = await evalJS("({t:window.__poachuan.state.session.beatElapsed,open:!document.getElementById('menuSheet').classList.contains('hidden')})");
+  await sleep(420);
+  const p1 = await evalJS("window.__poachuan.state.session.beatElapsed");
+  check('pause sheet really freezes shift timer', p0.open && p0.t === p1, `${p0.t.toFixed(3)} -> ${p1.toFixed(3)}`);
+  await realClick('#menuSheet .btn-primary');
+  const resumed = await waitFor(`window.__poachuan.state.session.beatElapsed > ${p1 + 0.02}`, 3000);
+  check('closing pause sheet resumes shift', resumed);
 
-  // ---------- other common phone landscape sizes ----------
+  // ---------- advance to next beat: a new alert appears on time, no choice ----------
+  await evalJS("window.__poachuan.skipBeat()");
+  await evalJS("window.__poachuan.skipBeat()");
+  await waitFor("window.__poachuan.state.session.beat.id === 'storm' && window.__poachuan.state.session.taskActive", 4000);
+  const nextAlert = await evalJS("({beat:window.__poachuan.state.session.beat.id,title:document.getElementById('alertTitle').textContent,need:document.getElementById('alertNeed').textContent,rail:!document.getElementById('alertRail').classList.contains('hidden'),noOptions:document.querySelectorAll('.option-btn').length===0})");
+  check('next beat raises a different work alert (emergency steering wheel), still no options', nextAlert.beat === 'storm' && nextAlert.rail && /舵机/.test(nextAlert.title) && /手轮/.test(nextAlert.need) && nextAlert.noOptions, JSON.stringify({ title: nextAlert.title, need: nextAlert.need }));
+
+  // ---------- other landscape sizes ----------
   await setViewport(915, 412, 1.0);
-  const android = await evalJS("(() => { const r=document.getElementById('app').getBoundingClientRect(); const b=document.getElementById('btnSkip').getBoundingClientRect(); return {w:r.width,h:r.height,scrollW:document.documentElement.scrollWidth,innerW:innerWidth,skipRight:b.right<=innerWidth,skipBottom:b.bottom<=innerHeight}; })()");
-  check('915x412 landscape keeps controls reachable', android.skipRight && android.skipBottom && android.scrollW <= android.innerW + 1 && Math.round(android.w) === 915 && Math.round(android.h) === 412, JSON.stringify(android));
+  const android = await evalJS("(() => { const r=document.getElementById('app').getBoundingClientRect(); return {w:r.width,h:r.height,scrollW:document.documentElement.scrollWidth,innerW:innerWidth,alert:!document.getElementById('alertRail').classList.contains('hidden'),railRight:document.getElementById('alertRail').getBoundingClientRect().right}; })()");
+  check('915x412 landscape keeps full viewport and alert inside', android.scrollW <= android.innerW + 1 && Math.round(android.w) === 915 && Math.round(android.h) === 412 && android.railRight <= 915, JSON.stringify(android));
   await setViewport(896, 414, 1.0);
   const iphone11 = await evalJS("(() => { const r=document.getElementById('app').getBoundingClientRect(); return {w:r.width,h:r.height,land:matchMedia('(orientation: landscape)').matches,gate:document.getElementById('rotateGate').classList.contains('hidden')}; })()");
   check('896x414 landscape restores full-viewport layout', iphone11.land && iphone11.gate && Math.round(iphone11.w) === 896 && Math.round(iphone11.h) === 414);

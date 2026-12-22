@@ -68,3 +68,64 @@
 1. 写代码前先用 GitHub 搜索 2~3 个与本次任务直接相关的仓库，至少读 README + 关键实现文件；
 2. 在本文追加一条带日期的调研记录（链接、可借鉴、应避免、决定）；
 3. 再开始改代码，并在提交/验收里对应到这些决定。
+
+---
+
+## 2026-12-22 晚 · 事件改为「现场提示 + 真实手部动作」调研（绑扎 / 刷漆 / 除锈）
+
+**触发原因**：用户明确纠偏——事件触发不要给选择题；应像在右上角/左边弹出工作提示，让玩家思考下一步真实动作，绑扎、刷漆、除锈等都要实际做动作，不是选 A/B 给数值就结束。所以在改玩法代码前，本轮重新检索 GitHub。
+
+### 检索过程
+
+- GitHub Repository Search 多轮：`powerwash simulator`、`pressure washer game`、`scratch card canvas`、`painting game canvas`、`rope tying game`、`rope simulation javascript`、`rust removal game` 等；过滤掉 awesome 列表、纯资料仓与无关游戏。
+- 实际读取源码/文档的仓库：`AliaksandrTarashkevich/wash-game`、`Masth0/ScratchCard`、`KyleBanks/powerwash-simulator`、`3tPepper/TieTheRope`。
+
+### 参考 1：`AliaksandrTarashkevich/wash-game`（浏览器压力水枪清洁玩具，TypeScript）
+
+- 仓库：<https://github.com/AliaksandrTarashkevich/wash-game>
+- 实际查看：`README.md`、`docs/research/2026-12-03-satisfaction.md`、`src/controls.ts`、`src/dirt/stamp.ts`。
+- **可借鉴**
+  1. 清洁满足感的核心不是奖励动画，而是**即时、可读的脏→净对比**：干净底色要明/哑光，污垢高对比；每一次刷过，对应位置**当帧**露出干净面（the clean patch appears exactly where the stream lands, every frame）。→ 我们的除锈层被刷掉后立刻露出明亮拉丝钢，刷漆层立即留下湿亮新漆；不用等进度条走完才给反馈。
+  2. **每块工作面独立进度 + 分块完成反馈**；README 说从 90% 起会高亮剩余污垢，接近全净时自动收尾，避免玩家找最后 1 个像素。满意度调研也把「Help with the last 1%」列为该品类主要 UX 经验。→ 本项目的刷漆/除锈用 94~95% 阈值 + 剩余目标高亮 + 达阈值自动补完整，既要求真实覆盖又不折磨手指。
+  3. **连续笔划要连接相邻指针落点成线段**：`src/dirt/stamp.ts` 的 `StrokeTracker` 注释写明「连续命中会 join 成线段，让 mask 覆盖扫过的每个 texel；跳太远/换部件则断笔」，防止快速滑动只打点漏刷。→ 我们的 Canvas 手势也在相邻 pointermove 之间按固定步长插值盖印，快速一下划过也真实覆盖整条路径。
+  4. `src/controls.ts` 对 pointer 使用 `setPointerCapture`（try/catch，防止抬起前已释放）、`contextmenu.preventDefault()`、同时处理 pointercancel；且不依赖每帧的鼠标坐标，拖动中即使出界也继续。→ 动作画布统一用 pointer capture，`pointerup/pointercancel/lostpointercapture` 收尾；旋转/失焦由主界面统一释放。
+  5. 无失败计时、低压力的默认模式，水声/分数/提示按需；小反馈而不是屏幕乱震。→ 工作提示出现后不逼秒选；动作质量决定结果，不做「时间到直接扣死」。
+- **不照搬**
+  - wash-game 用 three.js 3D 纹理 mask + 多喷头/关卡/大量音效，规模远大于我们当前 P0 内部切片；本轮先做 **Canvas2D 第一人称动作特写层**（界面表现，不是 Sculta 3D 模型资产），保持手机性能与零构建。
+  - 它没有绑扎/旋转手轮；只借清洁/涂覆的笔划与反馈原则。
+
+### 参考 2：`Masth0/ScratchCard`（HTML5 Canvas 刮刮卡库，TypeScript，173 stars）
+
+- 仓库：<https://github.com/Masth0/ScratchCard>
+- 实际查看：`readme.md`、`src/ScratchCard.ts`（Brush 由 `src/Brush.ts` 实现）。
+- **可借鉴**
+  1. 擦除层使用独立 canvas，并在擦除时设 `ctx.globalCompositeOperation = 'destination-out'`；圆形/线段/喷点画笔逐笔擦掉表层，底层自然露出。→ 除锈层用同类的离屏 canvas `destination-out` 擦除，底层是干净钢面+划痕；但代码自写，不引入它的库。
+  2. `percentToFinish` 阈值 + 一次性 `finish()` 回调：到阈值才完成并关闭输入/清场，避免最后像素强迫症。→ 我们自写 `coverage` 采样 + 阈值完成。
+  3. Touch 与 mouse 共用笔划入口，实时发 move 事件算百分比。→ 本项目统一 Pointer Events，触摸与鼠标同逻辑。
+- **应避免**
+  - 库依赖旧式构造与 build 体积，且只做「擦除」；我们的刷漆是**覆盖/沉积**而非擦除，直接引库不适用；只借离屏 canvas 技法并自写两种不同 mask。
+
+### 参考 3：`KyleBanks/powerwash-simulator`（Unity 教学复刻，ShaderLab）
+
+- 仓库：<https://github.com/KyleBanks/powerwash-simulator>
+- 实际查看：`README.md`、仓库文件清单。它是 Unity 工程（ShaderLab/HLSL）对应游戏世界涂写效果的介绍性复刻，不是 JS/移动端实现。
+- **借鉴**：确认「世界绘画 / 清洁效果」常用的本质是 mask 逐渐擦除与干净底层反显；与参考 1、2 相互印证。
+- **不照搬**：本轮不引入 Unity 或复杂 GPU render target/自定义 shader；用 Canvas2D 离屏 mask 在 P0 更快落地、稳定、可自动测试。
+
+### 参考 4：`3tPepper/TieTheRope`（Unity 48 小时 Game Jam 绳钩游戏）
+
+- 仓库：<https://github.com/3tPepper/TieTheRope>
+- 实际查看：`README.md`、`Assets/Scripts/Rope.cs`、`Assets/Scripts/Item.cs`。它实际是 **15 段动态绳链**（Rigidbody2D links）带钩子摆动，不是「拖绳打结/绑扎货物」的手势系统。
+- **结论 / 避坑**：物理绳链对 Game Jam 有效，但自由绳节点模拟在手机触屏上容易抖动、难判定「真的绑紧了」。本项目 P0 不假装上自由绳物理：**绑扎动作明确分两步：①沿导环拖拽绑带依次过关卡（手指实际画路径，绳段跟随并逐段固定）；②按住棘轮手柄左右往复拉紧（张力条上升、货箱晃动减小），最后自动扣锁。** 有真实手势、真实过程反馈与物理意义，同时可测试、可控。
+
+### 本次对照后的落地决定
+
+| 决策 | 依据 | 实施 |
+| --- | --- | --- |
+| 事件不再是居中 A/B 选择题 | 用户明确纠偏 | 取消旧事件选项 UI 的实际使用；触发后只在**右侧警报栏**弹出「工作提示」小卡（不挡中央 3D），玩家点按进入对应动作 |
+| 先提示、后思考、再动手 | 用户原话 + wash-game 无失败压力 | 提示含「问题 / 需要动作 / 点按开工」；班次不自动越过未处理警报；不设置强制秒选倒计时 |
+| **绑扎**是真实两段动作 | TieTheRope 自由绳物理不适合；wash-game 连续笔划 | Canvas 特写：先按住拖拽绑带依序穿过 3 个导环，再按住棘轮左右往复拉紧到 100%；货箱摇晃随张力实时减小，完成后扣锁 |
+| **除锈→刷漆**连续动作链 | wash-game 即时对比、最后 1% 帮助；ScratchCard destination-out | 先拿钢丝刷在锈斑上来回实际刷：锈层按笔划逐块消失露出钢面；达 94% 自动收尾；随后刷子蘸漆拖过掉漆面，湿亮新漆覆盖增加，达 94% 完成 |
+| 动作层技术 | 零构建 H5、移动端稳定 | 自写 `src/actions.js` Canvas2D 动作引擎（离屏 mask、路径插值、覆盖采样、状态机），不引入新依赖；它是 2D 交互/UI 表现，不改 Sculta 模型资产 |
+| 手柄/阀门/盖章等补充实际动作 | 避免又变成 A/B | 应急舵机与油水分离器：**转动圆形手轮**到目标圈数；交接班：**拖印章到签名位**；夜班：**按住冷水阀**；用餐是自动喘息窗口，无选择题 |
+| 结果真实回写 | 数值服务动作 | 每个动作只有实际完成后才结算；按动作是否干净/完成给不同结果（完成 + 状态/考核变化+广播）；不提供「选 A 直接跳过动作」 |

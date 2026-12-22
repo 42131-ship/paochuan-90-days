@@ -2,8 +2,9 @@ import * as THREE from '../vendor/three.module.min.js';
 import { loadAssetLibrary } from './assets.js';
 import { createMaterials } from './materials.js';
 import { Stage } from './stage.js';
-import { GameSession, EVENTS, VOYAGE_META } from './game.js';
+import { GameSession, TASKS, VOYAGE_META } from './game.js';
 import { RIG, LIMITS } from './rigMath.js';
+import { ActionStation } from './actions.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -22,7 +23,11 @@ const state = {
   player: { y: -0.12, yaw: 0, targetYaw: 0, keys: { up: false, down: false } },
   lastBeat: -1,
   lastScene: null,
-  renderedEvent: null,
+  actions: null,
+  workOpen: false,
+  actionDone: false,
+  alertTaskId: null,
+  _coachKey: '',
   outcomeShownAt: 0,
   outcomeUntil: 0,
   settlementShownFor: null,
@@ -42,11 +47,6 @@ const CAMERA_MODES = [
 ];
 const SCENE_LABELS = { bridge: '驾驶台', corridor: '走廊', cabin: '宿舍', ship: '整船 · 港口窗口' };
 const GALLERY_VIEWS = { ship: 'ship', engine: 'engine', bridge: 'bridge-photo', corridor: 'corridor', cabin: 'cabin', character: 'stage' };
-const TAG_CLASS = {
-  storm_cargo: 'tag-storm', storm_blackout: 'tag-storm', meal_break: 'tag-life',
-  handover_log: 'tag-life', night_coffee: 'tag-life', fresh_vegetables: 'tag-life',
-  device_help: 'tag-device', port_mooring: 'tag-port',
-};
 const activePointers = new Map();
 
 function fatal(message) {
@@ -84,6 +84,7 @@ async function boot() {
     state.lib = lib;
     const canvas = $('scene');
     state.stage = new Stage(canvas, lib, state.materials);
+    state.actions = new ActionStation($('actionCanvas'), { onComplete: handleActionComplete });
     bindUI();
     resize();
     new ResizeObserver(resize).observe($('app'));
@@ -155,10 +156,14 @@ async function enterLandscapeFullscreen() {
 function openTitle() {
   state.mode = 'title';
   state.session = null;
-  state.renderedEvent = null;
+  state.workOpen = false;
+  state.actionDone = false;
+  state.alertTaskId = null;
+  state.actions?.reset();
   state.settlementShownFor = null;
   closeSheet();
-  $('eventLayer').classList.add('hidden');
+  $('alertRail').classList.add('hidden');
+  $('workstation').classList.add('hidden');
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   $('thirdControls').classList.add('hidden');
@@ -175,14 +180,19 @@ function startRun() {
   state.cameraMode = 'first';
   state.lastBeat = -1;
   state.lastScene = null;
-  state.renderedEvent = null;
+  state.workOpen = false;
+  state.actionDone = false;
+  state.alertTaskId = null;
+  state._coachKey = '';
+  state.actions?.reset();
   state.settlementShownFor = null;
   state.lastStats = null;
   state.player = { y: -0.12, yaw: 0, targetYaw: 0, keys: { up: false, down: false } };
   releaseAllInputs();
   try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* optional lock */ }
   closeSheet();
-  $('eventLayer').classList.add('hidden');
+  $('alertRail').classList.add('hidden');
+  $('workstation').classList.add('hidden');
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   showOnly(['hud']);
@@ -197,7 +207,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.2`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.3`;
     }
   } catch { /* localStorage may be unavailable */ }
 }
@@ -242,7 +252,7 @@ function applyScene() {
         ? '宿舍 · 豆芽盆、泡面与家人照片都在这里'
         : scene === 'corridor'
           ? '走廊 · 对讲机三档距离将由舱室拓扑决定'
-          : '看准时机，做出你的选择';
+          : '留意右上角警报 · 亲手处理现场';
 }
 
 function updateHud() {
@@ -267,67 +277,156 @@ function updateHud() {
     }
   }
   state.lastStats = { ...s };
-  if (session.finished && !session.eventOpen) {
+  if (session.finished) {
     if (state.settlementShownFor !== session) showSettlement();
   } else {
     $('settlement').classList.add('hidden');
   }
+  syncAlert();
+  updateSkipButton(session);
 }
 
-function syncEvent() {
+// ---------------------------------------------------------------------------
+// On-site alert + hands-on workstation
+// ---------------------------------------------------------------------------
+function syncAlert() {
   const session = state.session;
-  if (!session) return;
-  if (session.eventOpen) {
-    const ev = session.currentEvent;
-    const key = `${session.beat.id}:${ev.id}`;
-    if (state.renderedEvent !== key) {
-      renderEvent(ev);
-      state.renderedEvent = key;
-    }
-    $('eventLayer').classList.remove('hidden');
-    closeSheet();
+  if (!session || session.finished || !session.taskActive) {
+    $('alertRail').classList.add('hidden');
+    state.alertTaskId = null;
+    return;
+  }
+  const task = session.currentTask;
+  if (state.alertTaskId !== task.id) {
+    state.alertTaskId = task.id;
+    releaseAllInputs();
+    $('alertTag').textContent = task.tag;
+    $('alertStep').textContent = `${String(session.beatIndex + 1).padStart(2, '0')} / ${String(session.beats.length).padStart(2, '0')}`;
+    $('alertTitle').textContent = task.title;
+    $('alertLine').textContent = task.alertLine;
+    $('alertNeed').textContent = task.need;
+  }
+  const started = state.actions?.task?.id === task.id && state.actions.clock > 0.05 && !state.actions.completed;
+  $('alertCtaText').textContent = started ? '继续动作 · 亲手处理' : '点按开工 · 亲手处理';
+  $('alertRail').classList.remove('hidden');
+}
+
+function updateSkipButton(session) {
+  const btn = $('btnSkip');
+  if (!btn || !session) return;
+  if (session.finished) { btn.disabled = true; btn.innerHTML = '本班已结束 <span>✓</span>'; return; }
+  if (session.taskActive) {
+    btn.disabled = true; btn.setAttribute('aria-disabled', 'true');
+    btn.innerHTML = '先处理现场警报 <span>⚠</span>';
+  } else if (session.taskResolved) {
+    btn.disabled = false; btn.removeAttribute('aria-disabled');
+    btn.innerHTML = '下班 · 下一班 <span>⏩</span>';
   } else {
-    $('eventLayer').classList.add('hidden');
-    state.renderedEvent = null;
+    btn.disabled = false; btn.removeAttribute('aria-disabled');
+    btn.innerHTML = '快进至警报 <span>⏩</span>';
   }
 }
 
-function renderEvent(ev) {
-  const session = state.session;
-  releaseAllInputs();
-  const tag = $('evTag');
-  tag.textContent = ev.tag;
-  tag.className = `event-tag ${TAG_CLASS[ev.id] || ''}`;
-  $('evStep').textContent = `EVENT ${String(session.beatIndex + 1).padStart(2, '0')} / ${String(session.beats.length).padStart(2, '0')}`;
-  $('evTitle').textContent = ev.title;
-  $('evBody').textContent = ev.body;
-  $('evOptions').innerHTML = ev.options.map((o) => `
-    <button class="option-btn" type="button" data-option="${o.id}">
-      <span class="option-key">${o.id}</span>
-      <span class="option-main">
-        <span class="option-label">${o.label}</span>
-        <span class="option-hint">${o.hint}</span>
-      </span>
-      <span class="option-arrow">›</span>
-    </button>`).join('');
+function renderCoachShell(task) {
+  $('wsTag').textContent = task.tag;
+  $('wsTitle').textContent = task.title;
+  $('wsCount').textContent = `现场工作 ${String(state.session.beatIndex + 1).padStart(2, '0')} / ${String(state.session.beats.length).padStart(2, '0')}`;
+  $('wsCoachHeading').textContent = task.need;
+  $('wsCoachText').textContent = task.coach;
+  $('wsSteps').innerHTML = task.steps.map((s, i) => `<li data-step="${i}"><span class="n">${i + 1}</span><span>${s}</span></li>`).join('');
+  $('wsLiveHint').textContent = task.hint;
+  $('wsLiveHint').className = 'ws-live-hint';
+  $('wsMeterFill').style.width = '0%';
+  $('wsPercent').textContent = '0%';
+  $('wsMeterLabel').textContent = '动作进度';
+  $('btnTaskDone').classList.add('hidden');
+  $('btnWsClose').classList.remove('hidden');
+  state._coachKey = '';
 }
 
-function chooseOption(optionId) {
-  if (!state.session || !state.session.eventOpen) return;
-  const outcome = state.session.choose(optionId);
-  if (!outcome) return;
-  $('eventLayer').classList.add('hidden');
-  state.renderedEvent = null;
+function openWorkstation() {
+  const session = state.session;
+  if (state.mode !== 'play' || !session || !session.taskActive || session.finished || state.workOpen) return;
+  if (!state.actions) return;
+  state.workOpen = true;
+  state.actionDone = false;
   releaseAllInputs();
+  closeSheet();
+  $('outcomeToast').classList.add('hidden');
+  const task = session.currentTask;
+  state.actions.start(task);
+  renderCoachShell(task);
+  $('workstation').classList.remove('hidden');
+  if (state.actions.completed) {
+    state.actionDone = true;
+    $('btnWsClose').classList.add('hidden');
+    $('btnTaskDone').classList.remove('hidden');
+  }
+  refreshActionUI(true);
+}
+
+function handleActionComplete(result) {
+  state.actionDone = true;
+  $('btnWsClose').classList.add('hidden');
+  $('btnTaskDone').classList.remove('hidden');
+  refreshActionUI(true);
+}
+
+function refreshActionUI(force = false) {
+  if (!state.workOpen || !state.actions?.task) return;
+  const info = state.actions.coach();
+  const task = state.actions.task;
+  const pct = Math.round(info.progress * 100);
+  const key = `${task.id}|${pct}|${info.step}|${info.hint}|${info.done}|${info.quality}|${info.stage}|${state.actionDone}`;
+  if (!force && key === state._coachKey) return;
+  state._coachKey = key;
+  $('wsMeterFill').style.width = `${pct}%`;
+  $('wsPercent').textContent = `${pct}%`;
+  $('wsLiveHint').textContent = info.hint;
+  $('wsLiveHint').className = `ws-live-hint${info.done ? (info.quality === 'good' ? ' good' : ' rough') : ''}`;
+  document.querySelectorAll('#wsSteps li').forEach((li, i) => {
+    li.classList.toggle('done', info.step > i);
+    li.classList.toggle('active', !info.done && info.step === i);
+  });
+  $('wsMeterLabel').textContent = info.action === 'maintenance'
+    ? (info.stage === 'rust' ? '① 除锈覆盖' : info.stage === 'paint' ? '② 刷漆覆盖' : '保养完成')
+    : info.action === 'lashing' ? `张力 / 绑扎进度` : '动作进度';
+  $('btnTaskDone').classList.toggle('hidden', !state.actionDone);
+  $('btnWsClose').classList.toggle('hidden', state.actionDone);
+  if (state.actionDone) {
+    $('btnTaskDone').textContent = info.quality === 'good' ? '收工 · 干得漂亮 ▸' : '收工 · 回值班 ▸';
+  }
+}
+
+function finishTask() {
+  const session = state.session;
+  if (!state.workOpen || !state.actionDone || !session || !session.taskActive) return;
+  const outcome = session.resolveTask(state.actions.quality);
+  if (!outcome) return;
+  state.workOpen = false;
+  state.actionDone = false;
+  state._coachKey = '';
+  state.actions.reset();
+  state.alertTaskId = null;
+  $('workstation').classList.add('hidden');
+  $('alertRail').classList.add('hidden');
   applyScene();
   updateHud();
-  showToast(`<b>${outcome.label}</b> · ${outcome.hint}<br>${outcome.broadcast}`, 4200);
+  showToast(`<b>${outcome.good ? '动作到位' : '动作完成'} · ${outcome.title}</b><br>${outcome.broadcast}`, 4800);
+}
+
+function closeWorkstationToBridge() {
+  if (!state.workOpen || state.actionDone) return;
+  state.workOpen = false;
+  state._coachKey = '';
+  state.actions.close();
+  $('workstation').classList.add('hidden');
+  updateHud();
 }
 
 function skipBeat() {
-  if (!state.session || state.mode !== 'play') return;
+  if (!state.session || state.mode !== 'play' || state.workOpen) return;
   state.session.skip();
-  syncEvent();
   updateHud();
 }
 
@@ -335,7 +434,7 @@ function skipBeat() {
 // Camera / menu
 // ---------------------------------------------------------------------------
 function cycleCamera() {
-  if (state.mode !== 'play') return;
+  if (state.mode !== 'play' || state.workOpen) return;
   const idx = CAMERA_MODES.findIndex((m) => m.id === state.cameraMode);
   const next = CAMERA_MODES[(idx + 1) % CAMERA_MODES.length];
   state.cameraMode = next.id;
@@ -348,6 +447,7 @@ function cycleCamera() {
 }
 
 function openSheet() {
+  if (state.workOpen) return;
   $('menuSheet').classList.remove('hidden');
   releaseAllInputs();
 }
@@ -457,13 +557,13 @@ function drawLogCard(summary) {
   ctx.beginPath(); ctx.moveTo(102, 832); ctx.lineTo(978, 832); ctx.stroke(); ctx.setLineDash([]);
 
   ctx.fillStyle = '#2c8f8a'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
-  ctx.fillText('关键取舍', 102, 890);
-  const labels = summary.choices.slice(0, 8).map((c) => (c.option === 'A' ? 'A' : 'B') + ' · ' + c.label);
+  ctx.fillText('动手记录 · 本班完成的真实动作', 102, 890);
+  const labels = summary.actions.slice(0, 8).map((c) => (c.good ? '✓ ' : '· ') + c.label);
   const dense = labels.length > 6;
   ctx.font = `800 ${dense ? 26 : 30}px "Microsoft YaHei","PingFang SC",sans-serif`;
   labels.forEach((line, i) => {
     const y = (dense ? 927 : 940) + i * (dense ? 35 : 42);
-    ctx.fillStyle = i % 2 ? '#2c8f8a' : '#f28b3c';
+    ctx.fillStyle = summary.actions[i]?.good ? '#2c8f8a' : '#f28b3c';
     ctx.beginPath(); ctx.arc(116, y - 9, dense ? 6.5 : 8, 0, TAU); ctx.fill();
     ctx.fillStyle = '#1c4252';
     ctx.fillText(line, 144, y);
@@ -518,7 +618,10 @@ function showSettlement() {
   if (state.settlementShownFor === session) return;
   state.settlementShownFor = session;
   recordRun();
-  $('eventLayer').classList.add('hidden');
+  $('alertRail').classList.add('hidden');
+  $('workstation').classList.add('hidden');
+  state.workOpen = false;
+  state.actions?.reset();
   const s = session.summary;
   $('stamp').textContent = s.passed ? '考核通过' : '待改进 · 软重来';
   $('stamp').className = `stamp${s.passed ? ' pass' : ''}`;
@@ -557,7 +660,10 @@ function openGallery(returnTo = 'title') {
   state.galleryReturn = returnTo;
   releaseAllInputs();
   closeSheet();
-  $('eventLayer').classList.add('hidden');
+  $('alertRail').classList.add('hidden');
+  $('workstation').classList.add('hidden');
+  state.workOpen = false;
+  state.actions?.close();
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   $('thirdControls').classList.add('hidden');
@@ -647,6 +753,9 @@ function bindUI() {
   $('btnGallery').addEventListener('click', () => openGallery('title'));
   $('btnGalleryBack').addEventListener('click', galleryBack);
   $('btnSkip').addEventListener('click', skipBeat);
+  $('btnOpenTask').addEventListener('click', openWorkstation);
+  $('btnWsClose').addEventListener('click', closeWorkstationToBridge);
+  $('btnTaskDone').addEventListener('click', finishTask);
   $('btnCamera').addEventListener('click', cycleCamera);
   $('btnMenu').addEventListener('click', openSheet);
   $('btnMenuGallery').addEventListener('click', () => openGallery('play'));
@@ -663,10 +772,6 @@ function bindUI() {
   $('btnRunAgain').addEventListener('click', startRun);
   $('btnToTitle').addEventListener('click', openTitle);
   document.querySelectorAll('[data-close-sheet]').forEach((el) => el.addEventListener('click', closeSheet));
-  $('evOptions').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-option]');
-    if (btn) chooseOption(btn.dataset.option);
-  });
   $('galleryTabs').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-tab]');
     if (btn) setGalleryTab(btn.dataset.tab);
@@ -698,13 +803,14 @@ function bindUI() {
   hold($('btnForward'), 'up');
   hold($('btnBack'), 'down');
   window.addEventListener('keydown', (e) => {
-    if (state.mode === 'play' && state.cameraMode === 'third') {
+    if (state.mode === 'play' && state.cameraMode === 'third' && !state.workOpen) {
       if (e.code === 'ArrowUp' || e.code === 'KeyW') { state.player.keys.up = true; e.preventDefault(); }
       if (e.code === 'ArrowDown' || e.code === 'KeyS') { state.player.keys.down = true; e.preventDefault(); }
     }
     if (e.code === 'KeyC' && state.mode === 'play') cycleCamera();
     if (e.code === 'Escape' && state.mode === 'play') {
-      if ($('menuSheet').classList.contains('hidden')) openSheet(); else closeSheet();
+      if (state.workOpen) closeWorkstationToBridge();
+      else if ($('menuSheet').classList.contains('hidden')) openSheet(); else closeSheet();
     }
   });
   window.addEventListener('keyup', (e) => {
@@ -716,7 +822,7 @@ function bindUI() {
     state.lastTime = performance.now() / 1000;
     if (document.hidden) {
       releaseAllInputs();
-    } else if (state.mode === 'play' && state.session && !state.session.finished && !state.session.eventOpen) {
+    } else if (state.mode === 'play' && state.session && !state.session.finished && !state.workOpen) {
       // Returning from background never fast-forwards the shift: pause behind the menu sheet.
       openSheet();
     }
@@ -741,7 +847,7 @@ function updatePlay(dt) {
   const p = state.player;
   const isThird = session.scene === 'bridge' && state.cameraMode === 'third';
   let moving = false;
-  if (isThird && !session.eventOpen) {
+  if (isThird && !session.taskActive) {
     const dir = ((p.keys.up || hasPointerKey('up')) ? 1 : 0) - ((p.keys.down || hasPointerKey('down')) ? 1 : 0);
     if (dir !== 0) {
       p.targetYaw = dir > 0 ? 0 : Math.PI;
@@ -766,7 +872,7 @@ function updatePlay(dt) {
     state.lastBeat = session.beatIndex;
     applyScene();
   }
-  syncEvent();
+  syncAlert();
   updateHud();
   state._liveParams = {
     pointerMoving: moving,
@@ -827,10 +933,22 @@ function frame(nowMs) {
     return;
   }
   try {
-    if (state.mode === 'play') updatePlay(dt);
+    if (state.mode === 'play') {
+      if (state.workOpen) {
+        if (state.actions) {
+          state.actions.update(dt, now);
+          refreshActionUI();
+        }
+        state._liveParams = { pointerMoving: false, alert: state.session?.hidden.alert ?? 0, stageRigMode: undefined };
+      } else {
+        updatePlay(dt);
+      }
+    }
     else if (state.mode === 'gallery') updateGallery(dt);
     const params = state.mode === 'play' ? { ...(state._liveParams || {}), pointerMoving: (state.session && state.session.scene === 'bridge' && state.cameraMode === 'third' && state._liveParams?.pointerMoving) } : { ...(state._liveParams || {}) };
-    if (state.stage) state.stage.update(dt, now, params);
+    // The workstation covers the 3D view in this P0 slice; keep the frozen
+    // Three frame behind it instead of burning GPU on an invisible render.
+    if (state.stage && !state.workOpen) state.stage.update(dt, now, params);
   } catch (err) {
     console.error(err);
     fatal(`运行错误：${err.message}`);
@@ -841,8 +959,10 @@ function frame(nowMs) {
 
 // Expose a small deterministic surface for browser smoke tests and the team.
 window.__poachuan = {
-  state, startRun, openTitle, openGallery, setGalleryTab, setGalleryRig, chooseOption, skipBeat,
-  cycleCamera, drawLogCard, releaseAllInputs, enterLandscapeFullscreen, RIG, LIMITS,
+  state, startRun, openTitle, openGallery, setGalleryTab, setGalleryRig, skipBeat,
+  cycleCamera, drawLogCard, releaseAllInputs, enterLandscapeFullscreen,
+  openWorkstation, closeWorkstationToBridge, finishTask, openSheet, closeSheet,
+  TASKS, RIG, LIMITS,
 };
 
 boot();

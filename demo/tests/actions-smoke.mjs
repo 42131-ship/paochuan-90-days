@@ -1,0 +1,185 @@
+// End-to-end hands-on actions test: every beat is completed with REAL touch
+// gestures (not button options) on the Canvas2D workstation.
+// Start the demo HTTP server first. Optional: CDP_PORT, EDGE_PATH, DEMO_URL.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const EDGE = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SHOTS = path.join(ROOT, 'demo', '.artifacts');
+fs.mkdirSync(SHOTS, { recursive: true });
+const DEMO_URL = process.env.DEMO_URL || 'http://127.0.0.1:8765/';
+const PORT = Number(process.env.CDP_PORT || 9342);
+const profile = path.join(SHOTS, 'actions-smoke-profile-' + Date.now());
+const edge = spawn(EDGE, [
+  `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--headless=new',
+  '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio',
+  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--window-size=880,430', 'about:blank',
+], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok) break; } catch {} await sleep(150); }
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const tab = tabs.find((t) => t.type === 'page');
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+let seq = 0; const pending = new Map(); const logs = [];
+ws.onmessage = (ev) => {
+  const msg = JSON.parse(ev.data);
+  if (msg.id && pending.has(msg.id)) { const { resolve, reject } = pending.get(msg.id); pending.delete(msg.id); msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result); return; }
+  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') logs.push('[console.error] ' + msg.params.args.map((a) => a.value ?? a.description).join(' '));
+  if (msg.method === 'Runtime.exceptionThrown') logs.push('[exception] ' + (msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text));
+  if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') logs.push(`[log.error] ${msg.params.entry.text} ${msg.params.entry.url || ''}`);
+};
+function send(method, params = {}) { const id = ++seq; return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); }); }
+async function evalJS(expression) { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; }
+async function waitFor(expr, timeout = 15000) { const t = Date.now(); while (Date.now() - t < timeout) { if (await evalJS(expr).catch(() => false)) return true; await sleep(65); } return false; }
+async function rect(selector) { return evalJS(`(() => { const e=document.querySelector(${JSON.stringify(selector)}); if(!e) return null; const b=e.getBoundingClientRect(); return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height}; })()`); }
+async function realClick(selector) {
+  const b = await rect(selector);
+  if (!b) throw new Error('realClick: missing ' + selector);
+  const x = b.left + b.width / 2, y = b.top + b.height / 2;
+  const inside = await evalJS(`(() => { const e=document.elementFromPoint(${x},${y}); return !!(e && e.closest(${JSON.stringify(selector)})); })()`);
+  if (!inside) throw new Error('realClick: target covered ' + selector);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+  await sleep(90);
+}
+let rectCanvas = null;
+const map = (x, y) => ({ x: rectCanvas.left + x / 960 * rectCanvas.width, y: rectCanvas.top + y / 540 * rectCanvas.height });
+async function touch(type, pts) { await send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i + 1, radiusX: 6, radiusY: 6, force: 1 })) }); }
+const results = [];
+const check = (name, cond, extra = '') => { results.push({ name, pass: !!cond, extra }); console.log(cond ? 'PASS' : 'FAIL', name, extra); };
+
+async function openTask() {
+  const active = await evalJS("window.__poachuan.state.session.taskActive");
+  if (!active) await evalJS("window.__poachuan.skipBeat()");
+  await waitFor("window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 6000);
+  await realClick('#btnOpenTask');
+  await waitFor("window.__poachuan.state.workOpen && !document.getElementById('workstation').classList.contains('hidden')", 5000);
+  await sleep(180); rectCanvas = await rect('#actionCanvas');
+}
+async function wheel(capture, label) {
+  const s = await evalJS("(()=>{const s=window.__poachuan.state.actions.state;return {cx:s.center.x,cy:s.center.y,r:s.radius,rot:s.rotation,turns:s.turns}})()");
+  const a0 = -Math.PI / 2;
+  await touch('touchStart', [map(s.cx + Math.cos(a0) * s.r, s.cy + Math.sin(a0) * s.r)]);
+  const n = Math.ceil(s.turns * Math.PI * 2 / 0.62) + 1;
+  for (let i = 1; i <= n; i++) { const a = a0 + i * 0.62; await touch('touchMove', [map(s.cx + Math.cos(a) * s.r, s.cy + Math.sin(a) * s.r)]); }
+  await touch('touchEnd', []);
+  const ok = await waitFor("window.__poachuan.state.actions.completed", 3500);
+  if (!ok) console.log('wheel not complete', await evalJS("({rot:window.__poachuan.state.actions.state.rotation,waste:window.__poachuan.state.actions.state.waste,grabbing:window.__poachuan.state.actions.state.grabbing})"));
+  return ok;
+}
+async function stamp() {
+  const s = await evalJS("(()=>{const s=window.__poachuan.state.actions.state;return {sx:s.stamp.x,sy:s.stamp.y,tx:s.target.x,ty:s.target.y}})()");
+  await touch('touchStart', [map(s.sx, s.sy)]); await sleep(50);
+  for (let i = 1; i <= 6; i++) { await touch('touchMove', [map(s.sx + (s.tx - s.sx) * i / 6, s.sy + (s.ty - s.sy) * i / 6)]); await sleep(15); }
+  await sleep(90); await touch('touchEnd', []);
+  return waitFor("window.__poachuan.state.actions.completed", 6000);
+}
+async function hold() {
+  const h = await evalJS("(()=>{const h=window.__poachuan.state.actions.state.hit;return {x:h.x,y:h.y}})()");
+  await touch('touchStart', [map(h.x, h.y)]);
+  const ok = await waitFor("window.__poachuan.state.actions.completed", 16000);
+  await touch('touchEnd', []);
+  return ok;
+}
+async function lash(capture, label) {
+  const s = await evalJS("(()=>{const s=window.__poachuan.state.actions.state;return {start:s.start,cps:s.checkpoints,hx:s.handleX,hy:s.handleY}})()");
+  await touch('touchStart', [map(s.start.x, s.start.y)]); await sleep(50);
+  for (const p of s.cps) { await touch('touchMove', [map(p.x, p.y)]); await sleep(55); }
+  await touch('touchEnd', []); await sleep(120);
+  await touch('touchStart', [map(s.hx, s.hy)]); await sleep(50);
+  for (const x of [920, 500, 920, 500, 920]) { await touch('touchMove', [map(x, s.hy)]); await sleep(55); }
+  await touch('touchEnd', []);
+  return waitFor("window.__poachuan.state.actions.completed", 4000);
+}
+async function sweep(rows) {
+  await touch('touchStart', [map(158, rows[0])]); await sleep(20);
+  let dir = 1;
+  for (let r = 0; r < rows.length; r++) {
+    const y = rows[r]; const endX = dir > 0 ? 804 : 158;
+    await touch('touchMove', [map(endX, y)]); await sleep(10);
+    if (r < rows.length - 1) { const ny = rows[r + 1]; await touch('touchMove', [map(endX, ny)]); await sleep(10); }
+    dir *= -1;
+  }
+  await touch('touchMove', [map(dir > 0 ? 158 : 804, rows[rows.length - 1])]); await sleep(10);
+  await touch('touchEnd', []); await sleep(100);
+}
+async function maintenance() {
+  await sweep([205, 238, 271, 304, 337, 370]);
+  let st = await evalJS("({stage:window.__poachuan.state.actions.state.stage,rc:window.__poachuan.state.actions.state.rustCleared,rt:window.__poachuan.state.actions.state.rustTotal,waste:window.__poachuan.state.actions.state.wastedScrub})");
+  if (st.stage === 'rust') { await sweep([205, 238, 271, 304, 337, 370]); }
+  const rustDone = await waitFor("window.__poachuan.state.actions.state.stage === 'paint'", 2500);
+  if (!rustDone) console.log('rust stage not finished', await evalJS("({stage:window.__poachuan.state.actions.state.stage,rc:window.__poachuan.state.actions.state.rustCleared,rt:window.__poachuan.state.actions.state.rustTotal,waste:window.__poachuan.state.actions.state.wastedScrub})"));
+  await sleep(180);
+  await sweep([200, 233, 266, 299, 332, 365, 375]);
+  st = await evalJS("({stage:window.__poachuan.state.actions.state.stage,pc:window.__poachuan.state.actions.state.paintCleared,pt:window.__poachuan.state.actions.state.paintTotal,over:window.__poachuan.state.actions.state.overspray,waste:window.__poachuan.state.actions.state.wastedScrub,completed:window.__poachuan.state.actions.completed,quality:window.__poachuan.state.actions.quality})");
+  if (!st.completed) { await sleep(160); await sweep([198, 231, 264, 297, 330, 363, 375]); }
+  return waitFor("window.__poachuan.state.actions.completed", 3000);
+}
+
+try {
+  await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await send('Page.navigate', { url: DEMO_URL + '?actions=' + Date.now() });
+  await waitFor("window.__poachuan && window.__poachuan.state.mode === 'title'", 25000);
+  await realClick('#btnStart');
+  await sleep(200);
+  const kinds = ['lash_cargo', 'emergency_steer', 'handover_stamp', 'meal_pour', 'separator_valve', 'wash_face', 'rust_paint', 'port_horn'];
+  const expectAssessment = [1, 2, 3, 3, 4, 4, 5, 6];
+  const expectStats = [[51, 42, 73], [56, 45, 75], [58, 45, 77], [48, 43, 83], [53, 45, 84], [45, 44, 88], [53, 46, 91], [56, 47, 94]];
+  for (let i = 0; i < kinds.length; i++) {
+    const task = kinds[i];
+    await openTask();
+    const meta = await evalJS("({taskId:window.__poachuan.state.session.currentTask.id,kind:window.__poachuan.state.actions.state.kind,variant:window.__poachuan.state.actions.state.variant,steps:document.querySelectorAll('#wsSteps li').length,options:document.querySelectorAll('.option-btn').length,title:document.getElementById('wsTitle').textContent,beforeActions:window.__poachuan.state.session.actions.length,beforeDone:window.__poachuan.state.actions.completed})");
+    check(`task ${i + 1} ${task}: on-site workbench with 2 steps and zero option buttons`, meta.taskId === task && meta.steps === 2 && meta.options === 0 && meta.beforeActions === i && meta.beforeDone === false, JSON.stringify({ kind: meta.kind, variant: meta.variant, title: meta.title }));
+    let ok = false;
+    if (task === 'lash_cargo') ok = await lash();
+    else if (task === 'emergency_steer' || task === 'separator_valve') ok = await wheel();
+    else if (task === 'handover_stamp') ok = await stamp();
+    else if (task === 'meal_pour' || task === 'wash_face' || task === 'port_horn') ok = await hold();
+    else if (task === 'rust_paint') ok = await maintenance();
+    await sleep(180);
+    const done = await evalJS("({completed:window.__poachuan.state.actions.completed,quality:window.__poachuan.state.actions.quality,actionDone:window.__poachuan.state.actionDone,percent:document.getElementById('wsPercent').textContent,hint:document.getElementById('wsLiveHint').textContent,actions:window.__poachuan.state.session.actions.length,beforeDone:window.__poachuan.state.actionDone})");
+    check(`task ${i + 1} ${task}: real gesture completes it at 100%, graded good, NOT yet rewarded before collect`, ok && done.completed && done.quality === 'good' && done.actionDone === true && done.percent === '100%' && done.actions === i, `${done.hint}`);
+    await realClick('#btnTaskDone');
+    await waitFor(`window.__poachuan.state.session.actions.length === ${i + 1} && window.__poachuan.state.workOpen === false`, 6000);
+    const after = await evalJS("(()=>{const s=window.__poachuan.state.session;return {actions:s.actions.length,assessment:s.assessment,fatigue:s.stats.fatigue,seasick:s.stats.seasick,sanity:s.stats.sanity,taskActive:s.taskActive,taskResolved:s.taskResolved,skip:document.getElementById('btnSkip').disabled,fatal:document.getElementById('fatal').textContent};})()");
+    const exp = expectStats[i];
+    check(`task ${i + 1} ${task}: collected result writes stats/assessment and unlocks skip`, after.actions === i + 1 && after.assessment === expectAssessment[i] && after.fatigue === exp[0] && after.seasick === exp[1] && after.sanity === exp[2] && after.taskActive === false && after.skip === false && after.fatal === '', JSON.stringify({ assessment: after.assessment, stats: [after.fatigue, after.seasick, after.sanity] }));
+    await evalJS("window.__poachuan.skipBeat()");
+    if (i < kinds.length - 1) {
+      await waitFor(`window.__poachuan.state.session.beat.id === '${['storm', 'handover', 'meal', 'shift3', 'night4', 'dawn', 'port'][i]}'`, 4000);
+      check(`after task ${i + 1}, skip moves to next beat with no bypass`, await evalJS("window.__poachuan.state.session.actions[window.__poachuan.state.session.actions.length-1].good === true"));
+    }
+  }
+  await waitFor("window.__poachuan.state.session.finished && !document.getElementById('settlement').classList.contains('hidden')", 8000);
+  const fin = await evalJS("(()=>{const p=window.__poachuan;const s=p.state.session;const c=p.state._logCanvas;return {finished:s.finished,assessment:s.summary.assessment,salary:s.summary.salary,passed:s.summary.passed,goodCount:s.summary.goodCount,actions:s.summary.actions.map(a=>a.taskId+':'+a.quality),settlement:!document.getElementById('settlement').classList.contains('hidden'),logW:c.width,logH:c.height,src:document.getElementById('logCardImage').src.startsWith('data:image/png'),fatal:document.getElementById('fatal').textContent};})()");
+  check('all 8 hands-on actions complete -> assessment +6, salary 7280, passed, log card 1080x1920 lists 8 actions', fin.finished && fin.assessment === 6 && fin.salary === 7280 && fin.passed && fin.goodCount === 8 && fin.actions.length === 8 && fin.actions.every((a) => a.endsWith(':good')) && fin.settlement && fin.logW === 1080 && fin.logH === 1920 && fin.src && fin.fatal === '', JSON.stringify({ assessment: fin.assessment, salary: fin.salary, goodCount: fin.goodCount }));
+  const blobOk = await evalJS("new Promise(res=>window.__poachuan.state._logCanvas.toBlob(b=>res(!!b && b.size>100000),'image/png'))");
+  check('action-log PNG export blob works', blobOk);
+  const dataUrl = await evalJS("document.getElementById('logCardImage').src");
+  fs.writeFileSync(path.join(SHOTS, 'actions-log-card.png'), Buffer.from(dataUrl.split(',')[1], 'base64'));
+  // Replay hygiene: "再跑一条船期" must hand back a fresh, unfinished lashing task.
+  await realClick('#btnRunAgain');
+  await waitFor("window.__poachuan.state.mode === 'play' && window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 10000);
+  await realClick('#btnOpenTask');
+  await sleep(220);
+  const replay = await evalJS("(()=>{const p=window.__poachuan;const a=p.state.actions;return {fresh:!a.completed && a.task && a.task.id==='lash_cargo' && a.state.next===0 && a.state.tension===0,workOpen:p.state.workOpen,actions:p.state.session.actions.length,assessment:p.state.session.assessment};})()");
+  check('“再跑一条船期” resets action workbench to a fresh unfinished lashing task', replay.fresh && replay.workOpen && replay.actions === 0 && replay.assessment === 0, JSON.stringify(replay));
+  check('no runtime console errors', logs.length === 0, logs.slice(0, 4).join(' | '));
+  const failed = results.filter((r) => !r.pass);
+  console.log(`ACTIONS SUMMARY ${results.length - failed.length}/${results.length} passed`);
+  if (failed.length) process.exitCode = 1;
+} catch (err) {
+  console.error('ACTIONS ERROR', err);
+  console.log(logs.slice(-12).join('\n'));
+  process.exitCode = 1;
+} finally {
+  try { ws.close(); } catch {}
+  edge.kill();
+}

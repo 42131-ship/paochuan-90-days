@@ -48,7 +48,7 @@
           </div>
           <div class="title-meta">
             <span>手机横屏 H5 · 可离线部署</span>
-            <span>P0 v0.2</span>
+            <span>P0 v0.3</span>
           </div>
         </div>
       </section>
@@ -106,24 +106,59 @@
         </div>
 
         <div class="hud-bottom">
-          <div class="hud-hint" id="controlHint">看准时机，做出你的选择</div>
-          <button id="btnSkip" class="btn btn-skip" type="button">快进至下一班 <span>⏩</span></button>
+          <div class="hud-hint" id="controlHint">留意右上角警报 · 亲手处理现场</div>
+          <button id="btnSkip" class="btn btn-skip" type="button">值班中… <span>⏩</span></button>
         </div>
       </section>
 
-      <!-- Event card -->
-      <section id="eventLayer" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="evTitle">
-        <div class="modal-shade"></div>
-        <article class="event-card">
-          <div class="event-topline">
-            <span id="evTag" class="event-tag">L1 两难</span>
-            <span id="evStep" class="event-step">EVENT 01</span>
+      <!-- On-site work alert: sits at the right edge, never blocks the 3D view.
+           The player reads the cue, decides what work is needed, then taps to do it. -->
+      <aside id="alertRail" class="alert-rail hidden" aria-live="assertive">
+        <button id="btnOpenTask" class="alert-card" type="button">
+          <span class="alert-top">
+            <span class="alert-beacon" aria-hidden="true">!</span>
+            <span id="alertTag" class="alert-tag">现场警报</span>
+            <span id="alertStep" class="alert-step">01 / 08</span>
+          </span>
+          <span id="alertTitle" class="alert-title">甲板货箱松动</span>
+          <span id="alertLine" class="alert-line">横摇 12°，2 号箱开始跳了！</span>
+          <span class="alert-need"><span>需要动作</span><b id="alertNeed">去甲板绑扎加固</b></span>
+          <span class="alert-cta"><span id="alertCtaText">点按开工 · 亲手处理</span><span>▸</span></span>
+        </button>
+      </aside>
+
+      <!-- Hands-on workstation (Canvas2D close-up). No A/B bypass buttons. -->
+      <section id="workstation" class="workstation hidden" role="dialog" aria-modal="true" aria-labelledby="wsTitle">
+        <div class="ws-backdrop"></div>
+        <div class="ws-shell">
+          <header class="ws-head">
+            <div class="ws-heading">
+              <span id="wsTag" class="ws-tag">L1 风暴抢修</span>
+              <h2 id="wsTitle">甲板货箱松动</h2>
+            </div>
+            <div class="ws-head-actions">
+              <span id="wsCount" class="ws-count">现场工作 01 / 08</span>
+              <button id="btnWsClose" class="btn btn-cream btn-small ws-close" type="button">← 先回驾驶台</button>
+            </div>
+          </header>
+          <div class="ws-body">
+            <div class="ws-stage">
+              <canvas id="actionCanvas" aria-label="真实动作工作区"></canvas>
+            </div>
+            <aside class="ws-coach">
+              <div class="ws-eyebrow"><span class="eyebrow-dot"></span> 亲手完成 · 不是选择题</div>
+              <h3 id="wsCoachHeading">动作要领</h3>
+              <p id="wsCoachText"></p>
+              <ol id="wsSteps" class="ws-steps"></ol>
+              <div class="ws-meter">
+                <div class="ws-meter-label"><span id="wsMeterLabel">动作进度</span><b id="wsPercent">0%</b></div>
+                <div class="ws-meter-track"><i id="wsMeterFill"></i></div>
+              </div>
+              <div id="wsLiveHint" class="ws-live-hint">按住…</div>
+              <button id="btnTaskDone" class="btn btn-primary ws-done-btn hidden" type="button">收工 · 回值班 ▸</button>
+            </aside>
           </div>
-          <h2 id="evTitle">甲板上的箱子开始跳了</h2>
-          <p id="evBody" class="event-body"></p>
-          <div id="evOptions" class="event-options"></div>
-          <div class="event-foot">选择会立刻写入状态条与航海日志</div>
-        </article>
+        </div>
       </section>
 
       <!-- Settlement / log card -->
