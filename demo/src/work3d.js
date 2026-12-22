@@ -21,6 +21,21 @@ const PW = 1024;
 const PH = 512;
 const PANEL = { x: -3.175, zMin: 0.575, zMax: 3.725, width: 6.35, height: 3.15, frontY: 0.49 };
 
+// v1.2 handover desk: the logbook sits on a sloped reading board tilted toward
+// the camera so the filled page and the red seal read clearly on phones.
+const HAND = {
+  deskTopZ: 1.25,
+  tilt: 0.72,                                  // radians; page rises toward the far side
+  home: { x: 1.62, y: -0.28 },                 // stamp resting spot on the desk (Sculta x,y)
+  grabR: 0.62,                                 // pickup radius on the desk plane (m)
+  hitR: 0.36,                                  // landing radius around the signature line centre
+  stampLift: 0.16,                             // hover height above the page plane while dragging
+  stampScale: 1.14,
+  pageW: 1024,
+  pageH: 448,
+  targetPx: { x: 760, y: 286 },                // seal centre in page texture pixels
+};
+
 function rr(ctx, x, y, w, h, r) {
   const q = Math.min(r, w / 2, h / 2);
   ctx.beginPath(); ctx.moveTo(x + q, y);
@@ -80,14 +95,17 @@ export class Work3DStation {
     this.maintRoot = new THREE.Group();
     this.steerRoot = new THREE.Group();
     this.sepRoot = new THREE.Group();
-    this.world.add(this.cargoRoot, this.maintRoot, this.steerRoot, this.sepRoot);
+    this.handRoot = new THREE.Group();
+    this.world.add(this.cargoRoot, this.maintRoot, this.steerRoot, this.sepRoot, this.handRoot);
     this.cargoRoot.visible = false;
     this.maintRoot.visible = false;
     this.steerRoot.visible = false;
     this.sepRoot.visible = false;
+    this.handRoot.visible = false;
     this._buildCargo();
     this._buildMaintenance();
     this._buildWheels();
+    this._buildHandover();
     // On-site crew for every 3D job, straight from the work/rest roster.
     // Each actor is parented to its own scenery root and shown only when that
     // task is open AND the beat schedule assigns the role to this station:
@@ -101,13 +119,16 @@ export class Work3DStation {
       { roleId: 'chiefEngineer', rootName: 'steer', station: 'steering', tag: '轮机长 · 授权旁站', x: 3.62, y: 0.05, yaw: Math.PI - 0.32, scale: 0.68 },
       { roleId: 'chiefEngineer', rootName: 'sep', station: 'separator', tag: '轮机长 · 授权旁站', x: 3.55, y: 0.10, yaw: Math.PI - 0.32, scale: 0.68 },
       { roleId: 'bosun', rootName: 'maint', station: 'maintenance', tag: '水手长 · 带班', x: 4.62, y: -0.35, yaw: Math.PI - 0.34, scale: 0.68 },
+      // v1.2 handover desk: 阿岚 fills the log, 大副 reviews; both stay clear of the page/stamp hot zone.
+      { roleId: 'ratedSeafarer', rootName: 'hand', station: 'handover', tag: '值班水手 · 填写交接', x: 2.62, y: -0.28, yaw: Math.PI - 0.30, scale: 0.72 },
+      { roleId: 'chiefMate', rootName: 'hand', station: 'handover', tag: '甲板部 · 复核', x: -3.05, y: -0.18, yaw: Math.PI + 0.34, scale: 0.72 },
     ]) {
       const actor = new CrewActor(lib, materials, cfg.roleId);
       actor.root.position.set(cfg.x, cfg.y, 0);
       actor.root.rotation.set(0, 0, cfg.yaw);
       actor.root.scale.setScalar(cfg.scale);
       actor.setVisible(false);
-      ({ cargo: this.cargoRoot, maint: this.maintRoot, steer: this.steerRoot, sep: this.sepRoot })[cfg.rootName].add(actor.root);
+      ({ cargo: this.cargoRoot, maint: this.maintRoot, steer: this.steerRoot, sep: this.sepRoot, hand: this.handRoot })[cfg.rootName].add(actor.root);
       this.workCrew.push({ actor, ...cfg });
     }
     this._bind();
@@ -329,6 +350,204 @@ export class Work3DStation {
     if (this.sepScreenTexture) this.sepScreenTexture.needsUpdate = true;
   }
 
+  // ------------------------------------------- handover desk (v1.2, 3D stamp)
+  _buildHandover() {
+    const root = this.handRoot;
+    root.add(this._model('work_hand_wall', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_hand_floor', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_hand_window'));
+    root.add(this._model('work_hand_window_frame'));
+    root.add(this._model('work_hand_desk', { receiveShadow: true }));
+    root.add(this._model('work_hand_desk_top', { receiveShadow: true }));
+    root.add(this._model('work_hand_blotter', { castShadow: false, receiveShadow: true }));
+    // Logbook cover + pages sit on a sloped reading board (pivot on the desk
+    // top front edge); rotation.x = tilt raises the far edge toward the wall.
+    const pages = this._model('work_hand_book_pages', { receiveShadow: true });
+    const geo = pages.geometry;
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const pos = geo.getAttribute('position');
+    if (!geo.getAttribute('uv')) {
+      const uv = new Float32Array(pos.count * 2);
+      const sx = Math.max(1e-6, bb.max.x - bb.min.x), sy = Math.max(1e-6, bb.max.y - bb.min.y);
+      for (let i = 0; i < pos.count; i++) {
+        uv[i * 2] = (pos.getX(i) - bb.min.x) / sx;
+        uv[i * 2 + 1] = (pos.getY(i) - bb.min.y) / sy;
+      }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+    this.pageCanvas = document.createElement('canvas');
+    this.pageCanvas.width = HAND.pageW; this.pageCanvas.height = HAND.pageH;
+    this.pageCtx = this.pageCanvas.getContext('2d');
+    this.pageTexture = new THREE.CanvasTexture(this.pageCanvas);
+    this.pageTexture.colorSpace = THREE.SRGBColorSpace;
+    this.pageTexture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    pages.material = new THREE.MeshStandardMaterial({ map: this.pageTexture, roughness: 0.84, metalness: 0.0 });
+    const pivot = { x: (bb.min.x + bb.max.x) / 2, y: bb.min.y, z: HAND.deskTopZ };
+    this.handBook = new THREE.Group();
+    this.handBook.position.set(pivot.x, pivot.y, pivot.z);
+    this.handBook.rotation.x = HAND.tilt;
+    const cover = this._model('work_hand_book_cover', { receiveShadow: true });
+    cover.position.set(-pivot.x, -pivot.y, -pivot.z);
+    pages.position.set(-pivot.x, -pivot.y, -pivot.z);
+    this.handBook.add(cover, pages);
+    root.add(this.handBook);
+    // Tilted page plane (Sculta/root coordinates): P = C + u*X + v*Up + off*N.
+    const a = HAND.tilt, ca = Math.cos(a), sa = Math.sin(a);
+    const dyC = (bb.min.y + bb.max.y) / 2 - pivot.y, dzC = bb.max.z - pivot.z;
+    this.pageFrame = {
+      cx: pivot.x, cy: pivot.y + dyC * ca - dzC * sa, cz: pivot.z + dyC * sa + dzC * ca,
+      halfW: (bb.max.x - bb.min.x) / 2, halfD: (bb.max.y - bb.min.y) / 2, ca, sa,
+    };
+    this.handTarget = {
+      u: (HAND.targetPx.x / HAND.pageW - 0.5) * this.pageFrame.halfW * 2,
+      v: (0.5 - HAND.targetPx.y / HAND.pageH) * this.pageFrame.halfD * 2,
+    };
+    root.add(this._model('work_hand_inkpad', { receiveShadow: true }));
+    root.add(this._model('work_hand_inkpad_ink', { castShadow: false, receiveShadow: true }));
+    this.handStamp = new THREE.Group();
+    this.handStamp.add(
+      this._model('work_hand_stamp_brass', { castShadow: true, receiveShadow: true }),
+      this._model('work_hand_stamp_handle', { castShadow: true }),
+    );
+    this.handStamp.scale.setScalar(HAND.stampScale);
+    root.add(this.handStamp);
+    root.add(this._model('work_hand_pen', { castShadow: true }));
+    this.handLamp = this._model('work_hand_lamp');
+    this.handLamp.position.set(-2.08, 0.34, HAND.deskTopZ);
+    root.add(this.handLamp);
+    this.handShade = this._model('work_hand_lamp_shade');
+    this.handShade.position.copy(this.handLamp.position);
+    root.add(this.handShade);
+  }
+
+  _pagePoint(u, v, off = 0) {
+    const f = this.pageFrame;
+    return {
+      x: f.cx + u,
+      y: f.cy + v * f.ca - off * f.sa,
+      z: f.cz + v * f.sa + off * f.ca,
+    };
+  }
+
+  // Pointer in logical canvas pixels -> page-plane coordinates {u,v} (metres
+  // around the page centre). Returns null when the ray misses the plane.
+  _pageHit(lx, ly) {
+    const f = this.pageFrame; if (!f) return null;
+    this.vec2.set((lx / W) * 2 - 1, -((ly / H) * 2 - 1));
+    this.raycaster.setFromCamera(this.vec2, this.camera);
+    const n = new THREE.Vector3(0, f.ca, f.sa); // Sculta N=(0,-sa,ca) -> Three (x,z,-y)
+    const o = new THREE.Vector3(f.cx, f.cz, -f.cy);
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, o);
+    const hit = this.raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+    if (!hit) return null;
+    const dx = hit.x - f.cx, dy = -hit.z - f.cy, dz = hit.y - f.cz;
+    return { u: dx, v: dy * f.ca + dz * f.sa };
+  }
+
+  // Pointer in logical canvas pixels -> flat desk-plane coordinates {x,y}
+  // (Sculta x/y at height planeZ). Used to pick the stamp up off the desk.
+  _planeHitY(lx, ly, planeZ) {
+    this.vec2.set((lx / W) * 2 - 1, -((ly / H) * 2 - 1));
+    this.raycaster.setFromCamera(this.vec2, this.camera);
+    const ray = this.raycaster.ray;
+    if (Math.abs(ray.direction.y) < 1e-6) return null;
+    const t = (planeZ - ray.origin.y) / ray.direction.y;
+    if (t <= 0) return null;
+    return { x: ray.origin.x + ray.direction.x * t, y: -(ray.origin.z + ray.direction.z * t) };
+  }
+
+  _projectHandover() {
+    const s = this.state;
+    if (!s || s.kind !== 'handover' || !this.pageFrame) return;
+    this.camera.updateMatrixWorld(true); this.camera.updateProjectionMatrix();
+    s.homeScreen = this._projectLocal(s.home.x, s.home.y, HAND.deskTopZ);
+    const q = this._pagePoint(s.target.u, s.target.v, 0);
+    s.targetScreen = this._projectLocal(q.x, q.y, q.z);
+  }
+
+  _drawHandoverPage() {
+    const s = this.state; if (!s || s.kind !== 'handover') return;
+    const c = this.pageCtx, w = HAND.pageW, h = HAND.pageH;
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#fff8e8'); g.addColorStop(0.55, '#f9eed6'); g.addColorStop(1, '#efdfc0');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const rng = rnd(7331);
+    for (let i = 0; i < 46; i++) { c.fillStyle = `rgba(120,92,52,${0.02 + rng() * 0.035})`; c.fillRect(rng() * w, rng() * h, 30 + rng() * 130, 1 + rng() * 1.5); }
+    const gutter = c.createLinearGradient(480, 0, 544, 0);
+    gutter.addColorStop(0, 'rgba(110,80,40,0)'); gutter.addColorStop(0.5, 'rgba(110,80,40,.20)'); gutter.addColorStop(1, 'rgba(110,80,40,0)');
+    c.fillStyle = gutter; c.fillRect(480, 0, 64, h);
+    c.strokeStyle = 'rgba(40,89,96,.30)'; c.lineWidth = 3; c.strokeRect(24, 22, w - 48, h - 44);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#103b4a'; c.font = '800 36px "Microsoft YaHei", "Segoe UI", sans-serif';
+    c.fillText('航海日志 · 值班交接记录', w / 2, 58);
+    c.fillStyle = '#2f6f7c'; c.font = '600 18px "Microsoft YaHei", "Segoe UI", sans-serif';
+    c.fillText('跑船90天 · 风暴夜值班 · 04:00–08:00 班次', w / 2, 94);
+    c.strokeStyle = 'rgba(23,83,98,.26)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(56, 118); c.lineTo(w - 56, 118); c.stroke();
+    // ---- left page: filled handover record (阿岚) ----
+    c.textAlign = 'left';
+    c.fillStyle = '#1d6b78'; c.font = '700 23px "Microsoft YaHei", "Segoe UI", sans-serif';
+    c.fillText('交班记录', 64, 146);
+    c.fillStyle = '#6d7f7f'; c.font = '600 15px "Microsoft YaHei", sans-serif';
+    c.fillText('值班水手 阿岚 填写', 176, 148);
+    const lines = [
+      '1. 2 号货箱系固带复紧，张力正常。',
+      '2. 应急舵机油压回稳，压力表在绿区。',
+      '3. 油水分离器排污完成，15ppm 报警已消。',
+      '4. 护栏底板除锈刷漆完成，待大副验收。',
+      '5. 未尽事项：无，海况转好。',
+    ];
+    c.fillStyle = '#213b44'; c.font = '500 20px "Microsoft YaHei", sans-serif';
+    for (let i = 0; i < lines.length; i++) c.fillText(lines[i], 64, 184 + i * 34);
+    c.fillStyle = '#173b4b'; c.font = '700 21px "Microsoft YaHei", sans-serif';
+    c.fillText('交班人：阿岚', 64, 388);
+    c.strokeStyle = 'rgba(23,59,75,.42)'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(188, 398); c.lineTo(436, 398); c.stroke();
+    // ---- right page: 大副复核 + seal target on the signature line ----
+    c.fillStyle = '#1d6b78'; c.font = '700 23px "Microsoft YaHei", "Segoe UI", sans-serif';
+    c.fillText('大副复核', 556, 146);
+    c.fillStyle = '#213b44'; c.font = '500 20px "Microsoft YaHei", sans-serif';
+    c.fillText('记录核对无误，交接事项清楚。', 556, 184);
+    c.fillText('复核人：大副', 556, 220);
+    c.strokeStyle = 'rgba(23,59,75,.42)'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(668, 230); c.lineTo(900, 230); c.stroke();
+    const tx = HAND.targetPx.x, ty = HAND.targetPx.y;
+    c.save();
+    c.strokeStyle = 'rgba(235,96,68,.50)'; c.lineWidth = 3; c.setLineDash([8, 7]);
+    c.beginPath(); c.arc(tx, ty, 66, 0, TAU); c.stroke(); c.setLineDash([]);
+    c.fillStyle = 'rgba(186,72,50,.72)'; c.font = '600 16px "Microsoft YaHei", sans-serif'; c.textAlign = 'center';
+    c.fillText('值班交接章 · 盖印处', tx, ty + 88);
+    c.fillStyle = '#173b4b'; c.font = '700 19px "Microsoft YaHei", sans-serif';
+    c.fillText('接班人签收：卡带（代盖值班交接章）', tx, 418);
+    c.restore();
+    // ---- fresh red seal (drawn only after the real stamp action) ----
+    if (s.ink > 0) {
+      const ink = clamp(s.ink, 0, 1);
+      c.save(); c.globalAlpha = ink;
+      c.translate(tx, ty); c.rotate(-0.10);
+      const red = '#cf3f2b';
+      c.strokeStyle = red; c.fillStyle = red;
+      c.lineWidth = 7; c.beginPath(); c.arc(0, 0, 58, 0, TAU); c.stroke();
+      c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, 46, 0, TAU); c.stroke();
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rr0 = i % 2 ? 5 : 11, a = -Math.PI / 2 + i * Math.PI / 5;
+        const px = Math.cos(a) * rr0, py = -30 + Math.sin(a) * rr0;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.closePath(); c.fill();
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = '800 21px "Microsoft YaHei", "Segoe UI", sans-serif';
+      c.fillText('值班交接', 0, 4);
+      c.font = '700 17px "Microsoft YaHei", sans-serif';
+      c.fillText('章', 0, 27);
+      c.restore();
+    }
+    if (this.pageTexture) this.pageTexture.needsUpdate = true;
+    s.dirty = false;
+  }
+
   _setLamp(mats, done, clock) {
     for (const m of mats) {
       if (done) { m.color.set(0x46d9a0); m.emissive.set(0x2fca8f); m.emissiveIntensity = 1.7; }
@@ -431,12 +650,14 @@ export class Work3DStation {
     this.clock = 0; this.doneAt = 0;
     this.cargoRoot.visible = false; this.maintRoot.visible = false;
     this.steerRoot.visible = false; this.sepRoot.visible = false;
+    this.handRoot.visible = false;
     for (const { actor } of this.workCrew) actor.setVisible(false);
   }
 
   _setup(task) {
     this.completed = false; this.quality = 'good'; this.clock = 0; this.doneAt = 0;
     this._releasePointer();
+    this.handRoot.visible = false;
     for (const { actor } of this.workCrew) actor.setVisible(false);
     if (task.action === 'lashing') {
       this.cargoRoot.visible = true; this.maintRoot.visible = false; this.steerRoot.visible = false; this.sepRoot.visible = false;
@@ -458,6 +679,8 @@ export class Work3DStation {
       this._projectLashing();
     } else if (task.action === 'wheel') {
       this._setupWheel(task);
+    } else if (task.action === 'stamp') {
+      this._setupHandover();
     } else {
       // maintenance / rust→paint
       this.cargoRoot.visible = false; this.maintRoot.visible = true; this.steerRoot.visible = false; this.sepRoot.visible = false;
@@ -514,6 +737,28 @@ export class Work3DStation {
     this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
     this._projectLashing();
     this._projectWheel();
+    this._projectHandover();
+  }
+
+  _setupHandover() {
+    this.cargoRoot.visible = false; this.maintRoot.visible = false;
+    this.steerRoot.visible = false; this.sepRoot.visible = false;
+    this.handRoot.visible = true;
+    this._showCrewFor('handover', 'handover');
+    this.camera.fov = 37; this.camera.position.set(0.65, 3.12, 7.45); this.camera.lookAt(0.65, 1.98, 0.0);
+    this.sun.position.set(-3.8, 7.6, 8.4); this.fill.position.set(5.6, 3.4, 6.0);
+    this.handStamp.position.set(HAND.home.x, HAND.home.y, HAND.deskTopZ);
+    this.handStamp.rotation.set(0, 0, 0);
+    this.state = {
+      kind: 'handover', phase: 'idle', home: { x: HAND.home.x, y: HAND.home.y },
+      target: { u: this.handTarget.u, v: this.handTarget.v },
+      u: this.handTarget.u, v: this.handTarget.v,
+      misses: 0, press: 0, ink: 0, wrongFlash: 0, dirty: true,
+      homeScreen: null, targetScreen: null,
+    };
+    this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
+    this._drawHandoverPage();
+    this._projectHandover();
   }
 
   _setupWheel(task) {
@@ -667,6 +912,15 @@ export class Work3DStation {
       } else if (s.stage === 'paint') {
         if (p.x >= 0 && p.x <= PW && p.y >= 0 && p.y <= PH) { s.painting = true; s.lastX = p.x; s.lastY = p.y; this._stampPaint(p.x, p.y); this._sound('paint', { pitch: 4 }); this._maybeFinishPaint(); }
       }
+    } else if (s.kind === 'handover') {
+      if (s.phase !== 'idle') return;
+      const hit = this._planeHitY(lx, ly, HAND.deskTopZ);
+      if (hit && dist2(hit.x, hit.y, s.home.x, s.home.y) <= HAND.grabR) {
+        s.phase = 'drag'; s.wrongFlash = 0;
+        this._sound('stampUp');
+      } else {
+        s.misses++; s.wrongFlash = 1; this._sound('stampMiss');
+      }
     }
   }
 
@@ -749,6 +1003,12 @@ export class Work3DStation {
           this._maybeFinishPaint();
         }
       }
+    } else if (s.kind === 'handover') {
+      if (!down || s.phase !== 'drag') return;
+      const p = this._pageHit(lx, ly); if (!p) return;
+      const f = this.pageFrame;
+      s.u = clamp(p.u, -f.halfW + 0.08, f.halfW - 0.08);
+      s.v = clamp(p.v, -f.halfD + 0.08, f.halfD - 0.08);
     }
   }
 
@@ -761,6 +1021,17 @@ export class Work3DStation {
       s.grabbing = false; s.lastAngle = null;
     } else if (s.kind === 'maintenance') {
       s.scrubbing = false; s.painting = false; s.lastX = null; s.lastY = null;
+    } else if (s.kind === 'handover') {
+      if (s.phase === 'drag') {
+        const near = !cancelled && dist2(s.u, s.v, s.target.u, s.target.v) <= HAND.hitR;
+        if (near) {
+          s.phase = 'stamping'; s.press = 0; s.u = s.target.u; s.v = s.target.v; s.ink = 0;
+          this._sound('stampThud');
+        } else {
+          if (!cancelled) { s.misses++; s.wrongFlash = 1; this._sound('stampMiss'); }
+          s.phase = 'idle';
+        }
+      }
     }
   }
 
@@ -905,6 +1176,28 @@ export class Work3DStation {
       const wob = Math.sin(this.clock * 5) * 0.015;
       this.wireTool.rotation.z += wob;
       this.paintTool.rotation.z += wob;
+    } else if (s.kind === 'handover') {
+      if (s.phase === 'drag' || s.phase === 'stamping') {
+        const off = s.phase === 'stamping' ? lerp(HAND.stampLift, -0.004, Math.min(1, s.press * 12)) : HAND.stampLift;
+        const q = this._pagePoint(s.u, s.v, off);
+        this.handStamp.position.set(q.x, q.y, q.z);
+        this.handStamp.rotation.x = HAND.tilt;
+      } else {
+        const k = Math.min(1, dt * 6);
+        this.handStamp.position.x += (s.home.x - this.handStamp.position.x) * k;
+        this.handStamp.position.y += (s.home.y - this.handStamp.position.y) * k;
+        this.handStamp.position.z += (HAND.deskTopZ - this.handStamp.position.z) * k;
+        this.handStamp.rotation.x += (0 - this.handStamp.rotation.x) * k;
+      }
+      if (s.phase === 'stamping') {
+        s.press += dt;
+        if (s.press >= 0.26) {
+          s.phase = 'done'; s.ink = 0; s.dirty = true;
+          this._finish(s.misses <= 1 ? 'good' : 'rough');
+        }
+      }
+      if (this.completed && s.ink < 1) { s.ink = Math.min(1, s.ink + dt * 4.2); s.dirty = true; }
+      if (s.dirty) this._drawHandoverPage();
     }
     for (const { actor } of this.workCrew) if (actor.root.visible) actor.update(dt, 'idle');
     this.renderer.render(this.scene, this.camera);
@@ -958,6 +1251,14 @@ export class Work3DStation {
       if (this.completed) hint = s.variant === 'steering' ? '手轮到位，压力表回稳，应急舵机绿灯亮起。' : '排污阀到位，油水分离器回落 5 ppm，绿灯亮起。';
       else if (s.grabbing) hint = `继续顺时针拧 · 已转 ${turns.toFixed(2)} / ${need.toFixed(1)} 圈`;
       else hint = `${s.variant === 'steering' ? '按住橙色舵机手轮外圈' : '按住红色排污阀手轮外圈'}，顺时针转 ${need.toFixed(1)} 圈 · 当前 ${turns.toFixed(2)} 圈`;
+    } else if (s.kind === 'handover') {
+      const press = s.phase === 'stamping' ? clamp(s.press / 0.26, 0, 1) : 0;
+      progress = this.completed ? 1 : s.phase === 'idle' ? 0 : s.phase === 'drag' ? 0.55 : 0.85 + press * 0.15;
+      step = this.completed ? 2 : s.phase === 'idle' ? 0 : 1;
+      if (this.completed) hint = '值班交接章落在线中央，印泥清晰。';
+      else if (s.phase === 'drag') hint = '拖到签名线中央，松手盖下';
+      else if (s.phase === 'stamping') hint = '章落下了，稳住压实';
+      else hint = `按住右侧桌上的铜章，拿起后拖到签名线中央${s.misses ? ` · 已失手 ${s.misses} 次` : ''}`;
     }
     return { progress: clamp(progress, 0, 1), step, hint, done: this.completed, quality: this.quality, action: this.task.action, stage: s.stage || '' };
   }

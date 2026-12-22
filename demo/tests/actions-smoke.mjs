@@ -79,11 +79,14 @@ async function wheel(capture, label) {
   return ok;
 }
 async function stamp() {
-  const s = await evalJS("(()=>{const s=window.__poachuan.state.workEngine.state;return {sx:s.stamp.x,sy:s.stamp.y,tx:s.target.x,ty:s.target.y}})()");
+  // Sculta 3D handover desk: press the resting brass stamp on the desk plane
+  // (projected home anchor), drag across the tilted logbook page, release on
+  // the signature-line seal target. All points come from the live camera.
+  const s = await evalJS("(()=>{const s=window.__poachuan.state.work3d.state;return {sx:s.homeScreen.sx,sy:s.homeScreen.sy,tx:s.targetScreen.sx,ty:s.targetScreen.sy}})()");
   await touch('touchStart', [map(s.sx, s.sy)]); await sleep(50);
-  for (let i = 1; i <= 6; i++) { await touch('touchMove', [map(s.sx + (s.tx - s.sx) * i / 6, s.sy + (s.ty - s.sy) * i / 6)]); await sleep(15); }
+  for (let i = 1; i <= 6; i++) { await touch('touchMove', [map(s.sx + (s.tx - s.sx) * i / 6, s.sy + (s.ty - s.sy) * i / 6)]); await sleep(18); }
   await sleep(90); await touch('touchEnd', []);
-  return waitFor("window.__poachuan.state.workEngine.completed", 6000);
+  return waitFor("window.__poachuan.state.work3d.completed", 6000);
 }
 async function hold() {
   const h = await evalJS("(()=>{const h=window.__poachuan.state.workEngine.state.hit;return {x:h.x,y:h.y}})()");
@@ -190,7 +193,7 @@ try {
     const pres = await evalJS("(()=>{const st=window.__poachuan.state.stage;const tags=[...document.querySelectorAll('#crewLabels .crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent}));return {view:st.view,beat:st.crewBeat,visible:[...st.npcs.values()].filter(a=>a.root.visible).map(a=>a.roleId).sort(),tags,layerHidden:document.getElementById('crewLabels').classList.contains('hidden')};})()");
     presenceByTask[task] = pres;
     await openTask();
-    if (['lash_cargo', 'emergency_steer', 'separator_valve', 'rust_paint'].includes(task)) {
+    if (['lash_cargo', 'emergency_steer', 'separator_valve', 'rust_paint', 'handover_stamp'].includes(task)) {
       await sleep(260);
       stationCrewByTask[task] = await evalJS("(()=>{const e=window.__poachuan.state.work3d;const tags=[...document.querySelectorAll('#workCrewLabels .crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent,x:e.style.left,y:e.style.top}));return {open:e.open,kind:e.state?.kind,variant:e.state?.variant,visible:e.workCrew.filter(w=>w.actor.root.visible).map(w=>w.roleId),tags,layerVisible:!document.getElementById('workCrewLabels').classList.contains('hidden')};})()");
       if (task === 'lash_cargo') cargoCrew = stationCrewByTask[task];
@@ -242,17 +245,19 @@ try {
   const cargoOk = !!cargoCrew && cargoCrew.open && cargoCrew.kind === 'lashing' && cargoCrew.layerVisible && JSON.stringify([...cargoCrew.visible].sort()) === JSON.stringify(['bosun','ratedSeafarer']) && cargoCrew.tags.length === 2 && cargoCrew.tags.some((x) => x.role === 'bosun' && x.name === '老周' && x.tag === '水手长 · 带班' && parseFloat(x.x) > 0 && parseFloat(x.y) > 0) && cargoCrew.tags.some((x) => x.role === 'ratedSeafarer' && x.name === '阿岚' && x.tag === '值班水手 · 搭手' && parseFloat(x.x) > 0 && parseFloat(x.y) > 0);
   check('lashing deck shows scheduled on-site crew 老周（水手长·带班）+ 阿岚（值班水手·搭手）with overhead duty tags', cargoOk, JSON.stringify(cargoCrew || {}));
   const stationExpect = {
-    emergency_steer: { kind: 'wheel', variant: 'steering', visible: ['chiefEngineer'], name: '老轨', tag: '轮机长 · 授权旁站' },
-    separator_valve: { kind: 'wheel', variant: 'separator', visible: ['chiefEngineer'], name: '老轨', tag: '轮机长 · 授权旁站' },
-    rust_paint: { kind: 'maintenance', visible: ['bosun'], name: '老周', tag: '水手长 · 带班' },
+    emergency_steer: { kind: 'wheel', variant: 'steering', crew: [{ role: 'chiefEngineer', name: '老轨', tag: '轮机长 · 授权旁站' }] },
+    separator_valve: { kind: 'wheel', variant: 'separator', crew: [{ role: 'chiefEngineer', name: '老轨', tag: '轮机长 · 授权旁站' }] },
+    rust_paint: { kind: 'maintenance', crew: [{ role: 'bosun', name: '老周', tag: '水手长 · 带班' }] },
+    handover_stamp: { kind: 'handover', crew: [{ role: 'ratedSeafarer', name: '阿岚', tag: '值班水手 · 填写交接' }, { role: 'chiefMate', name: '大副', tag: '甲板部 · 复核' }] },
   };
   const stationBad = [];
   for (const [task, exp] of Object.entries(stationExpect)) {
     const got = stationCrewByTask[task] || {};
-    const okS = got.open && got.kind === exp.kind && (!exp.variant || got.variant === exp.variant) && got.layerVisible && JSON.stringify([...got.visible].sort()) === JSON.stringify([...exp.visible].sort()) && got.tags.length === exp.visible.length && exp.visible.every((role) => got.tags.some((x) => x.role === role && x.name === exp.name && x.tag === exp.tag && parseFloat(x.x) > 0 && parseFloat(x.y) > 0));
+    const wantRoles = exp.crew.map((x) => x.role).sort();
+    const okS = got.open && got.kind === exp.kind && (!exp.variant || got.variant === exp.variant) && got.layerVisible && JSON.stringify([...(got.visible || [])].sort()) === JSON.stringify(wantRoles) && (got.tags || []).length === exp.crew.length && exp.crew.every((c) => (got.tags || []).some((x) => x.role === c.role && x.name === c.name && x.tag === c.tag && parseFloat(x.x) > 0 && parseFloat(x.y) > 0));
     if (!okS) stationBad.push({ task, expected: exp, got });
   }
-  check('steering + separator show 老轨（轮机长·授权旁站）on site; maintenance shows 老周（水手长·带班）on site, with overhead tags and no unrelated crew', stationBad.length === 0, JSON.stringify(stationBad));
+  check('steering/separator show 老轨 on site; maintenance shows 老周; handover desk shows 阿岚（填写交接）+ 大副（复核） with overhead tags and no unrelated crew', stationBad.length === 0, JSON.stringify(stationBad));
   const presenceExpect = {
     lash_cargo: { beat: 'shift1', view: 'bridge', visible: ['captain','chiefMate'], tags: ['大副','船长'] },
     emergency_steer: { beat: 'storm', view: 'bridge', visible: ['captain','chiefEngineer','chiefMate'], tags: ['老轨','大副','船长'] },

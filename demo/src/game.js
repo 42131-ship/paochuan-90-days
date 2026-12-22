@@ -85,9 +85,9 @@ export const CREW_SCHEDULE = Object.freeze({
   },
   handover: {
     chiefEngineer: { status: 'resting', place: 'rest', station: null, location: '生活区 · 轮机部交班后休息', brief: '交班后休息', task: '交班后休息待命，不扰驾驶台交接' },
-    chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 交接复核位', brief: '驾驶台 · 复核交接', task: '复核阿岚填写交接记录，向实习生派值班交接章' },
+    chiefMate: { status: 'onWatch', place: 'bridge', station: 'handover', location: '驾驶台 · 交接复核位', brief: '驾驶台 · 复核交接', task: '复核阿岚填写交接记录，向实习生派值班交接章' },
     bosun: { status: 'resting', place: 'rest', station: null, location: '生活区 · 甲板部交班后休息', brief: '交班后休息', task: '交班后休息，等待甲板作业通知' },
-    ratedSeafarer: { status: 'working', place: 'bridge', station: null, location: '驾驶台 · 交接填写位', brief: '驾驶台 · 交接填写', task: '填写本班交接记录，向接班人交代未尽事项' },
+    ratedSeafarer: { status: 'working', place: 'bridge', station: 'handover', location: '驾驶台 · 交接填写位', brief: '驾驶台 · 交接填写', task: '填写本班交接记录，向接班人交代未尽事项' },
     captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 交接监督位', brief: '驾驶台指挥', task: '监督交接班，听大副汇报' },
   },
   meal: {
@@ -210,7 +210,7 @@ export const TASKS = {
     },
   },
   handover_stamp: {
-    id: 'handover_stamp', action: 'stamp', variant: 'log',
+    id: 'handover_stamp', action: 'stamp', variant: 'log', renderer: '3d',
     workType: 'role', department: '甲板部 · 交接班', dispatcher: 'chiefMate', executor: 'intern', onSite: 'ratedSeafarer', verifier: 'chiefMate',
     authority: '阿岚填写并交班 → 大副复核 → 你只负责协助盖值班交接章；船长章不代盖，交接责任归值班驾驶员/大副。',
     tag: 'L1 交接班', title: '航海日志待盖交接章', need: '核对交接记录，在交接签名线上盖交接章', alertLine: '阿岚：本班交接记录填好了，大副复核过了。卡带，你来把值班交接章盖正。',

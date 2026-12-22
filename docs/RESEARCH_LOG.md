@@ -358,3 +358,24 @@
 **镜头/构图**：应急舵机与油水分离器相机略拉远（fov 36、z≈8.05/8.20，注视点右移 .22/.25）让控制台/机柜居左中、老轨完整站在右侧地面；保养工位 fov39、z8.35、lookAt x=.62，使掉漆底板仍占左中约七成宽度、老周在右侧工具车之外全身可见。所有手轮/面板手势仍通过实时光学投影取点，不写死屏幕坐标；动作回归验证投影命中继续正常。
 
 **自动测试计划**：`game.test` 断言新增 station 值；`actions-smoke` 在原绑扎现场检查之外，新增“应急舵机/油水分离器只有老轨（轮机长·授权旁站）、保养只有老周（水手长·带班）且头顶名牌坐标有效、无无关人员”的检查（预计 46/46）；`browser-smoke` 44/44 保持。
+
+---
+
+## 2026-12-23 凌晨第五轮 · 2D 动作 3D 化前的交互调研（从值班交接章起步）
+
+本轮实际核对 2 个 GitHub 仓库（满足「2~3 个」下限；HTML 名牌叠加层沿用 v0.8 `pmndrs/drei` 结论，不重复计新仓库）。
+
+### 参考核对
+
+| 仓库 / 文件 | 读到的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `mrdoob/three.js` · `examples/jsm/controls/DragControls.js` | `pointerdown` 用 `raycaster.setFromCamera` 拾取；以相机朝向为法线、对象位置构造 `Plane`，`pointermove` 用 `ray.intersectPlane` 求交点并减去起始偏移；`pointerup/pointercancel/pointerleave` 触发 `dragend`；容器设 `touch-action:none`；hover 只对 mouse/pen 生效。 | **采用**「按下拾取 → 固定平面约束 → 按住移动 → 抬起结算」状态机与 `touch-action:none` 思路。**不采用** addon 与自由三轴拖动：章和记录簿是桌面约束动作，继续用现有 `camera.project` / Raycaster 动态换算，不写死屏幕坐标。 |
+| `mrdoob/three.js` · `examples/jsm/geometries/DecalGeometry.js` | 构造函数 `new DecalGeometry(mesh, position, orientation, size)`；在投影器空间做六面裁剪生成 UV 贴花网格；依赖基网格的 `position/normal` 与 `matrixWorld`；官方注释提示拐角投影会拉伸。 | **不采用** DecalGeometry 做章印迹：章直接落在一张纸上，贴花网格会增加不可控几何与材质层。**沿用项目既有先例**：像护栏锈/漆层、分离器电子屏一样，用运行时 `CanvasTexture` 在 Sculta 记录簿顶面绘制印迹与动态文字；不把印迹烘进几何资产。 |
+| `pmndrs/use-gesture` · `README.md` | 无框架 vanilla 入口、`active/movement` 状态、拖拽需设置 `touchAction` 防原生滚动、阈值与释放语义；绑定方式偏 React。 | **只借状态语义**（按下—移动—释放、位移阈值、取消回弹）；**不引入依赖**（项目零构建/零 npm 依赖红线），手势仍写在 `work3d.js` 既有 pointer 绑定内。 |
+
+### 本轮决定（先交接章，其余三项后按同一流程推进）
+
+- **范围**：只先把 `handover_stamp`（值班交接章）从 Canvas2D 升级为 Sculta 3D 工位；`meal_pour` / `wash_face` / `port_horn` 暂留 2D，后续逐个迭代。
+- **场景与角色**：值班桌 + 打开的航海日志记录簿 + 印泥盒 + 值班交接章 + 台灯 + 驾驶台侧窗，全部为 Sculta Rattle 新 `work_hand_*` OBJ；现场 NPC 由 `CREW_SCHEDULE.handover` 驱动：阿岚（值班水手·填写交接）与大副（复核），头顶名牌走现有 `#workCrewLabels` DOM 投影层，不烘焙进贴图。船长仍留在主场景驾驶台，不挤进工位。
+- **交互**：按住桌上铜章拿起 → 在记录簿页面平面拖动 → 拖到签名线中央松手盖章；印泥靠 CanvasTexture 当帧显现；只有完整落章动作才 `_finish`，松手位置不对则失手计数并回位；**评分口径不变**（`misses <= 1` 为 good，否则 rough；只盖值班交接章、不拿船长章的职责链口径不动）。
+- **测试**：`actions-smoke` 用相机实时投影的真实触摸起点/目标点完成盖章，并断言交接章工位在场 NPC 只有阿岚+大副及其名牌文字与职责；`game.test` 更新 3D 任务数与 `CREW_SCHEDULE.handover` 的 `station`；`browser-smoke` 回归。

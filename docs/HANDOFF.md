@@ -1,12 +1,25 @@
 # 《跑船90天》项目交接文档
 
-> 最后更新：2026-12-23 02:45（Asia/Shanghai）  
-> 当前版本：**P0 H5 Demo v1.1**  
+> 最后更新：2026-12-23 03:45（Asia/Shanghai）  
+> 当前版本：**P0 H5 Demo v1.2**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`2553a6c feat: add on-site crew to steering separator and maintenance stations`  
+> 最新提交：`待提交（v1.2：值班交接章 3D 工位，基于 4ab2570）`  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
+## 0. v1.2 增量导读（先读：覆盖下文 v1.1 旧值，其余历史说明仍有效）
+
+- 当前版本 **v1.2（2026-12-23 03:45）**：按 §9 先把 `handover_stamp`（值班交接章）从 Canvas2D 升级为 Sculta 3D 值班桌工位，`renderer:'3d'`；其余 3 项（泡面注水、冷水洗脸、离泊汽笛）仍是 Canvas2D。至此 **5 个 3D 工位**（绑扎、应急舵机、油水分离器、护栏保养、值班交接章）+ 3 个 2D 手势。
+- **新增 16 件 `work_hand_*`（HANDOVER 列表）**：值班舱壁/地面/侧窗+金框、木质值班桌+双抽屉柜、青绿桌面、书写垫、记录簿硬封+纸页、印泥盒+朱红印泥、铜章体+木柄、签字笔、铜台灯+奶油灯罩。全库 **178 OBJ / 134,904 三角面 / 5,332,243 B（约 5.09 MiB），work3d 81**。`ASSETS = ... + DETAIL + HANDOVER`。
+- **交接桌实现（`work3d.js`）**：新增 `handoverRoot`、`_buildHandover`、`_setupHandover`、`handPage/handTarget/handStamp`；记录簿硬封+纸页挂在 0.72 rad 斜置阅读组上（`HAND.tilt`）；纸页 `CanvasTexture` 1024×448 运行时绘制阿岚填写记录、大副复核与虚线盖章位，落章后按 `ink` 绘朱红“值班交接章”印迹。手势：按住桌面右侧铜章（桌面平面命中 `_planeHitY`，半径 0.62）→ 页面平面拖动（`_pageHit`）→ 拖到签名线中央（`handTarget`，半径 0.36）松手 → 压实 0.26s → 按 `misses<=1` 评 good 否则 rough；松手偏了记失手并回位；未落章/未收工不回写数值。
+- **相机/站位**：交接章 fov37 pos(0.65,3.12,7.45) lookAt(0.65,1.98,0)；`CREW_SCHEDULE.handover` 的 `ratedSeafarer.station='handover'`、`chiefMate.station='handover'`；`workCrew` 新增阿岚（`x=2.62,y=-0.28`，`tag:'值班水手 · 填写交接'`，桌右）与大副（`x=-3.05,y=-0.18`，`tag:'甲板部 · 复核'`，桌左），`main.js:initWorkCrewLabels` 纳入 `chiefMate`；仪表标签 `action==='stamp'` 显示“交接章进度”。船长仍留主场景驾驶台。
+- **测试现状（v1.2 实测）**：`game.test` 通过（3D 任务 5 项 / 2D 3 项；handover station 断言）；`rig.test` 38,262 断言；`actions-smoke` **46/46**（交接章用 `state.homeScreen/targetScreen` 实时投影真实触摸，交接桌现场只显示阿岚+大副且名牌文字匹配）；`browser-smoke` 单独跑 **44/44**。
+- **实拍**：新增 `docs/assets/demo/p0-work-handover-initial.jpg` / `-mid.jpg` / `-done.jpg`（由 `.work/handover-shot.mjs` 拍 `v12-handover-*.png` 转 JPEG），`docs/assets/demo/` 共 **37 张**。
+- **调研留痕**：`docs/RESEARCH_LOG.md`「2026-12-23 凌晨第五轮」：`mrdoob/three.js` DragControls/DecalGeometry + `pmndrs/use-gesture`；采用拖动状态机/触摸约束，拒绝 DecalGeometry 改用运行时 CanvasTexture，不引依赖。
+- **下文旧 v1.1 数值以本节为准**：`station` 枚举新增 `'handover'`；`TASKS.handover_stamp` 为 `renderer:'3d'`；`workCrew` 7 个实例（+ratedSeafarer/chiefMate handover）；`work3d` root 五个（+handRoot）。
+- **下一步**：① 剩余 3 个 2D→3D：泡面注水 → 冷水洗脸 → 离泊鸣笛（每项同流程：调研留痕 → Sculta 建模 → Work3D 工位+真实触摸 → game/actions 测试 → 截图文档）；② NPC 岗位微动作与跨拍过渡；③ 真机打包与联机。交接章 3D 已完成，不要重复做。
+
 ---
+
 
 ## 1. 一页摘要（先看这里）
 
@@ -16,17 +29,17 @@
 
 `绑扎货箱 → 应急舵机手轮 → 值班交接章 → 泡面注水 → 油水分离器排污阀 → 冷水冲脸 → 护栏除锈刷漆 → 离泊鸣笛 → 结算与竖版日志卡`
 
-其中前 4 项主工作（绑扎、除锈→刷漆、应急舵机、油水分离器）是 **Sculta Rattle 建模 + Three.js 3D 工位**，其余 4 项（交接章、泡面、冷水脸、汽笛）是 **Canvas2D 真实手势特写**，但都共用同一 DOM 工位壳与 WebAudio 音效。
+其中 5 项（绑扎、除锈→刷漆、应急舵机、油水分离器、**值班交接章**）是 **Sculta Rattle 建模 + Three.js 3D 工位**，其余 3 项（泡面注水、冷水脸、汽笛）是 **Canvas2D 真实手势特写**，仍共用同一 DOM 工位壳与 WebAudio 音效。
 
 当前已完成到 **NPC 体系 + 写实设备场景**：
 
 - 六名角色（你/老轨/大副/老周/阿岚/船长）各有同画风 Sculta 3D 刚体模型、岗位配色/装备，联机可复用同一 `CrewActor` 工厂与名牌数据契约。
 - 在场角色头顶实时投影 **「名字 + 职位」** DOM 名牌；主场景与工位内的名牌分层、互相不污染。
 - `CREW_SCHEDULE` 40 条值守表按 8 拍 × 5 人驱动主场景（驾驶台/走廊/宿舍/外景）NPC 出现与隐藏：**当班才上、休班不站岗**。
-- **四个 3D 工位全部有现场 NPC**：绑扎甲板老周（带班）+阿岚（搭手）；应急舵机老轨（轮机长·授权旁站）；油水分离器老轨（轮机长·授权旁站）；护栏保养老周（水手长·带班）。头顶都有职责名牌。
-- 四个 3D 工位设备密度已升级（31+2 件细节资产）：货箱波纹/反光条/系固环/系缆桩/消防箱/背景叠箱门锁杆；保养区地台/底座/工具车/漆桶/墙管阀门；舵机台车钟/VHF/开关/扶手/驾驶台舱壁地台；分离器机舱墙/地台/管路/旁通阀/百叶/排油桶。
+- **五个 3D 工位全部有现场 NPC**：绑扎甲板老周（带班）+阿岚（搭手）；应急舵机老轨（轮机长·授权旁站）；油水分离器老轨（轮机长·授权旁站）；护栏保养老周（水手长·带班）；**值班交接桌阿岚（值班水手·填写交接，桌右）+大副（甲板部·复核，桌左）**。头顶都有职责名牌。
+- 五个 3D 工位设备密度已升级（31+2+16 件细节/新增资产）：货箱波纹/反光条/系固环/系缆桩/消防箱/背景叠箱门锁杆；保养区地台/底座/工具车/漆桶/墙管阀门；舵机台车钟/VHF/开关/扶手/驾驶台舱壁地台；分离器机舱墙/地台/管路/旁通阀/百叶/排油桶；交接桌舱壁/侧窗金框/木桌抽屉/青绿桌面/记录簿纸页/印泥/铜章木柄/签字笔/台灯。
 
-最新验收：`game.test` 通过、`rig.test` **38,262** 断言通过、`actions-smoke` **46/46**、`browser-smoke` **44/44**、实拍 34 张、文档本地链接全部有效。
+最新验收：`game.test` 通过、`rig.test` **38,262** 断言通过、`actions-smoke` **46/46**、`browser-smoke` **44/44**、实拍 37 张、文档本地链接全部有效。
 
 ---
 
@@ -82,7 +95,7 @@ node demo/tests/actions-smoke.mjs
 
 ```text
 跑船90天/
-├─ AGENTS.md                    # 协作约定 + v0.4~v1.1 开发备忘（先读）
+├─ AGENTS.md                    # 协作约定 + v0.4~v1.2 开发备忘（先读）
 ├─ README.md                    # 项目总览、版本状态、仓库导航
 ├─ docs/
 │  ├─ HANDOFF.md                # 本文件
@@ -343,13 +356,13 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 
 ## 11. 交付核对清单
 
-- [x] `main` 与 `origin/main` 同步、最新 `2553a6c`，本地工作树 clean。
+- [x] v1.2 本地提交已完成、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs` 通过。
 - [x] `actions-smoke.mjs` 46/46、`browser-smoke.mjs` 单独 44/44。
-- [x] 162 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新；34 张实拍在 `docs/assets/demo/`。
+- [x] 178 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（134,904 tris / 5,332,243 B）；37 张实拍在 `docs/assets/demo/`（含 v1.2 交接章三张）。
 - [x] 设计口径、调研留痕、验收记录、资产说明、DEMO README、本交接文档齐备。
 - [ ] 用户提供许可证选择与 bilibilitoy/TapTap 打包 CLI（待用户）。
-- [ ] 剩余 4 个 2D 动作 3D 化、NPC 动作/过渡、真机与联机（后续迭代）。
+- [ ] 剩余 3 个 2D 动作（泡面/冷水脸/鸣笛）3D 化、NPC 动作/过渡、真机与联机（后续迭代）。
 
 > 有任何口径冲突，以当前用户最新指示优先，其次 `AGENTS.md` 的最高优先级修正；不确定时先记入 `docs/spec/OPEN_QUESTIONS.md` 并问用户，不悄悄改设计基线。

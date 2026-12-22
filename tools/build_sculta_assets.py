@@ -984,7 +984,83 @@ DETAIL = [
     ), note="珊瑚色背景箱右侧双门锁杆+把手"),
 ]
 
-ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL
+# v1.2 handover-stamp 3D workstation (值班交接章): all new geometry comes from
+# Sculta Rattle, Z-up metres. Coordinates are authored in world space of the
+# handover root: dispatcher desk top z=1.25, logbook page top z=1.36 (Z=up).
+HANDOVER = [
+    asset("work_hand_wall", "work3d", "engine_teal", chain(
+        S("round_box", [12.2, 0.30, 6.20, 0.12], (0, 1.85, 3.05), seg=24),
+        S("round_box", [12.2, 0.18, 0.34, 0.07], (0, 1.62, 2.55), seg=20),
+        S("round_box", [12.2, 0.20, 0.55, 0.07], (0, 1.65, 0.28), seg=20),
+    ), note="值班交接工位背景舱壁：青绿墙面+腰线+踢脚"),
+    asset("work_hand_floor", "work3d", "floor_slate", chain(
+        S("round_box", [12.0, 4.2, 0.12, 0.05], (0, 1.25, -0.06), seg=20),
+        C("box", [9.6, 0.05, 0.022], (0, -0.55, 0.012), n=10, pitch=[0, 0.34, 0]),
+    ), note="值班工位地面+防滑筋"),
+    asset("work_hand_window", "work3d", "glass_navy", chain(
+        S("round_box", [4.10, 0.07, 1.75, 0.02], (0.10, 1.62, 3.42), seg=24),
+    ), note="桌后驾驶台侧窗深青玻璃"),
+    asset("work_hand_window_frame", "work3d", "console_gold", chain(
+        S("round_box", [4.36, 0.16, 0.14, 0.05], (0.10, 1.62, 4.365), seg=20),
+        S("round_box", [4.36, 0.16, 0.14, 0.05], (0.10, 1.62, 2.475), seg=20),
+        S("round_box", [0.14, 0.16, 2.04, 0.05], (-2.08, 1.62, 3.42), seg=20),
+        S("round_box", [0.14, 0.16, 2.04, 0.05], (2.28, 1.62, 3.42), seg=20),
+        S("round_box", [0.075, 0.12, 1.75, 0.03], (-0.60, 1.60, 3.42), seg=16),
+        S("round_box", [0.075, 0.12, 1.75, 0.03], (0.80, 1.60, 3.42), seg=16),
+    ), note="金色侧窗边框（上下横梁+左右边框+两根竖棂）"),
+    asset("work_hand_desk", "work3d", "wood_warm", chain(
+        S("round_box", [4.70, 1.42, 0.14, 0.06], (0, 0.08, 1.10), seg=24),
+        S("round_box", [4.36, 1.16, 0.12, 0.04], (0, 0.08, 0.97), seg=20),
+        S("round_box", [0.52, 1.22, 1.02, 0.07], (-1.96, 0.08, 0.51), seg=20),
+        S("round_box", [0.52, 1.22, 1.02, 0.07], (1.96, 0.08, 0.51), seg=20),
+        C("round_box", [0.42, 0.05, 0.22, 0.02], (-1.96, -0.55, 0.30), n=3, pitch=[0, 0, 0.27], seg=16),
+        C("round_box", [0.42, 0.05, 0.22, 0.02], (1.96, -0.55, 0.30), n=3, pitch=[0, 0, 0.27], seg=16),
+    ), note="值班交接桌：木质桌体+围板+左右抽屉柜+两侧三层抽屉面板"),
+    asset("work_hand_desk_top", "work3d", "trim_teal", chain(
+        S("round_box", [4.94, 1.60, 0.10, 0.04], (0, 0.06, 1.20), seg=24),
+    ), note="青绿值班桌面（台面顶 z=1.25）"),
+    asset("work_hand_blotter", "work3d", "dash_navy", chain(
+        S("round_box", [2.92, 1.24, 0.025, 0.012], (-0.62, -0.10, 1.2625), seg=20),
+    ), note="记录簿下深青书写垫"),
+    asset("work_hand_book_cover", "work3d", "hull_orange", chain(
+        S("round_box", [2.44, 1.08, 0.05, 0.02], (-0.62, -0.10, 1.30), seg=20),
+    ), note="航海日志硬面护封（橙色，承托值班记录簿纸页）"),
+    asset("work_hand_book_pages", "work3d", "cream", chain(
+        S("round_box", [2.28, 0.96, 0.075, 0.028], (-0.62, -0.10, 1.325), seg=24),
+    ), note="打开的记录簿纸页：运行时用 CanvasTexture 绘制填写记录/复核/章印"),
+    asset("work_hand_inkpad", "work3d", "dash_navy", chain(
+        S("round_box", [0.72, 0.52, 0.13, 0.04], (0.86, -0.26, 1.315), seg=20),
+    ), note="深青印泥盒底座"),
+    asset("work_hand_inkpad_ink", "work3d", "container_coral", chain(
+        S("round_box", [0.56, 0.38, 0.035, 0.015], (0.86, -0.26, 1.378), seg=16),
+    ), note="印泥盒朱红印泥表面"),
+    asset("work_hand_stamp_brass", "work3d", "console_gold", chain(
+        S("round_box", [0.48, 0.42, 0.10, 0.035], (0, 0, 0.05), seg=20),
+        S("round_box", [0.42, 0.36, 0.17, 0.05], (0, 0, 0.165), seg=20),
+        S("torus", [0.145, 0.035], (0, 0, 0.27), seg=24),
+        S("cylinder", [0.10, 0.26], (0, 0, 0.34), seg=20),
+    ), note="值班交接章铜质章体+底座+颈环（原点在章底中心）"),
+    asset("work_hand_stamp_handle", "work3d", "wood_warm", chain(
+        S("round_box", [0.34, 0.30, 0.30, 0.12], (0, 0, 0.59), seg=20),
+        S("sphere", [0.13], (0, 0, 0.76), seg=20),
+    ), note="值班交接章木柄+圆顶（与铜章体同组，可被真实手势拿起）"),
+    asset("work_hand_pen", "work3d", "hull_orange", chain(
+        S("cylinder", [0.032, 0.56], (0, 0, 0.032), rot=(0, 90, 0), seg=16),
+        S("cylinder", [0.045, 0.09], (0.29, 0, 0.032), rot=(0, 90, 0), seg=16),
+    ), note="记录簿前的橙色签字笔（沿 X 轴横放）"),
+    asset("work_hand_lamp", "work3d", "console_gold", chain(
+        S("cylinder", [0.22, 0.06], (0, 0, 0.03), seg=24),
+        S("cylinder", [0.13, 0.06], (0, 0, 0.09), seg=20),
+        S("cylinder", [0.035, 0.72], (0, 0, 0.45), seg=16),
+        S("cylinder", [0.03, 0.44], (0.17, 0, 0.82), rot=(0, 90, 0), seg=16),
+    ), note="桌面铜台灯：圆座+立柱+横臂"),
+    asset("work_hand_lamp_shade", "work3d", "cream", chain(
+        S("sphere", [0.25], (0.39, 0, 0.78), scale=(1, 1, 0.62), seg=24),
+        S("torus", [0.225, 0.03], (0.39, 0, 0.635), seg=24),
+    ), note="奶油色台灯灯罩（与铜灯臂同坐标组合）"),
+]
+
+ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL + HANDOVER
 
 
 def spec_hash(a):

@@ -2270,6 +2270,230 @@
       "vertices": 256,
       "triangles": 512,
       "bytes": 17822
+    },
+    {
+      "id": "work_hand_wall",
+      "group": "work3d",
+      "color": "engine_teal",
+      "file": "work_hand_wall.obj",
+      "dims": [
+        12.2,
+        0.47,
+        6.2
+      ],
+      "vertices": 596,
+      "triangles": 1188,
+      "bytes": 48791
+    },
+    {
+      "id": "work_hand_floor",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_hand_floor.obj",
+      "dims": [
+        12.0,
+        4.2,
+        0.143
+      ],
+      "vertices": 248,
+      "triangles": 452,
+      "bytes": 17505
+    },
+    {
+      "id": "work_hand_window",
+      "group": "work3d",
+      "color": "glass_navy",
+      "file": "work_hand_window.obj",
+      "dims": [
+        4.1,
+        0.07,
+        1.75
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 16782
+    },
+    {
+      "id": "work_hand_window_frame",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_hand_window_frame.obj",
+      "dims": [
+        4.5,
+        0.16,
+        2.04
+      ],
+      "vertices": 792,
+      "triangles": 1592,
+      "bytes": 61221
+    },
+    {
+      "id": "work_hand_desk",
+      "group": "work3d",
+      "color": "wood_warm",
+      "file": "work_hand_desk.obj",
+      "dims": [
+        4.7,
+        1.42,
+        1.17
+      ],
+      "vertices": 1396,
+      "triangles": 2788,
+      "bytes": 107148
+    },
+    {
+      "id": "work_hand_desk_top",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_hand_desk_top.obj",
+      "dims": [
+        4.94,
+        1.6,
+        0.1
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 16036
+    },
+    {
+      "id": "work_hand_blotter",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_hand_blotter.obj",
+      "dims": [
+        2.92,
+        1.24,
+        0.025
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 11838
+    },
+    {
+      "id": "work_hand_book_cover",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_hand_book_cover.obj",
+      "dims": [
+        2.44,
+        1.08,
+        0.05
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12911
+    },
+    {
+      "id": "work_hand_book_pages",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_hand_book_pages.obj",
+      "dims": [
+        2.28,
+        0.96,
+        0.075
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 17466
+    },
+    {
+      "id": "work_hand_inkpad",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_hand_inkpad.obj",
+      "dims": [
+        0.72,
+        0.52,
+        0.13
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12425
+    },
+    {
+      "id": "work_hand_inkpad_ink",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_hand_inkpad_ink.obj",
+      "dims": [
+        0.56,
+        0.38,
+        0.035
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 8696
+    },
+    {
+      "id": "work_hand_stamp_brass",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_hand_stamp_brass.obj",
+      "dims": [
+        0.48,
+        0.42,
+        0.47
+      ],
+      "vertices": 662,
+      "triangles": 1320,
+      "bytes": 52258
+    },
+    {
+      "id": "work_hand_stamp_handle",
+      "group": "work3d",
+      "color": "wood_warm",
+      "file": "work_hand_stamp_handle.obj",
+      "dims": [
+        0.34,
+        0.3,
+        0.45
+      ],
+      "vertices": 317,
+      "triangles": 630,
+      "bytes": 26767
+    },
+    {
+      "id": "work_hand_pen",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_hand_pen.obj",
+      "dims": [
+        0.615,
+        0.09,
+        0.09
+      ],
+      "vertices": 64,
+      "triangles": 124,
+      "bytes": 4392
+    },
+    {
+      "id": "work_hand_lamp",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_hand_lamp.obj",
+      "dims": [
+        0.61,
+        0.44,
+        0.85
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 11987
+    },
+    {
+      "id": "work_hand_lamp_shade",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_hand_lamp_shade.obj",
+      "dims": [
+        0.51,
+        0.51,
+        0.33
+      ],
+      "vertices": 554,
+      "triangles": 1104,
+      "bytes": 43189
     }
   ]
 }

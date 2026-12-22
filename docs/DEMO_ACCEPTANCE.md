@@ -3,6 +3,20 @@
 日期：2026-12-22 晚（Asia/Shanghai）  
 范围：`demo/` 静态 H5 原型 **v1.1（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 四工位写实设备 + 四工位全部有现场旁站/带班/搭手 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
+## v1.2 验收（2026-12-23 03:45，最新）
+
+范围：`demo/` 静态 H5 原型 **v1.2**（手机横屏 + 真实手势 + 五工位 3D 设备/现场 NPC + 三工位 2D 手势 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。下方 v0.x–v1.1 各节保留为历史验收记录。
+
+- **本轮改动**：`handover_stamp`（值班交接章）由 Canvas2D 升级为 Sculta 3D 值班桌工位。`tools/build_sculta_assets.py` 新增 `HANDOVER` 16 件 `work_hand_*`（值班舱壁/地面/侧窗+金框、木质值班桌+双抽屉柜、青绿桌面、书写垫、记录簿硬封+纸页、印泥盒+朱红印泥、铜章体+木柄、签字笔、铜台灯+奶油灯罩），全部 `sculta_compose` 构建 + `sculta_inspect` `solid_check_passed=true`；全库 **178 OBJ / 134,904 三角面 / 5,332,243 B**（work3d 81）。
+- **3D 工位与手势**：`work3d.js` 新增 `handoverRoot`、`_buildHandover`、`_setupHandover`；记录簿硬封+纸页挂在 0.72 rad 斜置阅读板上（`HAND.tilt`）；1024×448 纸页 `CanvasTexture` 绘制阿岚填写记录、大副复核、虚线“值班交接章·盖印处”，完成压实后按 `ink` 逐步显示朱红印章。按下桌面右侧铜章（桌面平面 `_planeHitY`，半径 0.62）→ 沿纸页平面拖动（`_pageHit`）→ 松手在签名线中央（`handTarget`，半径 0.36）→ 压实 0.26s → `misses<=1` 为 good 否则 rough；松手偏了记失手并回位；只有完成动作才 `_finish`，未收工不回写数值。相机 fov37 pos(0.65,3.12,7.45) lookAt(0.65,1.98,0)。
+- **职责/作息驱动现场 NPC**：`CREW_SCHEDULE.handover.ratedSeafarer.station='handover'`（阿岚·`值班水手 · 填写交接`，桌右 x=2.62,y=-0.28）与 `chiefMate.station='handover'`（大副·`甲板部 · 复核`，桌左 x=-3.05,y=-0.18）；`main.js:initWorkCrewLabels` 增加 `chiefMate`，名牌走 `#workCrewLabels` 实时投影；船长仍留主场景驾驶台。仪表标签 `stamp` 显示“交接章进度”。
+- **测试实测**：`game.test.mjs` 通过（3D 任务 5 / 2D 3、handover station 断言）；`rig.test.mjs` 38,262 断言通过；`actions-smoke.mjs` **46/46**（交接章用 `homeScreen/targetScreen` 实时投影真实触摸完成，交接桌现场仅阿岚+大副且名牌文字匹配；音效含 `stampUp/stampThud`，总声部 268，17 类齐全、openLoops=0）；`browser-smoke.mjs` 单独运行 **44/44**（无 console error）。两次浏览器测试未并行，且服务需保持 `http://127.0.0.1:8765/` 为 200（曾因后台服务被回收出现连接拒绝/`#app` null，重启服务后复跑通过）。
+- **实拍**：新增 `docs/assets/demo/p0-work-handover-initial.jpg`、`p0-work-handover-mid.jpg`、`p0-work-handover-done.jpg`（1266×585，由 `.work/handover-shot.mjs` 截 `.work/action-shots/v12-handover-*.png` 转 JPEG），`docs/assets/demo/` 现共 37 张。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第五轮，核对 `mrdoob/three.js` DragControls/DecalGeometry、`pmndrs/use-gesture`；采用拖动状态机，不引 addon/依赖，章印迹改用运行时 CanvasTexture。
+- **边界（更新）**：仍剩 3 个 Canvas2D 手势（泡面注水、冷水洗脸、离泊鸣笛）待 3D 化；NPC 仍只有 Idle；联机/真机打包未实现；资产/数值/工作作息其余口径不变。
+
+---
+
 ## 1. 本轮用户纠偏与硬规则
 
 > “事件触发要的不是给选择题，而是右上角或者左边触发后给人提示后让玩家再考虑下一步真实动作，不是光光选择题，动作是真的要有动作！绑扎、刷漆、除锈等等都是要做出相应动作的，不是做个选择题事件给完数值就没了！”
