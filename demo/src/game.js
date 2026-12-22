@@ -228,7 +228,7 @@ export const TASKS = {
     },
   },
   meal_pour: {
-    id: 'meal_pour', action: 'hold', variant: 'pour',
+    id: 'meal_pour', action: 'hold', variant: 'pour', renderer: '3d',
     workType: 'personal', department: '生活区 · 个人休息（非岗位）', dispatcher: null, executor: 'intern', onSite: null, verifier: null,
     authority: '个人用餐与状态调整，不计入岗位派工，不占岗位考核加分。',
     tag: '个人休息 · 09:00', title: '泡碗热汤面', need: '按住水壶，往泡面杯里注水', alertLine: '风小了，肚子里先叫了一声；十分钟个人休息，先照顾自己。',

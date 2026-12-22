@@ -3,7 +3,21 @@
 日期：2026-12-22 晚（Asia/Shanghai）  
 范围：`demo/` 静态 H5 原型 **v1.1（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 四工位写实设备 + 四工位全部有现场旁站/带班/搭手 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
-## v1.2 验收（2026-12-23 03:45，最新）
+## v1.3 验收（2026-12-23 04:05，最新）
+
+范围：`demo/` 静态 H5 原型 **v1.3**（手机横屏 + 真实手势 + 6 个 3D 工位 + 2 个 2D 手势 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。下方 v0.x–v1.2 各节保留为历史验收记录。
+
+- **本轮改动**：`meal_pour`（泡面注水、个人休息）由 Canvas2D 升级为 Sculta 3D 生活区茶水桌工位，`renderer:'3d'`。`tools/build_sculta_assets.py` 新增 `MEAL` 19 件 `work_meal_*`：生活区舱壁+护墙腰线/踢脚、地面、右墙圆舷窗+金框、木质茶水桌+奶油台面、深青餐垫、墙置物架+瓷碗叠+保温壶、电热水壶（青绿壶体/壶嘴/底座 + 深青盖/盖钮/提手）、真实开口泡面纸杯（`difference` 挖空）+珊瑚空心标签环、干面饼、汤面水位盘、水柱、蒸汽团。全部 `sculta_compose` + `sculta_inspect` 闭合通过；全库 **197 OBJ / 147,938 三角面 / 5,841,282 B（约 5,704 KiB）**（work3d 100）。
+- **3D 工位与按住手势**：`work3d.js` 新增 `mealRoot`、`_buildMeal`、`_setupMeal`、`_projectMeal`、`_updateMealVisuals` 与帧率无关 `damp`；相机 fov37 pos(0.45,3.00,5.90) lookAt(0.45,1.55,0)。`handleScreen/handleRadiusPx` 由实时投影算出；按住水壶提手 → `holding=true`、`progress += dt/2.1`，松手即停并 `breaks++`（与 2D 同口径），`breaks<=2` 为 good 否则 rough；未完成不 `_finish`、未收工不回写数值。视觉：按住时水壶抬起并向杯口倾斜、水柱显隐、水位 `1.59→1.695` 随进度抬升、干面饼 `p<0.5` 后隐藏、蒸汽出现；完成时蒸汽持续、显示 `✓ 动作到位 · 个人状态调整`。
+- **职责/作息**：`meal_pour` 为个人休息、非岗位，`CREW_SCHEDULE.meal` 未改（老周/阿岚 resting、station null），3D 工位现场 crew 为空、`#workCrewLabels` 无名牌；`main.js` 仪表标签 `action==='hold' && variant==='pour'` 显示「注水进度」。
+- **测试实测**：`game.test.mjs` 通过（3D 6 / 2D 2、`meal_pour.renderer` 断言）；`rig.test.mjs` 38,262 断言通过；`actions-smoke.mjs` **46/46**（`hold()` 兼容 3D `handleScreen`、等待上限 30s；3D 注水按住满 100% 评 good、收工后统计正确；`stationExpect.meal_pour` 断言现场 crew 为空；bubble/water 音效与循环零残留、无 console error）；`browser-smoke.mjs` 单独运行 **44/44**。用 `.work/with-server.mjs` 托管本地 8765 服务运行，避免后台服务被回收导致 ERR_CONNECTION_REFUSED。
+- **实拍**：新增 `docs/assets/demo/p0-work-meal-initial.jpg`、`p0-work-meal-mid.jpg`、`p0-work-meal-done.jpg`（1266×585，由 `.work/meal-shot.mjs` 截 `.work/action-shots/v13-meal-*.png` 转 JPEG），`docs/assets/demo/` 现共 40 张。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第六轮：`mrdoob/three.js` `src/math/MathUtils.js` 的 `damp/lerp/clamp` 帧率无关公式 + `tweenjs/tween.js` README 的缓动/外驱 `update` 语义；采用 `damp` 公式与进度推进，不引入依赖。
+- **边界（更新）**：仍剩 2 个 Canvas2D 手势（冷水洗脸、离泊鸣笛）待 3D 化；NPC 仍只有 Idle、无跨拍过渡；真机打包/联机未实现；资产/数值/职责/作息其余口径不变。
+
+---
+
+## v1.2 验收（2026-12-23 03:45（历史））
 
 范围：`demo/` 静态 H5 原型 **v1.2**（手机横屏 + 真实手势 + 五工位 3D 设备/现场 NPC + 三工位 2D 手势 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。下方 v0.x–v1.1 各节保留为历史验收记录。
 

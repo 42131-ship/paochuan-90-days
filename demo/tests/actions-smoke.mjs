@@ -89,9 +89,9 @@ async function stamp() {
   return waitFor("window.__poachuan.state.work3d.completed", 6000);
 }
 async function hold() {
-  const h = await evalJS("(()=>{const h=window.__poachuan.state.workEngine.state.hit;return {x:h.x,y:h.y}})()");
+  const h = await evalJS("(()=>{const s=window.__poachuan.state.workEngine.state;if(s.handleScreen)return {x:s.handleScreen.sx,y:s.handleScreen.sy};const h=s.hit;return {x:h.x,y:h.y}})()");
   await touch('touchStart', [map(h.x, h.y)]);
-  const ok = await waitFor("window.__poachuan.state.workEngine.completed", 16000);
+  const ok = await waitFor("window.__poachuan.state.workEngine.completed", 30000);
   await touch('touchEnd', []);
   return ok;
 }
@@ -193,7 +193,7 @@ try {
     const pres = await evalJS("(()=>{const st=window.__poachuan.state.stage;const tags=[...document.querySelectorAll('#crewLabels .crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent}));return {view:st.view,beat:st.crewBeat,visible:[...st.npcs.values()].filter(a=>a.root.visible).map(a=>a.roleId).sort(),tags,layerHidden:document.getElementById('crewLabels').classList.contains('hidden')};})()");
     presenceByTask[task] = pres;
     await openTask();
-    if (['lash_cargo', 'emergency_steer', 'separator_valve', 'rust_paint', 'handover_stamp'].includes(task)) {
+    if (['lash_cargo', 'emergency_steer', 'separator_valve', 'rust_paint', 'handover_stamp', 'meal_pour'].includes(task)) {
       await sleep(260);
       stationCrewByTask[task] = await evalJS("(()=>{const e=window.__poachuan.state.work3d;const tags=[...document.querySelectorAll('#workCrewLabels .crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent,x:e.style.left,y:e.style.top}));return {open:e.open,kind:e.state?.kind,variant:e.state?.variant,visible:e.workCrew.filter(w=>w.actor.root.visible).map(w=>w.roleId),tags,layerVisible:!document.getElementById('workCrewLabels').classList.contains('hidden')};})()");
       if (task === 'lash_cargo') cargoCrew = stationCrewByTask[task];
@@ -249,6 +249,7 @@ try {
     separator_valve: { kind: 'wheel', variant: 'separator', crew: [{ role: 'chiefEngineer', name: '老轨', tag: '轮机长 · 授权旁站' }] },
     rust_paint: { kind: 'maintenance', crew: [{ role: 'bosun', name: '老周', tag: '水手长 · 带班' }] },
     handover_stamp: { kind: 'handover', crew: [{ role: 'ratedSeafarer', name: '阿岚', tag: '值班水手 · 填写交接' }, { role: 'chiefMate', name: '大副', tag: '甲板部 · 复核' }] },
+    meal_pour: { kind: 'pour', crew: [] },
   };
   const stationBad = [];
   for (const [task, exp] of Object.entries(stationExpect)) {

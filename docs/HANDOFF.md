@@ -1,25 +1,22 @@
 # 《跑船90天》项目交接文档
 
-> 最后更新：2026-12-23 03:45（Asia/Shanghai）  
-> 当前版本：**P0 H5 Demo v1.2**  
+> 最后更新：2026-12-23 04:05（Asia/Shanghai）  
+> 当前版本：**P0 H5 Demo v1.3**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`241c3d5 feat: add Sculta 3D handover desk with real stamp gesture`（基于 `4ab2570`）  
+> 最新提交：`待提交（v1.3：泡面注水 3D 工位，基于 241c3d5 / c57cb34）`  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
-## 0. v1.2 增量导读（先读：覆盖下文 v1.1 旧值，其余历史说明仍有效）
+## 0. v1.3 增量导读（最新，覆盖下文 v1.1/v1.2 旧值）
 
-- 当前版本 **v1.2（2026-12-23 03:45）**：按 §9 先把 `handover_stamp`（值班交接章）从 Canvas2D 升级为 Sculta 3D 值班桌工位，`renderer:'3d'`；其余 3 项（泡面注水、冷水洗脸、离泊汽笛）仍是 Canvas2D。至此 **5 个 3D 工位**（绑扎、应急舵机、油水分离器、护栏保养、值班交接章）+ 3 个 2D 手势。
-- **新增 16 件 `work_hand_*`（HANDOVER 列表）**：值班舱壁/地面/侧窗+金框、木质值班桌+双抽屉柜、青绿桌面、书写垫、记录簿硬封+纸页、印泥盒+朱红印泥、铜章体+木柄、签字笔、铜台灯+奶油灯罩。全库 **178 OBJ / 134,904 三角面 / 5,332,243 B（约 5.09 MiB），work3d 81**。`ASSETS = ... + DETAIL + HANDOVER`。
-- **交接桌实现（`work3d.js`）**：新增 `handoverRoot`、`_buildHandover`、`_setupHandover`、`handPage/handTarget/handStamp`；记录簿硬封+纸页挂在 0.72 rad 斜置阅读组上（`HAND.tilt`）；纸页 `CanvasTexture` 1024×448 运行时绘制阿岚填写记录、大副复核与虚线盖章位，落章后按 `ink` 绘朱红“值班交接章”印迹。手势：按住桌面右侧铜章（桌面平面命中 `_planeHitY`，半径 0.62）→ 页面平面拖动（`_pageHit`）→ 拖到签名线中央（`handTarget`，半径 0.36）松手 → 压实 0.26s → 按 `misses<=1` 评 good 否则 rough；松手偏了记失手并回位；未落章/未收工不回写数值。
-- **相机/站位**：交接章 fov37 pos(0.65,3.12,7.45) lookAt(0.65,1.98,0)；`CREW_SCHEDULE.handover` 的 `ratedSeafarer.station='handover'`、`chiefMate.station='handover'`；`workCrew` 新增阿岚（`x=2.62,y=-0.28`，`tag:'值班水手 · 填写交接'`，桌右）与大副（`x=-3.05,y=-0.18`，`tag:'甲板部 · 复核'`，桌左），`main.js:initWorkCrewLabels` 纳入 `chiefMate`；仪表标签 `action==='stamp'` 显示“交接章进度”。船长仍留主场景驾驶台。
-- **测试现状（v1.2 实测）**：`game.test` 通过（3D 任务 5 项 / 2D 3 项；handover station 断言）；`rig.test` 38,262 断言；`actions-smoke` **46/46**（交接章用 `state.homeScreen/targetScreen` 实时投影真实触摸，交接桌现场只显示阿岚+大副且名牌文字匹配）；`browser-smoke` 单独跑 **44/44**。
-- **实拍**：新增 `docs/assets/demo/p0-work-handover-initial.jpg` / `-mid.jpg` / `-done.jpg`（由 `.work/handover-shot.mjs` 拍 `v12-handover-*.png` 转 JPEG），`docs/assets/demo/` 共 **37 张**。
-- **调研留痕**：`docs/RESEARCH_LOG.md`「2026-12-23 凌晨第五轮」：`mrdoob/three.js` DragControls/DecalGeometry + `pmndrs/use-gesture`；采用拖动状态机/触摸约束，拒绝 DecalGeometry 改用运行时 CanvasTexture，不引依赖。
-- **下文旧 v1.1 数值以本节为准**：`station` 枚举新增 `'handover'`；`TASKS.handover_stamp` 为 `renderer:'3d'`；`workCrew` 7 个实例（+ratedSeafarer/chiefMate handover）；`work3d` root 五个（+handRoot）。
-- **下一步**：① 剩余 3 个 2D→3D：泡面注水 → 冷水洗脸 → 离泊鸣笛（每项同流程：调研留痕 → Sculta 建模 → Work3D 工位+真实触摸 → game/actions 测试 → 截图文档）；② NPC 岗位微动作与跨拍过渡；③ 真机打包与联机。交接章 3D 已完成，不要重复做。
+- 当前版本 **v1.3（2026-12-23 03:52）**：按 §9 继续把 `meal_pour`（泡面注水）从 Canvas2D 升级为 Sculta 3D 生活区茶水桌工位，`renderer:'3d'`；剩余 2 项（冷水洗脸、离泊鸣笛）仍是 Canvas2D。至此 **6 个 3D 工位**（绑扎、应急舵机、油水分离器、护栏保养、值班交接章、泡面注水）+ 2 个 2D 手势。
+- **新增 19 件 `work_meal_*`（MEAL 列表）**：生活区舱壁+护墙腰线/踢脚、地面、右墙圆舷窗+金框、木质茶水桌+奶油台面、深青餐垫、墙置物架+瓷碗叠+保温壶、电热水壶（青绿壶体/壶嘴+底座；深青盖/盖钮/提手）、中空开口泡面纸杯（`difference` 挖空）+珊瑚标签环（空心环）、干面饼、汤面水位盘、水柱、蒸汽团。全库 **197 OBJ / 147,938 三角面 / 5,841,282 B（约 5.57 MiB），work3d 100**。`ASSETS = ... + DETAIL + HANDOVER + MEAL`。
+- **泡面工位实现（`work3d.js`）**：新增 `mealRoot`、`_buildMeal`、`_setupMeal`、`_projectMeal`、`_updateMealVisuals`；`MEAL` 常量（桌顶 z=1.00 / 杯心 0.62,-0.05 / 水壶 home→pour（lift 0.34、tilt 0.34）/ duration 2.1s）。相机 fov37 pos(0.45,3.00,5.90) lookAt(0.45,1.55,0)。按住水壶提手投影命中（`handleScreen/handleRadiusPx`，由实时投影算出）→ `holding=true`、`progress += dt/2.1`；松手即停并 `breaks++`（与 2D 同口径）；`breaks<=2` good 否则 rough；未完成不 `_finish`。视觉：`damp` 跟随抬起/倾斜、水柱显隐、水位 1.59→1.695 随进度抬升、`p<0.5` 隐藏干面、蒸汽按进度出现；无现场 NPC（老周/阿岚 resting，遵守休班不站岗，`CREW_SCHEDULE.meal` 未改）。
+- **其它**：`main.js` 仪表标签 `hold+pour` 显示「注水进度」；`TASKS.meal_pour.renderer='3d'`。测试：`game.test` 通过（3D 6 / 2D 2）；`rig.test` 38,262；`actions-smoke` 46/46（`hold()` 兼容 3D `handleScreen`，等待上限 30s；`stationExpect` 新增 `meal_pour` 现场 crew 为空断言）；`browser-smoke` 44/44。实拍 `docs/assets/demo/p0-work-meal-initial.jpg` / `-mid.jpg` / `-done.jpg`（`docs/assets/demo/` 共 40 张）。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第六轮：`mrdoob/three.js` `src/math/MathUtils.js`（`damp` 帧率无关公式）+ `tweenjs/tween.js`（缓动/外驱 update 思路，不引依赖）；沿用前轮拖动状态语义。
+- **v1.2（上一轮）**：交接章 3D 工位已完成（见 git 提交 `241c3d5`；`station` 新增 `handover`，workCrew 7 个）。
+- **下一步**：剩余 2 个 2D→3D：冷水洗脸（夜班走廊盥洗区，阿岚巡视可见）→ 离泊鸣笛（驾驶台/船首汽笛，船长令/老轨见证，外景不穿帮）；之后 NPC 微动作/跨拍过渡、真机打包与联机。泡面/交接章已完成，不要重复做。
 
 ---
-
 
 ## 1. 一页摘要（先看这里）
 

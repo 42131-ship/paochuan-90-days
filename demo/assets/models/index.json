@@ -2494,6 +2494,272 @@
       "vertices": 554,
       "triangles": 1104,
       "bytes": 43189
+    },
+    {
+      "id": "work_meal_wall",
+      "group": "work3d",
+      "color": "engine_teal",
+      "file": "work_meal_wall.obj",
+      "dims": [
+        12.2,
+        0.3,
+        6.2
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 18020
+    },
+    {
+      "id": "work_meal_wall_trim",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_meal_wall_trim.obj",
+      "dims": [
+        12.2,
+        0.2,
+        2.515
+      ],
+      "vertices": 336,
+      "triangles": 664,
+      "bytes": 24323
+    },
+    {
+      "id": "work_meal_floor",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_meal_floor.obj",
+      "dims": [
+        12.0,
+        4.2,
+        0.143
+      ],
+      "vertices": 248,
+      "triangles": 452,
+      "bytes": 17505
+    },
+    {
+      "id": "work_meal_window",
+      "group": "work3d",
+      "color": "glass_navy",
+      "file": "work_meal_window.obj",
+      "dims": [
+        1.44,
+        0.08,
+        1.44
+      ],
+      "vertices": 74,
+      "triangles": 144,
+      "bytes": 4456
+    },
+    {
+      "id": "work_meal_window_frame",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_meal_window_frame.obj",
+      "dims": [
+        1.66,
+        0.1379,
+        1.66
+      ],
+      "vertices": 1160,
+      "triangles": 2320,
+      "bytes": 96197
+    },
+    {
+      "id": "work_meal_table",
+      "group": "work3d",
+      "color": "wood_warm",
+      "file": "work_meal_table.obj",
+      "dims": [
+        3.6,
+        1.5,
+        1.0
+      ],
+      "vertices": 1176,
+      "triangles": 2356,
+      "bytes": 90849
+    },
+    {
+      "id": "work_meal_table_top",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_meal_table_top.obj",
+      "dims": [
+        3.74,
+        1.64,
+        0.08
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 17562
+    },
+    {
+      "id": "work_meal_mat",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_meal_mat.obj",
+      "dims": [
+        1.25,
+        0.95,
+        0.022
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 8460
+    },
+    {
+      "id": "work_meal_shelf",
+      "group": "work3d",
+      "color": "wood_warm",
+      "file": "work_meal_shelf.obj",
+      "dims": [
+        2.15,
+        0.38,
+        0.245
+      ],
+      "vertices": 412,
+      "triangles": 820,
+      "bytes": 30356
+    },
+    {
+      "id": "work_meal_bowls",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_meal_bowls.obj",
+      "dims": [
+        0.949,
+        0.519,
+        0.172
+      ],
+      "vertices": 642,
+      "triangles": 1284,
+      "bytes": 47743
+    },
+    {
+      "id": "work_meal_flask",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_meal_flask.obj",
+      "dims": [
+        0.26,
+        0.26,
+        0.535
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 8482
+    },
+    {
+      "id": "work_meal_kettle",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_meal_kettle.obj",
+      "dims": [
+        0.9043,
+        0.74,
+        0.75
+      ],
+      "vertices": 220,
+      "triangles": 436,
+      "bytes": 16635
+    },
+    {
+      "id": "work_meal_kettle_trim",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_meal_kettle_trim.obj",
+      "dims": [
+        0.88,
+        0.48,
+        0.4637
+      ],
+      "vertices": 529,
+      "triangles": 1054,
+      "bytes": 44064
+    },
+    {
+      "id": "work_meal_cup",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_meal_cup.obj",
+      "dims": [
+        0.72,
+        0.72,
+        0.72
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 8633
+    },
+    {
+      "id": "work_meal_cup_band",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_meal_cup_band.obj",
+      "dims": [
+        0.748,
+        0.748,
+        0.26
+      ],
+      "vertices": 120,
+      "triangles": 240,
+      "bytes": 8791
+    },
+    {
+      "id": "work_meal_noodle",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_meal_noodle.obj",
+      "dims": [
+        0.57,
+        0.57,
+        0.16
+      ],
+      "vertices": 272,
+      "triangles": 540,
+      "bytes": 20305
+    },
+    {
+      "id": "work_meal_broth",
+      "group": "work3d",
+      "color": "warm_light",
+      "file": "work_meal_broth.obj",
+      "dims": [
+        0.58,
+        0.58,
+        0.05
+      ],
+      "vertices": 58,
+      "triangles": 112,
+      "bytes": 3814
+    },
+    {
+      "id": "work_meal_stream",
+      "group": "work3d",
+      "color": "glass_clear",
+      "file": "work_meal_stream.obj",
+      "dims": [
+        0.07,
+        0.07,
+        0.42
+      ],
+      "vertices": 34,
+      "triangles": 64,
+      "bytes": 2106
+    },
+    {
+      "id": "work_meal_steam",
+      "group": "work3d",
+      "color": "mint",
+      "file": "work_meal_steam.obj",
+      "dims": [
+        0.35,
+        0.22,
+        0.53
+      ],
+      "vertices": 478,
+      "triangles": 952,
+      "bytes": 40738
     }
   ]
 }

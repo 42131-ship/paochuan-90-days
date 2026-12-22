@@ -1060,7 +1060,103 @@ HANDOVER = [
     ), note="奶油色台灯灯罩（与铜灯臂同坐标组合）"),
 ]
 
-ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL + HANDOVER
+# v1.3 meal-pour 3D galley table (泡面注水, personal rest). Sculta Z-up metres.
+# Station coordinates: table top z=1.00, cup centre (0.62,-0.05), rim z=1.72.
+# Dynamic pieces (kettle group, broth, stream, steam) are authored around
+# their own origins and placed/animated by Work3DStation at runtime.
+MEAL = [
+    asset("work_meal_wall", "work3d", "engine_teal", chain(
+        S("round_box", [12.2, 0.30, 6.20, 0.12], (0, 1.85, 3.05), seg=24),
+    ), note="生活区茶水间背景舱壁（青绿）"),
+    asset("work_meal_wall_trim", "work3d", "cream", chain(
+        S("round_box", [12.2, 0.16, 0.20, 0.05], (0, 1.66, 2.42), seg=20),
+        S("round_box", [12.2, 0.20, 0.45, 0.06], (0, 1.68, 0.23), seg=20),
+    ), note="奶油色护墙腰线+踢脚"),
+    asset("work_meal_floor", "work3d", "floor_slate", chain(
+        S("round_box", [12.0, 4.2, 0.12, 0.05], (0, 1.25, -0.06), seg=20),
+        C("box", [9.6, 0.05, 0.022], (0, -0.55, 0.012), n=10, pitch=[0, 0.34, 0]),
+    ), note="生活区地面+防滑筋"),
+    asset("work_meal_window", "work3d", "glass_navy", chain(
+        S("cylinder", [0.72, 0.08], (1.15, 1.44, 2.98), rot=(90, 0, 0), seg=36),
+    ), note="右墙深青圆舷窗玻璃"),
+    asset("work_meal_window_frame", "work3d", "console_gold", chain(
+        S("torus", [0.76, 0.07], (1.15, 1.36, 2.98), rot=(90, 0, 0), seg=36),
+        S("torus", [0.62, 0.03], (1.15, 1.37, 2.98), rot=(90, 0, 0), seg=32),
+    ), note="舷窗金框+内圈压条"),
+    asset("work_meal_table", "work3d", "wood_warm", chain(
+        S("round_box", [3.60, 1.50, 0.12, 0.05], (0, -0.05, 0.94), seg=24),
+        S("round_box", [3.28, 1.20, 0.10, 0.04], (0, -0.05, 0.83), seg=20),
+        S("round_box", [0.16, 0.16, 0.82, 0.05], (-1.52, -0.62, 0.41), seg=16),
+        S("round_box", [0.16, 0.16, 0.82, 0.05], (1.52, -0.62, 0.41), seg=16),
+        S("round_box", [0.16, 0.16, 0.82, 0.05], (-1.52, 0.52, 0.41), seg=16),
+        S("round_box", [0.16, 0.16, 0.82, 0.05], (1.52, 0.52, 0.41), seg=16),
+        S("round_box", [2.90, 0.08, 0.08, 0.03], (0, -0.62, 0.22), seg=16),
+        S("round_box", [2.90, 0.08, 0.08, 0.03], (0, 0.52, 0.22), seg=16),
+    ), note="木质四人茶水桌：桌体+围板+四腿+前后横撑"),
+    asset("work_meal_table_top", "work3d", "cream", chain(
+        S("round_box", [3.74, 1.64, 0.08, 0.035], (0, -0.05, 0.96), seg=24),
+    ), note="奶油色桌面（台面顶 z=1.00）"),
+    asset("work_meal_mat", "work3d", "dash_navy", chain(
+        S("round_box", [1.25, 0.95, 0.022, 0.009], (0.55, -0.10, 1.011), seg=16),
+    ), note="深青餐垫（托泡面杯与汤勺位）"),
+    asset("work_meal_shelf", "work3d", "wood_warm", chain(
+        S("round_box", [2.15, 0.34, 0.07, 0.03], (-0.55, 1.36, 2.62), seg=20),
+        S("round_box", [0.10, 0.26, 0.22, 0.04], (-1.25, 1.44, 2.52), seg=16),
+        S("round_box", [0.10, 0.26, 0.22, 0.04], (0.15, 1.44, 2.52), seg=16),
+    ), note="左墙木置物架+两个托架"),
+    asset("work_meal_bowls", "work3d", "cream", chain(
+        S("cylinder", [0.25, 0.07], (-1.05, 1.33, 2.685), seg=24),
+        S("cylinder", [0.21, 0.10], (-1.05, 1.33, 2.755), seg=24),
+        S("torus", [0.215, 0.022], (-1.05, 1.33, 2.80), seg=24),
+        S("cylinder", [0.22, 0.11], (-0.60, 1.35, 2.71), seg=24),
+        S("torus", [0.225, 0.024], (-0.60, 1.35, 2.765), seg=24),
+    ), note="置物架上的两叠奶油瓷碗与碗沿"),
+    asset("work_meal_flask", "work3d", "hull_orange", chain(
+        S("cylinder", [0.13, 0.36], (0.12, 1.34, 2.845), seg=24),
+        S("cylinder", [0.10, 0.10], (0.12, 1.34, 3.06), seg=20),
+        S("cylinder", [0.07, 0.10], (0.12, 1.34, 3.15), seg=16),
+    ), note="置物架上的橙色保温壶（盖+颈）"),
+    # ---- kettle group pieces (local origin = base centre; +x = spout side) ----
+    asset("work_meal_kettle", "work3d", "trim_teal", chain(
+        S("cylinder", [0.37, 0.06], (0, 0, 0.03), seg=32),
+        S("cylinder", [0.31, 0.60], (0, 0, 0.36), seg=32),
+        S("cylinder", [0.22, 0.10], (0, 0, 0.70), seg=24),
+        S("cylinder", [0.07, 0.30], (0.37, 0, 0.54), rot=(0, 72, 0), seg=20),
+    ), note="电热水壶：青绿壶体+底座+壶颈+斜出壶嘴（提手另件）"),
+    asset("work_meal_kettle_trim", "work3d", "dash_navy", chain(
+        S("cylinder", [0.24, 0.07], (0, 0, 0.765), seg=28),
+        S("sphere", [0.055], (0, 0, 0.82), seg=16),
+        S("torus", [0.19, 0.05], (-0.40, 0, 0.46), seg=28),
+    ), note="热水壶深青壶盖+盖钮+左侧环形提手"),
+    # ---- noodle cup: genuinely hollow via Sculta difference ----
+    asset("work_meal_cup", "work3d", "container_yellow", chain(
+        S("cylinder", [0.36, 0.72], (0.62, -0.05, 1.36), seg=32),
+        S("cylinder", [0.30, 0.62], (0.62, -0.05, 1.44), op="difference", seg=28),
+    ), note="开口泡面纸杯：外壁 r.36、中空内腔 r.30、杯底厚 .13（真实开口）"),
+    asset("work_meal_cup_band", "work3d", "container_coral", chain(
+        S("cylinder", [0.374, 0.26], (0.62, -0.05, 1.34), seg=32),
+        S("cylinder", [0.325, 0.30], (0.62, -0.05, 1.34), op="difference", seg=28),
+    ), note="泡面杯珊瑚红标签环（空心环，不填内腔）"),
+    asset("work_meal_noodle", "work3d", "cream", chain(
+        S("cylinder", [0.285, 0.12], (0.62, -0.05, 1.40), seg=28),
+        S("torus", [0.15, 0.03], (0.62, -0.05, 1.47), seg=24),
+    ), note="杯口内的干面饼+卷曲面纹"),
+    # ---- dynamic pieces around their own origins ----
+    asset("work_meal_broth", "work3d", "warm_light", chain(
+        S("cylinder", [0.29, 0.05], (0, 0, 0), seg=28),
+    ), note="杯中汤面水位盘（原点中心，运行时随进度抬升）"),
+    asset("work_meal_stream", "work3d", "glass_clear", chain(
+        S("cylinder", [0.035, 0.42], (0, 0, 0.21), seg=16),
+    ), note="倒水柱（原点底端，运行时显隐+透明高光）"),
+    asset("work_meal_steam", "work3d", "mint", chain(
+        S("sphere", [0.08], (0, 0, 0.02), seg=16),
+        S("sphere", [0.10], (0.10, 0, 0.16), seg=16),
+        S("sphere", [0.07], (-0.08, 0, 0.24), seg=16),
+        S("sphere", [0.11], (0.05, 0, 0.36), seg=16),
+    ), note="杯口上升蒸汽团（原点中心，运行时透明飘动）"),
+]
+
+ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL + HANDOVER + MEAL
 
 
 def spec_hash(a):

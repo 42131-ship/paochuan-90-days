@@ -51,8 +51,9 @@ assert.equal(TASKS.rust_paint.renderer, '3d', 'rust→paint uses Sculta 3D panel
 assert.equal(TASKS.emergency_steer.renderer, '3d', 'emergency steering uses Sculta 3D wheel console');
 assert.equal(TASKS.separator_valve.renderer, '3d', 'purifier valve uses Sculta 3D wheel cabinet');
 assert.equal(TASKS.handover_stamp.renderer, '3d', 'handover log stamp uses Sculta 3D desk workstation');
-assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 5);
-assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 3);
+assert.equal(TASKS.meal_pour.renderer, '3d', 'noodle pour uses Sculta 3D meal table');
+assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 6);
+assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 2);
 
 // v0.7 role/duty registry: every named person has explicit duties + authority;
 // every task has a valid responsibility chain or is explicitly personal rest.

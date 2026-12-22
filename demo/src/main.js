@@ -564,7 +564,7 @@ function refreshActionUI(force = false) {
   });
   $('wsMeterLabel').textContent = info.action === 'maintenance'
     ? (info.stage === 'rust' ? '① 除锈覆盖' : info.stage === 'paint' ? '② 刷漆覆盖' : '保养完成')
-    : info.action === 'lashing' ? '张力 / 绑扎进度' : info.action === 'stamp' ? '交接章进度' : '动作进度';
+    : info.action === 'lashing' ? '张力 / 绑扎进度' : info.action === 'stamp' ? '交接章进度' : info.action === 'hold' && task.variant === 'pour' ? '注水进度' : '动作进度';
   $('btnTaskDone').classList.toggle('hidden', !state.actionDone);
   $('btnWsClose').classList.toggle('hidden', state.actionDone);
   if (state.actionDone) {

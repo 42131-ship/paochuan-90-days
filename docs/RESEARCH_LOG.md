@@ -379,3 +379,23 @@
 - **场景与角色**：值班桌 + 打开的航海日志记录簿 + 印泥盒 + 值班交接章 + 台灯 + 驾驶台侧窗，全部为 Sculta Rattle 新 `work_hand_*` OBJ；现场 NPC 由 `CREW_SCHEDULE.handover` 驱动：阿岚（值班水手·填写交接）与大副（复核），头顶名牌走现有 `#workCrewLabels` DOM 投影层，不烘焙进贴图。船长仍留在主场景驾驶台，不挤进工位。
 - **交互**：按住桌上铜章拿起 → 在记录簿页面平面拖动 → 拖到签名线中央松手盖章；印泥靠 CanvasTexture 当帧显现；只有完整落章动作才 `_finish`，松手位置不对则失手计数并回位；**评分口径不变**（`misses <= 1` 为 good，否则 rough；只盖值班交接章、不拿船长章的职责链口径不动）。
 - **测试**：`actions-smoke` 用相机实时投影的真实触摸起点/目标点完成盖章，并断言交接章工位在场 NPC 只有阿岚+大副及其名牌文字与职责；`game.test` 更新 3D 任务数与 `CREW_SCHEDULE.handover` 的 `station`；`browser-smoke` 回归。
+
+---
+
+## 2026-12-23 凌晨第六轮 · 泡面注水 3D 化的按住/注水动效调研（v1.3）
+
+**本次任务**：继续 HANDOFF §9 剩余 2D 动作 3D 化，本轮做 `meal_pour`（泡面注水，个人休息）：按住水壶把手持续注水、松手即停，水壶抬起倾斜、杯中水位与蒸汽随进度变化，保持真实按住手势与 `breaks<=2` 评分口径。
+
+### 参考核对（2 个仓库，实际读取）
+
+| 仓库 / 文件 | 读到的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `mrdoob/three.js` · `src/math/MathUtils.js`（Web 文档镜像） | `lerp(x,y,t)` 线性插值；`damp(x,y,lambda,dt) = lerp(x,y,1-Math.exp(-lambda*dt))` 按 `dt` 做指数阻尼，不依赖帧率；`smoothstep` 做区间缓入缓出；`clamp` 限制范围。 | **采用** `1 - Math.exp(-lambda * dt)` 的阻尼插值做水壶抬起/倾斜与蒸汽回位，水位按 `progress` 线性抬升并 `clamp`。**不引入**库函数，沿用 `work3d.js` 本地 `lerp/clamp` 并新增 `damp(current,target,lambda,dt)` 小函数。 |
+| `tweenjs/tween.js` · `README.md` | 面向对象属性的 tween：`to(target, duration)` + `easing` + `start/update`，要求外部渲染循环驱动 `update(time)`；不负责 CSS 单位/颜色；可脱离构建工具用 ES Module 使用。 | **不引入依赖**（零构建、零 npm 依赖红线）；只借「按已过时间比例推进 + 缓动权重」的语义：本工位仍以 `state.holding && progress<1` 每帧推进 `progress += dt/duration`，视觉姿态用指数阻尼追随，不另起动画循环。 |
+
+### 本轮决定（meal_pour）
+
+- 新增 `MEAL` 17 件 `work_meal_*`，场景为生活区茶水桌：舱壁/地面/舷窗与金框/木桌+奶油台面/置物架+碗叠+暖橙水壶/餐桌垫/电热水壶（壶体+深青提手与盖）/泡面杯（做成中空开口）+珊瑚标签环/干面饼/动态汤面水位/动态倒水柱/动态蒸汽团。全部经 `sculta_compose` + `sculta_inspect`（闭合）。
+- 交互：`meal_pour.renderer='3d'`；按住 3D 水壶提手（投影命中，半径由投影两侧点动态算出），`progress += dt/2.1`，松手即停并计 `breaks`（与 2D 同口径）；`breaks<=2` 为 good，否则 rough；先完成后才 `_finish`，未完成/未收工不回写数值。
+- 视觉：按住时水壶抬起并朝泡面杯倾斜（`damp` 平滑），杯中水位从杯底升到杯口、水柱显示、蒸汽上升；完成时水位满、蒸汽持续；不显示现场 NPC（`CREW_SCHEDULE.meal` 中老周/阿岚为 resting，个人休息不硬塞同事，遵守 v1.0 休班不站岗规则）。
+- 测试：`game.test` 3D 任务 6 / 2D 2；`actions-smoke` 用 `state.handleScreen` 真实按住完成 3D 注水并断言 `meal_pour` 3D 工位无现场 NPC 名牌；`browser-smoke` 回归。

@@ -13,6 +13,7 @@ const H = 540;
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
 const dist2 = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 const rnd = (seed) => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
 
@@ -34,6 +35,17 @@ const HAND = {
   pageW: 1024,
   pageH: 448,
   targetPx: { x: 760, y: 286 },                // seal centre in page texture pixels
+};
+
+// v1.3 meal-pour desk (personal rest): hold the kettle handle and pour for
+// 2.1 s; releasing early stops the pour and counts a break.
+const MEAL = {
+  tableTopZ: 1.00,
+  kettleHome: { x: -0.05, y: 0.00 },
+  kettlePour: { x: -0.22, y: -0.02, lift: 0.34, tilt: 0.34 },
+  cup: { x: 0.62, y: -0.05 },
+  handleLocal: { x: -0.40, z: 0.46 },
+  duration: 2.1,
 };
 
 function rr(ctx, x, y, w, h, r) {
@@ -96,16 +108,19 @@ export class Work3DStation {
     this.steerRoot = new THREE.Group();
     this.sepRoot = new THREE.Group();
     this.handRoot = new THREE.Group();
-    this.world.add(this.cargoRoot, this.maintRoot, this.steerRoot, this.sepRoot, this.handRoot);
+    this.mealRoot = new THREE.Group();
+    this.world.add(this.cargoRoot, this.maintRoot, this.steerRoot, this.sepRoot, this.handRoot, this.mealRoot);
     this.cargoRoot.visible = false;
     this.maintRoot.visible = false;
     this.steerRoot.visible = false;
     this.sepRoot.visible = false;
     this.handRoot.visible = false;
+    this.mealRoot.visible = false;
     this._buildCargo();
     this._buildMaintenance();
     this._buildWheels();
     this._buildHandover();
+    this._buildMeal();
     // On-site crew for every 3D job, straight from the work/rest roster.
     // Each actor is parented to its own scenery root and shown only when that
     // task is open AND the beat schedule assigns the role to this station:
@@ -548,6 +563,91 @@ export class Work3DStation {
     s.dirty = false;
   }
 
+  // -------------------------------------------- meal pour desk (v1.3)
+  _buildMeal() {
+    const root = this.mealRoot;
+    root.add(this._model('work_meal_wall', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_meal_wall_trim', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_meal_floor', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_meal_window'));
+    root.add(this._model('work_meal_window_frame'));
+    root.add(this._model('work_meal_table', { receiveShadow: true }));
+    root.add(this._model('work_meal_table_top', { receiveShadow: true }));
+    root.add(this._model('work_meal_mat', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_meal_shelf', { receiveShadow: true }));
+    root.add(this._model('work_meal_bowls', { receiveShadow: true }));
+    root.add(this._model('work_meal_flask', { receiveShadow: true }));
+    root.add(this._model('work_meal_cup', { receiveShadow: true }));
+    root.add(this._model('work_meal_cup_band', { receiveShadow: true }));
+    this.mealNoodle = this._model('work_meal_noodle', { castShadow: false, receiveShadow: true });
+    root.add(this.mealNoodle);
+    this.mealKettle = new THREE.Group();
+    this.mealKettle.add(
+      this._model('work_meal_kettle', { castShadow: true, receiveShadow: true }),
+      this._model('work_meal_kettle_trim', { castShadow: true }),
+    );
+    root.add(this.mealKettle);
+    this.mealBroth = this._model('work_meal_broth', { castShadow: false });
+    root.add(this.mealBroth);
+    this.mealStream = this._model('work_meal_stream', { castShadow: false });
+    this.mealStream.material = this.mealStream.material.clone();
+    Object.assign(this.mealStream.material, { transparent: true, opacity: 0.72, depthWrite: false });
+    this.mealStream.renderOrder = 4;
+    root.add(this.mealStream);
+    this.mealSteam = this._model('work_meal_steam', { castShadow: false });
+    this.mealSteam.material = this.mealSteam.material.clone();
+    Object.assign(this.mealSteam.material, { transparent: true, opacity: 0.35, depthWrite: false });
+    this.mealSteam.renderOrder = 5;
+    root.add(this.mealSteam);
+  }
+
+  _projectMeal() {
+    const s = this.state;
+    if (!s || s.kind !== 'pour') return;
+    this.camera.updateMatrixWorld(true); this.camera.updateProjectionMatrix();
+    const k = this.mealKettle.position;
+    const hx = k.x + MEAL.handleLocal.x, hy = k.y, hz = k.z + MEAL.handleLocal.z;
+    s.handleScreen = this._projectLocal(hx, hy, hz);
+    const pL = this._projectLocal(hx - 0.22, hy, hz), pR = this._projectLocal(hx + 0.22, hy, hz);
+    const pT = this._projectLocal(hx, hy, hz + 0.22), pB = this._projectLocal(hx, hy, hz - 0.22);
+    s.handleRadiusPx = Math.max(28, (dist2(pL.sx, pL.sy, pR.sx, pR.sy) + dist2(pT.sx, pT.sy, pB.sx, pB.sy)) / 4);
+  }
+
+  _updateMealVisuals(dt) {
+    const s = this.state; if (!s || s.kind !== 'pour') return;
+    const targetK = s.holding && s.progress < 1 ? 1 : 0;
+    s.kettleK = damp(s.kettleK, targetK, 13, dt);
+    const k = clamp(s.kettleK, 0, 1);
+    const ke = k * k * (3 - 2 * k);
+    this.mealKettle.position.set(
+      lerp(MEAL.kettleHome.x, MEAL.kettlePour.x, ke),
+      lerp(MEAL.kettleHome.y, MEAL.kettlePour.y, ke),
+      MEAL.tableTopZ + MEAL.kettlePour.lift * ke,
+    );
+    this.mealKettle.rotation.y = MEAL.kettlePour.tilt * ke;
+    const pouring = s.holding && s.progress < 1;
+    this.mealStream.visible = pouring;
+    if (pouring) {
+      this.mealStream.material.opacity = 0.62 + 0.16 * Math.sin(this.clock * 26);
+      this.mealStream.scale.set(1 + 0.16 * Math.sin(this.clock * 31), 1, 1 + 0.12 * Math.cos(this.clock * 27));
+    }
+    const p = clamp(s.progress, 0, 1);
+    this.mealBroth.visible = p > 0.015;
+    this.mealBroth.position.set(MEAL.cup.x, MEAL.cup.y, lerp(1.59, 1.695, p));
+    this.mealBroth.scale.setScalar(lerp(0.92, 1.0, p));
+    this.mealNoodle.visible = p < 0.5;
+    const showSteam = p > 0.08 || this.completed;
+    this.mealSteam.visible = showSteam;
+    if (showSteam) {
+      const t = this.clock;
+      this.mealSteam.position.set(MEAL.cup.x + 0.05 * Math.sin(t * 2.1), MEAL.cup.y, 1.80 + 0.10 * p + 0.05 * Math.sin(t * 2.6));
+      const ss = 0.78 + 0.22 * p + 0.06 * Math.sin(t * 3.4);
+      this.mealSteam.scale.set(ss, ss, ss);
+      this.mealSteam.rotation.z = t * 0.35;
+      this.mealSteam.material.opacity = 0.22 + 0.28 * p + 0.05 * Math.sin(t * 3.7);
+    }
+  }
+
   _setLamp(mats, done, clock) {
     for (const m of mats) {
       if (done) { m.color.set(0x46d9a0); m.emissive.set(0x2fca8f); m.emissiveIntensity = 1.7; }
@@ -604,7 +704,7 @@ export class Work3DStation {
       try { if (this.canvas.hasPointerCapture?.(this.pointer.id)) this.canvas.releasePointerCapture(this.pointer.id); } catch { /* ignore */ }
     }
     this.pointer.id = null; this.pointer.down = false;
-    if (this.state) { this.state.grabbing = false; this.state.dragging = false; this.state.scrubbing = false; this.state.painting = false; this.state.lastAngle = null; }
+    if (this.state) { this.state.grabbing = false; this.state.dragging = false; this.state.scrubbing = false; this.state.painting = false; this.state.holding = false; this.state.lastAngle = null; }
   }
 
   start(task) {
@@ -651,6 +751,7 @@ export class Work3DStation {
     this.cargoRoot.visible = false; this.maintRoot.visible = false;
     this.steerRoot.visible = false; this.sepRoot.visible = false;
     this.handRoot.visible = false;
+    this.mealRoot.visible = false;
     for (const { actor } of this.workCrew) actor.setVisible(false);
   }
 
@@ -658,6 +759,7 @@ export class Work3DStation {
     this.completed = false; this.quality = 'good'; this.clock = 0; this.doneAt = 0;
     this._releasePointer();
     this.handRoot.visible = false;
+    this.mealRoot.visible = false;
     for (const { actor } of this.workCrew) actor.setVisible(false);
     if (task.action === 'lashing') {
       this.cargoRoot.visible = true; this.maintRoot.visible = false; this.steerRoot.visible = false; this.sepRoot.visible = false;
@@ -681,6 +783,8 @@ export class Work3DStation {
       this._setupWheel(task);
     } else if (task.action === 'stamp') {
       this._setupHandover();
+    } else if (task.action === 'hold' && task.variant === 'pour') {
+      this._setupMeal();
     } else {
       // maintenance / rust→paint
       this.cargoRoot.visible = false; this.maintRoot.visible = true; this.steerRoot.visible = false; this.sepRoot.visible = false;
@@ -738,6 +842,27 @@ export class Work3DStation {
     this._projectLashing();
     this._projectWheel();
     this._projectHandover();
+    this._projectMeal();
+  }
+
+  _setupMeal() {
+    this.cargoRoot.visible = false; this.maintRoot.visible = false;
+    this.steerRoot.visible = false; this.sepRoot.visible = false;
+    this.handRoot.visible = false; this.mealRoot.visible = true;
+    this.camera.fov = 37; this.camera.position.set(0.45, 3.00, 5.90); this.camera.lookAt(0.45, 1.55, 0.0);
+    this.sun.position.set(-3.8, 7.6, 8.4); this.fill.position.set(5.6, 3.4, 6.0);
+    this.mealKettle.position.set(MEAL.kettleHome.x, MEAL.kettleHome.y, MEAL.tableTopZ);
+    this.mealKettle.rotation.set(0, 0, 0);
+    this.mealBroth.position.set(MEAL.cup.x, MEAL.cup.y, 1.59); this.mealBroth.visible = false;
+    this.mealNoodle.visible = true;
+    this.mealStream.position.set(0.56, -0.05, 1.42); this.mealStream.visible = false;
+    this.mealSteam.position.set(MEAL.cup.x, MEAL.cup.y, 1.80); this.mealSteam.visible = false;
+    this.state = {
+      kind: 'pour', variant: 'pour', progress: 0, holding: false, breaks: 0, misses: 0,
+      duration: MEAL.duration, bubbleT: 0, kettleK: 0, handleScreen: null, handleRadiusPx: 0,
+    };
+    this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
+    this._projectMeal();
   }
 
   _setupHandover() {
@@ -921,6 +1046,14 @@ export class Work3DStation {
       } else {
         s.misses++; s.wrongFlash = 1; this._sound('stampMiss');
       }
+    } else if (s.kind === 'pour') {
+      if (s.progress >= 1) return;
+      if (s.handleScreen && dist2(lx, ly, s.handleScreen.sx, s.handleScreen.sy) <= s.handleRadiusPx * 1.3) {
+        s.holding = true;
+        this._sound('waterStart', { variant: 'pour' });
+      } else {
+        s.misses++; this._sound('stampMiss');
+      }
     }
   }
 
@@ -1032,6 +1165,10 @@ export class Work3DStation {
           s.phase = 'idle';
         }
       }
+    } else if (s.kind === 'pour') {
+      if (s.holding && s.progress > 0.01 && s.progress < 1 && !cancelled) s.breaks++;
+      if (s.holding) this._sound('waterStop');
+      s.holding = false;
     }
   }
 
@@ -1198,6 +1335,19 @@ export class Work3DStation {
       }
       if (this.completed && s.ink < 1) { s.ink = Math.min(1, s.ink + dt * 4.2); s.dirty = true; }
       if (s.dirty) this._drawHandoverPage();
+    } else if (s.kind === 'pour') {
+      if (s.holding && s.progress < 1) {
+        s.progress = Math.min(1, s.progress + dt / s.duration);
+        s.bubbleT += dt;
+        if (s.bubbleT >= 0.14) { s.bubbleT = 0; this._sound('bubble'); }
+        if (s.progress >= 1) {
+          const quality = s.breaks <= 2 ? 'good' : 'rough';
+          if (s.holding) this._sound('waterStop');
+          s.holding = false;
+          this._finish(quality);
+        }
+      }
+      this._updateMealVisuals(dt);
     }
     for (const { actor } of this.workCrew) if (actor.root.visible) actor.update(dt, 'idle');
     this.renderer.render(this.scene, this.camera);
@@ -1259,6 +1409,12 @@ export class Work3DStation {
       else if (s.phase === 'drag') hint = '拖到签名线中央，松手盖下';
       else if (s.phase === 'stamping') hint = '章落下了，稳住压实';
       else hint = `按住右侧桌上的铜章，拿起后拖到签名线中央${s.misses ? ` · 已失手 ${s.misses} 次` : ''}`;
+    } else if (s.kind === 'pour') {
+      const p = clamp(s.progress, 0, 1);
+      progress = p; step = this.completed ? 2 : (s.holding ? 1 : 0);
+      if (this.completed) hint = '一碗热汤面，泡开了。';
+      else if (s.holding) hint = `热水正在注入泡面杯 · ${Math.round(p * 100)}%`;
+      else hint = `按住水壶提手别松，等热水注到刻度线${s.breaks ? ` · 已中途松手 ${s.breaks} 次` : (s.misses ? ` · 已失手 ${s.misses} 次` : '')}`;
     }
     return { progress: clamp(progress, 0, 1), step, hint, done: this.completed, quality: this.quality, action: this.task.action, stage: s.stage || '' };
   }
