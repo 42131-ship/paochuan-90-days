@@ -179,6 +179,7 @@ try {
   const dutyResults = [];
   const presenceByTask = {};
   let cargoCrew = null;
+  const stationCrewByTask = {};
   const beatForTask = { lash_cargo: 'shift1', emergency_steer: 'storm', handover_stamp: 'handover', meal_pour: 'meal', separator_valve: 'shift3', wash_face: 'night4', rust_paint: 'dawn', port_horn: 'port' };
   const viewForTask = { lash_cargo: 'bridge', emergency_steer: 'bridge', handover_stamp: 'bridge', meal_pour: 'cabin', separator_valve: 'bridge', wash_face: 'corridor', rust_paint: 'corridor', port_horn: 'ship' };
   for (let i = 0; i < kinds.length; i++) {
@@ -189,9 +190,10 @@ try {
     const pres = await evalJS("(()=>{const st=window.__poachuan.state.stage;const tags=[...document.querySelectorAll('#crewLabels .crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent}));return {view:st.view,beat:st.crewBeat,visible:[...st.npcs.values()].filter(a=>a.root.visible).map(a=>a.roleId).sort(),tags,layerHidden:document.getElementById('crewLabels').classList.contains('hidden')};})()");
     presenceByTask[task] = pres;
     await openTask();
-    if (task === 'lash_cargo') {
+    if (['lash_cargo', 'emergency_steer', 'separator_valve', 'rust_paint'].includes(task)) {
       await sleep(260);
-      cargoCrew = await evalJS("(()=>{const e=window.__poachuan.state.work3d;const tags=[...document.querySelectorAll('#workCrewLabels .crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent,x:e.style.left,y:e.style.top}));return {open:e.open,kind:e.state?.kind,visible:e.workCrew.filter(w=>w.actor.root.visible).map(w=>w.roleId),tags,layerVisible:!document.getElementById('workCrewLabels').classList.contains('hidden')};})()");
+      stationCrewByTask[task] = await evalJS("(()=>{const e=window.__poachuan.state.work3d;const tags=[...document.querySelectorAll('#workCrewLabels .crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent,x:e.style.left,y:e.style.top}));return {open:e.open,kind:e.state?.kind,variant:e.state?.variant,visible:e.workCrew.filter(w=>w.actor.root.visible).map(w=>w.roleId),tags,layerVisible:!document.getElementById('workCrewLabels').classList.contains('hidden')};})()");
+      if (task === 'lash_cargo') cargoCrew = stationCrewByTask[task];
     }
     const meta = await evalJS("({taskId:window.__poachuan.state.session.currentTask.id,kind:window.__poachuan.state.workEngine.state.kind,variant:window.__poachuan.state.workEngine.state.variant,steps:document.querySelectorAll('#wsSteps li').length,options:document.querySelectorAll('.option-btn').length,title:document.getElementById('wsTitle').textContent,beforeActions:window.__poachuan.state.session.actions.length,beforeDone:window.__poachuan.state.workEngine.completed})");
     check(`task ${i + 1} ${task}: on-site workbench with 2 steps and zero option buttons`, meta.taskId === task && meta.steps === 2 && meta.options === 0 && meta.beforeActions === i && meta.beforeDone === false, JSON.stringify({ kind: meta.kind, variant: meta.variant, title: meta.title }));
@@ -239,6 +241,18 @@ try {
   check('night-shift corridor shows only on-watch rated seafarer 阿岚; off-watch bosun 老周 is not standing in the corridor', !!corridorCrew && corridorCrew.pass, JSON.stringify(corridorCrew?.detail || {}));
   const cargoOk = !!cargoCrew && cargoCrew.open && cargoCrew.kind === 'lashing' && cargoCrew.layerVisible && JSON.stringify([...cargoCrew.visible].sort()) === JSON.stringify(['bosun','ratedSeafarer']) && cargoCrew.tags.length === 2 && cargoCrew.tags.some((x) => x.role === 'bosun' && x.name === '老周' && x.tag === '水手长 · 带班' && parseFloat(x.x) > 0 && parseFloat(x.y) > 0) && cargoCrew.tags.some((x) => x.role === 'ratedSeafarer' && x.name === '阿岚' && x.tag === '值班水手 · 搭手' && parseFloat(x.x) > 0 && parseFloat(x.y) > 0);
   check('lashing deck shows scheduled on-site crew 老周（水手长·带班）+ 阿岚（值班水手·搭手）with overhead duty tags', cargoOk, JSON.stringify(cargoCrew || {}));
+  const stationExpect = {
+    emergency_steer: { kind: 'wheel', variant: 'steering', visible: ['chiefEngineer'], name: '老轨', tag: '轮机长 · 授权旁站' },
+    separator_valve: { kind: 'wheel', variant: 'separator', visible: ['chiefEngineer'], name: '老轨', tag: '轮机长 · 授权旁站' },
+    rust_paint: { kind: 'maintenance', visible: ['bosun'], name: '老周', tag: '水手长 · 带班' },
+  };
+  const stationBad = [];
+  for (const [task, exp] of Object.entries(stationExpect)) {
+    const got = stationCrewByTask[task] || {};
+    const okS = got.open && got.kind === exp.kind && (!exp.variant || got.variant === exp.variant) && got.layerVisible && JSON.stringify([...got.visible].sort()) === JSON.stringify([...exp.visible].sort()) && got.tags.length === exp.visible.length && exp.visible.every((role) => got.tags.some((x) => x.role === role && x.name === exp.name && x.tag === exp.tag && parseFloat(x.x) > 0 && parseFloat(x.y) > 0));
+    if (!okS) stationBad.push({ task, expected: exp, got });
+  }
+  check('steering + separator show 老轨（轮机长·授权旁站）on site; maintenance shows 老周（水手长·带班）on site, with overhead tags and no unrelated crew', stationBad.length === 0, JSON.stringify(stationBad));
   const presenceExpect = {
     lash_cargo: { beat: 'shift1', view: 'bridge', visible: ['captain','chiefMate'], tags: ['大副','船长'] },
     emergency_steer: { beat: 'storm', view: 'bridge', visible: ['captain','chiefEngineer','chiefMate'], tags: ['老轨','大副','船长'] },

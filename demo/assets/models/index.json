@@ -2090,6 +2090,34 @@
       "bytes": 6319
     },
     {
+      "id": "work_steer_floor",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_steer_floor.obj",
+      "dims": [
+        12.0,
+        4.2,
+        0.143
+      ],
+      "vertices": 248,
+      "triangles": 452,
+      "bytes": 17505
+    },
+    {
+      "id": "work_steer_wall",
+      "group": "work3d",
+      "color": "engine_teal",
+      "file": "work_steer_wall.obj",
+      "dims": [
+        12.5,
+        0.47,
+        6.2
+      ],
+      "vertices": 604,
+      "triangles": 1204,
+      "bytes": 44850
+    },
+    {
       "id": "work_sep_wall",
       "group": "work3d",
       "color": "engine_teal",

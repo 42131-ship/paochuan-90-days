@@ -912,6 +912,15 @@ DETAIL = [
         S("cylinder", [0.04, 0.22], (-2.0, 0.0, 0.56), rot=(90, 0, 0), seg=16),
         S("cylinder", [0.04, 0.22], (2.0, 0.0, 0.56), rot=(90, 0, 0), seg=16),
     ), note="控制台下沿青色扶手横杆+两支架，打破大片空白前台"),
+    asset("work_steer_floor", "work3d", "floor_slate", chain(
+        S("round_box", [12.0, 4.2, 0.12, 0.05], (0, 1.25, -0.06), seg=20),
+        C("box", [9.6, 0.05, 0.022], (0, -0.55, 0.012), n=10, pitch=[0, 0.34, 0]),
+    ), note="v1.1 应急舵机驾驶台地面+防滑筋，承托旁站老轨与控制台"),
+    asset("work_steer_wall", "work3d", "engine_teal", chain(
+        S("round_box", [12.5, 0.30, 6.20, 0.12], (0, 1.75, 2.75), seg=24),
+        S("round_box", [12.5, 0.18, 0.28, 0.07], (0, 1.52, 2.35), seg=20),
+        S("round_box", [12.5, 0.20, 0.55, 0.07], (0, 1.55, 1.22), seg=20),
+    ), note="v1.1 应急舵机驾驶台背景舱壁+腰线/踢脚，让右侧旁站老轨有真实站位"),
 
     # ---- oil separator: engine-room wall/floor, pipes, valve, drip bucket, vent ----
     asset("work_sep_wall", "work3d", "engine_teal", chain(

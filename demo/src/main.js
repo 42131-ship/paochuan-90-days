@@ -57,7 +57,7 @@ function initCrewLabels() {
 function initWorkCrewLabels() {
   const layer = $('workCrewLabels'); if (!layer) return;
   layer.innerHTML = ''; state._workCrewTags = new Map();
-  for (const roleId of ['bosun', 'ratedSeafarer']) {
+  for (const roleId of ['bosun', 'ratedSeafarer', 'chiefEngineer']) {
     const r = ROLES[roleId]; if (!r) continue;
     const el = document.createElement('div');
     el.className = 'crew-tag hidden'; el.dataset.role = roleId; el.style.setProperty('--role-color', r.color);
@@ -335,7 +335,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v1.0`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v1.1`;
     }
   } catch { /* localStorage may be unavailable */ }
 }
@@ -575,7 +575,7 @@ function refreshActionUI(force = false) {
     banner.classList.remove('hidden');
     banner.classList.toggle('rough', info.quality !== 'good');
     const reviewer = task.workType === 'personal' ? '个人状态调整' : (task.verifier && ROLES[task.verifier] ? `${ROLES[task.verifier].name}已验收` : '');
-    banner.textContent = (info.quality === 'good' ? '✓ 动作到位 · 干净利落' : '✓ 动作完成 · 还能更稳') + (reviewer ? ` · ${reviewer}` : '');
+    banner.textContent = (info.quality === 'good' ? '✓ 动作到位' : '✓ 动作完成 · 还能更稳') + (reviewer ? ` · ${reviewer}` : '');
   } else {
     banner.classList.add('hidden');
   }

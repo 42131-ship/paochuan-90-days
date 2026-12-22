@@ -333,3 +333,28 @@
 | 04:30 港口窗口 port（离泊鸣笛） | 主场景为整船外景，不显示甲板/驾驶台内部 NPC（无穿帮站在船壳上） | 船长→驾驶台/船首离泊总指挥；大副→船首系解缆指挥；老轨→机舱离泊值守；老周→甲板解缆带班；阿岚→甲板解缆搭手 | 全员在岗但按离泊分工分散在驾驶台/船首/机舱/甲板 |
 
 **实现约定**：`game.js:CREW_SCHEDULE` 每拍每 NPC 必须有 `status/place/station/location/brief/task`；`stage.js` 按 `beat.place` 选人，用 `CREW_SLOTS` 的岗位站位（不是每人固定一处）；`work3d.js` 绑扎工位里老周（带班）与阿岚（搭手）站到货箱后侧甲板、避开操作热区，头顶名牌带职责；`main.updateRoleBoardNow()` 在岗位职责板顶部显示当前班次五人的值守/休息去向（title 里给精确地点与任务）；`game.test` 校验八拍作息完整合法、休班/现场逻辑和关键拍差异；`actions-smoke` 改为按班次校验主场景可见 NPC 与绑扎工位现场 NPC。
+
+---
+
+## 2026-12-23 凌晨第四轮 · 继续纯 HTML/H5、同画风，把旁站/带班 NPC 接进其余 3D 工位（v1.1）
+
+**本次任务**：用户说「继续，一切朝着HTML走，画风和美术风格按照现在的一致」。方向锁定：不转 Unity/原生，不引新引擎或外部素材；仍用纯 HTML/CSS/ES Modules + 本地 vendored Three.js + Sculta Rattle OBJ，沿用现有色板与 Q 版圆润刚体角色；继续上一版边界——把老轨/老周放进应急舵机、油水分离器、护栏保养三个 3D 工位近景。
+
+### 参考核对（HTML 技术栈）
+
+- `MrHakan/bridge3d`：`index.html`（111KB 单入口，meta viewport、相对路径资源、`lang=en`）与 `package.json`（`"type":"module"`，脚本仅本地 check + node test，无原生壳/Unity），再次确认纯 HTML + ES Modules 的 3D 模拟可以承载密集仪表与多状态控制台；本项目继续保持零构建、单入口 `demo/index.html`、相对路径离线可开。
+- `jonghyun0000/project-poseidon`：README 说明浏览器直接探索 12 艘船/机舱，HTML/WebGL 即可做多空间；其 package.json 在本仓库根不可得（404），故只采用其已读 README 的“浏览器内多空间可读性”原则，不假设其构建细节。
+- 复用 v0.8 `pmndrs/drei` 屏幕空间 overlay 思路：工位内 NPC 名牌仍用 DOM 投影层（`#workCrewLabels`），不把文字烘进模型/贴图，保证手机横屏清晰、可随投影移动；新增两件背景/地面模型仍由 Sculta Rattle 生成，保持风格一致。
+
+### 本轮落地
+
+| 工位 | v1.1 新增现场 NPC（同一 CrewActor/调色/画风） | 站位与可读性 | 入口与数据 |
+| --- | --- | --- | --- |
+| 应急舵机 | 老轨（轮机长）授权旁站 | 站在控制台右侧地板 `x=3.62,y=.05`，朝控制台/镜头略偏；头顶 `老轨｜轮机长 · 授权旁站`；橙安全帽、深青制服、工具袋与主场景一致 | `CREW_SCHEDULE.storm.chiefEngineer.station='steering'`；新增 `work_steer_floor`（驾驶台地面+防滑筋）与 `work_steer_wall`（背景舱壁+腰线/踢脚）两件 Sculta 模型，共 162 OBJ / 122,810 tris / 4,749 KiB，work3d 65 |
+| 油水分离器 | 老轨（轮机长）授权旁站 | 站在机柜右侧地台 `x=3.55,y=.10`，名牌 `老轨｜轮机长 · 授权旁站`；不挡红手轮/压力表/电子屏 | `CREW_SCHEDULE.shift3.chiefEngineer.station='separator'` |
+| 护栏保养 | 老周（水手长）带班 | 站在工具车右侧地板 `x=4.62,y=-.35`，全身可见不被工具车/漆桶遮挡；名牌 `老周｜水手长 · 带班`；黄安全帽+橙高可视背心 | `CREW_SCHEDULE.dawn.bosun.station='maintenance'` |
+| 货箱绑扎 | 老周（带班）+阿岚（搭手） | 保持 v1.0 站位与名牌，不动 | `shift1.bosun/ratedSeafarer.station='cargo'` |
+
+**镜头/构图**：应急舵机与油水分离器相机略拉远（fov 36、z≈8.05/8.20，注视点右移 .22/.25）让控制台/机柜居左中、老轨完整站在右侧地面；保养工位 fov39、z8.35、lookAt x=.62，使掉漆底板仍占左中约七成宽度、老周在右侧工具车之外全身可见。所有手轮/面板手势仍通过实时光学投影取点，不写死屏幕坐标；动作回归验证投影命中继续正常。
+
+**自动测试计划**：`game.test` 断言新增 station 值；`actions-smoke` 在原绑扎现场检查之外，新增“应急舵机/油水分离器只有老轨（轮机长·授权旁站）、保养只有老周（水手长·带班）且头顶名牌坐标有效、无无关人员”的检查（预计 46/46）；`browser-smoke` 44/44 保持。

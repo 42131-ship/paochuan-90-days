@@ -1,7 +1,7 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v1.0（手机横屏 + 现场警报 + 真实手势 + 四工位写实设备 + 零资源 WebAudio + 六岗位职责链 + 六名 3D 船员按八拍工作作息/值守岗位出现在现场 + 头顶名字/职位名牌）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
+范围：`demo/` 静态 H5 原型 **v1.1（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 四工位写实设备 + 四工位全部有现场旁站/带班/搭手 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
 ## 1. 本轮用户纠偏与硬规则
 
@@ -36,6 +36,8 @@
 **v0.9 追加调研（先于设备细节/重摆）**：`MrHakan/bridge3d` README（浏览器船桥模拟器：ECDIS 按型式认可海图系统排布、X-band radar PPI、驾驶台 3D 窗景同一模拟）→ 真实驾驶台是围绕操舵位的多工位/多仪表组织，给舵机控制台补车钟、VHF 电台/手麦/屏、六键开关阵列、下沿扶手；`jonghyun0000/project-poseidon` README（浏览器探索 12 艘船，从外部剪影到机舱内部机械，带航程照明）→ 机舱设备须有相邻管路/阀门/收集桶/地台，保养区须有地台/底座/工具车/耗材。取舍记录于 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.9 条目；细节多而有功能，不随机堆箱，不改变任何交互手势与评分逻辑。
 
 **v1.0 追加调研（先于工作作息系统）**：`OpenMW/openmw` 的 `apps/openmw/mwmechanics/aiwander.cpp`、`aipackage.hpp`（实际读取）：AI package 持有活动半径 `mDistance`、持续时间/剩余时间 `mDuration/mRemainingDuration`、是否循环 `mShouldRepeat`、8 组 idle 权重与 `AiWanderStorage` 状态；说明 NPC 去处应结构化并随剩余时间/班次推进，不能固定站桩。`CleverRaven/Cataclysm-DDA` 的 `doc/JSON/NPCs.md`（raw 128KB 实际读取）：NPC 有 `job_description`、各自补货周期与睡眠/叫醒状态（`talk_wake_up`），说明静态岗位职责与动态值守/休息状态要分开存。取舍：`ROLES.duties/authority` 保持静态岗位；新增 `CREW_SCHEDULE[beat][role] = {status, place, station, location, brief, task}` 8×5=40 条驱动主场景/绑扎工位/值守板；不引入寻路/对话状态机。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v1.0 条目。
+
+**v1.1 追加调研（纯 HTML 路线延续）**：再次读取 `MrHakan/bridge3d` 的 `index.html`（111KB 单入口、viewport、相对资源）与 `package.json`（`type:module`，仅本地检查/测试，无原生壳），确认纯 HTML + ES Modules + 本地 Three.js 可持续承载密集仪表/多状态场景；`jonghyun0000/project-poseidon` README 证明浏览器 WebGL 可做多空间探索（其根 package.json 404，不假设构建细节）。取舍：不转 Unity/App、不引框架/在线素材，继续单入口 `demo/index.html` + 本地 vendored Three.js + Sculta Rattle；把既有 `CrewActor`/`#workCrewLabels` 投影层复用到其余三工位，新增背景仅 2 件 Sculta 模型保持同画风。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v1.1 条目。
 
 ## 2. 资产口径（延续）
 
@@ -228,7 +230,7 @@
 **自动验证（v1.0 最终）**
 
 - `game.test.mjs`：新增作息断言全部通过（40 条完整/合法、resting 必在 rest/station null、八拍驾驶台/走廊名单逐拍断言、port 全员在岗）；原有六岗/评分/日志断言继续通过。
-- `actions-smoke.mjs`：**45/45 通过**（v0.9 43 项 + 新增 2 项）：
+- `actions-smoke.mjs`：**v1.0 时 45/45 通过（v1.1 现 46/46，见 2i）**（v0.9 43 项 + 新增 2 项）：
   - 职责板检查增加 `roleBoardNow` 文本断言；`scrollH<=clientH+1` 通过。
   - shift1 驾驶台检查改为只可见 `[captain,chiefMate]` 两名真身/名牌、无 chiefEngineer；装备模型仍全部存在。
   - 新增 **8 拍主场景真身与作息匹配**：逐拍捕获 `view/beat/visible/tags`，按上表断言 8 个任务（meal/cabin、port/ship 为空；night4 只有阿岚；dawn 老周+阿岚；其余驾驶台名单如上），全部通过。
@@ -238,6 +240,42 @@
 - 实拍更新：`p0-role-board.jpg`（实时值守行）、`p0-work-lash-initial.jpg`（老周/阿岚绑扎现场）、`p0-crew-corridor.jpg`（夜班只有阿岚巡视）、`p0-alert-rail.jpg`（已重拍为 04:00 驾驶台大副+船长两人，老轨不在驾驶台、去机舱值班）。
 
 **边界**：机舱/船首/休息舱/甲板其他位置尚未做成可进入场景，故只由值守板文字说明去向，不能走进去看到他们；应急舵机、油水分离器、护栏保养三个 3D 工位近景尚未放对应 NPC；NPC 无跨房间行走过渡与指向/交底动作；port 外景刻意不显示内部 NPC。下一步可按同一 `CREW_SCHEDULE` 把老轨旁站/老周带班/大副验收放进其余 3D 工位近景，并给 NPC 加岗位动作与行走过渡。
+
+## 2i. v1.1 四工位现场 NPC（纯 HTML / 同画风）验收
+
+**路线**：仍为单入口 `demo/index.html` + 原生 CSS + 浏览器 ES Modules + 本地 `demo/vendor/three.module.min.js` + Sculta Rattle OBJ；无构建步骤、无 CDN/外网请求、无原生壳/新框架。所有 NPC 复用 `demo/src/crew.js:CrewActor`（同一 `char_*` 刚体骨架、岗位调色、装备：老轨橙安全帽+深青制服+工具袋、老周黄安全帽+橙高可视背心），头顶名牌复用 `.crew-tag` 投影胶囊样式，风格与主场景/图鉴一致。
+
+**资产**：新增 2 件 Sculta 模型（`sculta_compose` 构建、`solid=True`）——
+
+- `work_steer_floor`（floor_slate）：12×4.2m 驾驶台防滑地台+肋条，承托应急舵机控制台与右侧旁站老轨。
+- `work_steer_wall`（engine_teal）：12.5m 背景舱壁+腰线/踢脚，避免拉宽镜头后右侧只有渐变空背景。
+- 全库 **162 OBJ / 122,810 三角面 / 4,862,831 B（约 4.64 MiB）**；work3d 65（v1.0 63 + 2），character 30 不变。
+
+**工位现场 NPC 与构图（`demo/src/work3d.js`）**
+
+| 工位 | 数据（`CREW_SCHEDULE`） | 现场真身与站位 | 相机 / 可读性 | 实拍目视 |
+| --- | --- | --- | --- | --- |
+| 应急舵机 `emergency_steer` | `storm.chiefEngineer.station='steering'` | 老轨 chiefEngineer，`steerRoot` 右侧地板 `x=3.62,y=.05,z=0,yaw=π-.32,scale=.68`；名牌 `老轨｜轮机长 · 授权旁站` | fov36, pos(.42,2.05,8.05), lookAt(.22,1.88,0)；控制台偏左中占约六成宽，老轨全身站右侧，橙手轮/表盘/六键开关/VHF 都清楚可见 | `p0-work-steering-initial.jpg`：老轨站在控制台右侧地台、橙帽/深青制服/工具袋与主场景一致，头顶名牌在画布内、不挡手轮或面板 |
+| 油水分离器 `separator_valve` | `shift3.chiefEngineer.station='separator'` | 老轨，`sepRoot` 右侧地台 `x=3.55,y=.10,z=0,yaw=π-.32,scale=.68`；名牌同上 | fov36, pos(.46,2.08,8.20), lookAt(.25,1.86,0)；机柜偏左中，老轨站右侧地台，红手轮/电子屏 15ppm/压力表/排油桶无遮挡 | `p0-work-separator-initial.jpg`：老轨全身在机柜右侧，头顶职责牌清楚，机舱墙/地面/管路保持 |
+| 护栏保养 `rust_paint` | `dawn.bosun.station='maintenance'` | 老周 bosun，`maintRoot` 地板 `x=4.62,y=-.35,z=0,yaw=π-.34,scale=.68`；名牌 `老周｜水手长 · 带班` | fov39, pos(.55,2.72,8.35), lookAt(.62,2.02,0)；底板/框架仍占左中约七成宽，老周站在四轮工具车右侧地面不被推车/漆桶遮住，全身可见 | `p0-work-rust-before.jpg`：黄帽橙背心的老周全身站在工具车右侧，头顶名牌在画布内；底板锈斑仍完整可操作 |
+| 货箱绑扎 `lash_cargo` | `shift1.bosun/ratedSeafarer.station='cargo'` | 老周/阿岚在货箱后侧甲板（v1.0 站位不变） | 相机/手势不变 | `p0-work-lash-initial.jpg`：两名现场真身+职责名牌保持 |
+
+- `Work3DStation.workCrew` 统一登记 5 个 actor 实例：`{roleId, rootName, station, tag, x,y,yaw,scale, actor}`；按 `rootName` 挂 `cargoRoot/maintRoot/steerRoot/sepRoot`（不是每帧新建，不泄漏）。
+- `_showCrewFor(station, beatId)`：每拍 `_setup/_setupWheel` 先隐藏全部 workCrew，再只显示 `w.station===station && CREW_SCHEDULE[beatId][w.roleId].station===station` 的 actor 并 reset Idle。lashing→`cargo/shift1`；maintenance→`maintenance/dawn`；steering→`steering/storm`；separator→`separator/shift3`。其他工位/关闭/`reset()` 全隐。
+- `getCrewLabelData()` 不再限定 lashing：对当前可见 workCrew 用 `labelAnchor.getWorldPosition→camera.project→NDC` 输出 `{roleId,name,tag,nx,ny,visible}`；`tag` 来自配置（`水手长 · 带班` / `值班水手 · 搭手` / `轮机长 · 授权旁站`）。`main.initWorkCrewLabels` 为 bosun/ratedSeafarer/chiefEngineer 建 DOM；`updateWorkCrewLabels` 只在 `workOpen && workEngine===work3d` 时显示 `#workCrewLabels`，按 `work3d.canvas.getBoundingClientRect()` 相对层定位，随镜头帧更新；不与主场景 `#crewLabels` 混用。
+- 手势命中：所有投影（`_projectLashing/_projectWheel/projectPanelToScreen`）由相机实时计算，未写死像素；相机拉宽/移位后逻辑半径、圆心、面板 UV 映射自动同步。
+
+**自动验证（v1.1 最终）**
+
+- `game.test.mjs`：新增 station 断言（storm.chiefEngineer=steering；shift3.chiefEngineer=separator；dawn.bosun=maintenance）通过；原有 40 条作息/六岗/评分断言通过。
+- `actions-smoke.mjs`：**46/46 通过**（v1.0 的 45 项 + 新增 1 项三工位现场 NPC 检查）。新增/强化：
+  - 绑扎 `workCrew` 检查保持：visible `[bosun,ratedSeafarer]`，名牌 `老周/水手长 · 带班`、`阿岚/值班水手 · 搭手`。
+  - 新增：`emergency_steer` 与 `separator_valve` 打开后 `workCrew.visible=[chiefEngineer]`，`#workCrewLabels` 仅 `老轨 / 轮机长 · 授权旁站` 一条、坐标 >0；`rust_paint` 打开后 `workCrew.visible=[bosun]`，仅 `老周 / 水手长 · 带班` 一条、坐标 >0；无无关人员，图层可见。全部通过。
+  - 四工位真实触摸在新相机下全部 good：绑扎 3 导环+棘轮 100%、除锈 184/184→刷漆 702/702、舵机 2.0 圈、排污阀 1.5 圈；考核 6 / ¥7,280；主场景八拍作息检查、职责板实时行、音效循环生命周期全部通过、无 console error。
+- `browser-smoke.mjs`：**44/44 通过**（横屏布局/第三人称名牌/3D 绑扎/暂停/多尺寸回归），无 console error。
+- 实拍：初态 `p0-work-steering-initial.jpg`、`p0-work-separator-initial.jpg`、`p0-work-rust-before.jpg` 已更新为 v1.1；`p0-work-lash-initial.jpg` 保持 v1.0 现场两人；同步重拍各工位 mid/done 流程实拍。
+
+**边界**：四个 3D 工位都有现场 NPC，但目前只做 Idle 待机，无指向/交底/复核动作与跨房间行走过渡；值班交接章、泡面、冷水脸、离泊汽笛四个动作仍是 Canvas2D 手势特写，尚无 Sculta 3D 工位与现场 NPC；机舱/船首/休息舱等仍不是可进入场景；联机网络层未实现。
 
 ## 3. 新交互流程与防绕过
 
@@ -293,7 +331,7 @@
 11. 进入下一拍：出现不同工作警报「应急舵机失压 / 转动手轮，建立应急油压」，仍无选项。
 12. 915×412 与 896×414 视口不溢出、警报卡在视口内；无 console error。
 
-### 5.3 八项动作 + 音效 + 岗位职责 + 3D 船员名牌 + 工作作息全流程 `node demo/tests/actions-smoke.mjs`（45/45 通过）
+### 5.3 八项动作 + 音效 + 岗位职责 + 3D 船员名牌 + 工作作息 + 四工位现场 NPC 全流程 `node demo/tests/actions-smoke.mjs`（46/46 通过）
 
 用真实 CDP touchStart / touchMove / touchEnd 逐项完成：
 
@@ -318,6 +356,8 @@
 
 ## 6. 实拍证据（34 张，均位于 `docs/assets/demo/`）
 
+- **v1.1 四工位现场 NPC 实拍（本次更新）**：[`p0-work-steering-initial.jpg`](assets/demo/p0-work-steering-initial.jpg)（右侧地台老轨「轮机长 · 授权旁站」+ 新驾驶台舱壁/地台）、[`p0-work-separator-initial.jpg`](assets/demo/p0-work-separator-initial.jpg)（机柜右侧老轨「轮机长 · 授权旁站」）、[`p0-work-rust-before.jpg`](assets/demo/p0-work-rust-before.jpg)（工具车右侧老周「水手长 · 带班」全身可见）、[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（老周带班+阿岚搭手）；同步重拍 steering/separator/rust/lashing 的 mid/done 流程实拍。
+
 - **v1.0 工作作息实拍（本次更新）**：[`p0-role-board.jpg`](assets/demo/p0-role-board.jpg)（顶部实时值守行：老轨 机舱值班｜大副 驾驶台当班｜老周 甲板·带班绑扎｜阿岚 甲板·搭手作业｜船长 驾驶台指挥；六卡/页脚仍无滚动）；[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（04:00 班驾驶台只站当班大副+船长，老轨去机舱；警报仍写老周甲板喊话+职责链）；[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（绑扎 3D 工位甲板现场：老周「水手长·带班」在青箱前左、阿岚「值班水手·搭手」在珊瑚箱前右，名牌在头顶、避开操作热区）；[`p0-crew-corridor.jpg`](assets/demo/p0-crew-corridor.jpg)（00:00–04:00 夜班走廊只出现值班水手阿岚巡视，休班老周不再站走廊）。
 - **v0.9 四工位设备细节实拍（本次更新）**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（波纹箱体/背景叠箱筋与门锁杆/D 形系固环/双柱系缆桩/消防箱）、[`p0-work-steering-initial.jpg`](assets/demo/p0-work-steering-initial.jpg)（左下黄铜车钟、右下 VHF/手麦/绿屏、右盘六键开关、下沿扶手），已同步重拍 `p0-work-steering-mid/done.jpg`；[`p0-work-separator-initial.jpg`](assets/demo/p0-work-separator-initial.jpg)（机舱墙/地台/蓝管路/旁通阀/钢蓝百叶/排油桶与废油），已同步重拍 `p0-work-separator-mid/done.jpg`；[`p0-work-rust-before.jpg`](assets/demo/p0-work-rust-before.jpg)（防滑地台/警示胶带边框/检修底座/双墙管+红阀/工具车/开盖漆桶），已同步重拍 `p0-work-rust-cleaned.jpg`、`p0-work-paint-done.jpg`。
 - **v1.0 3D 船员现场（驾驶台）**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v1.0 更新：04:00 班驾驶台仅大副在左舷靠舵轮当班位、船长在右舷舵轮旁，两人均站地板全身、名牌完整可见；老轨在机舱值班不出现。到 06:10 应急舵机拍，老轨才出现在驾驶台应急旁站位——由 `CREW_SCHEDULE` 驱动）。
@@ -339,7 +379,7 @@
 ## 7. 尚未验证 / 下一步
 
 - **4 项主工作已完成 Sculta 3D 工位**：绑扎、除锈→刷漆、应急舵机、油水分离器由 `Work3DStation` 渲染真实 Sculta 模型（货箱/导环/棘轮/绑带链节/护栏底板/钢丝刷/漆刷、舵机台/橙手轮/表盘/指针/状态灯、分离器机柜/红手轮/表盘/电子屏），带 Three 光照/阴影/透视；工具/手轮随手指刚体移动或旋转，**暂无独立船员手部骨骼动画**，锈/漆/电子屏为动态贴图材质而非独立几何；其余 4 项（值班交接章、泡面注水、冷水冲脸、汽笛）仍是 Canvas2D 真实手势特写，后续可继续升级为 Sculta 3D 工位。
-- **六名船员按工作作息出现在该待的地方，但只有绑扎 3D 工位有近景真身、且仍为 Idle 待机**：v1.0 `CREW_SCHEDULE` 八拍×五人驱动驾驶台/走廊真身与岗位板实时值守行；绑扎工位现场有老周（带班）/阿岚（搭手）真身+头顶职责名牌。边界：机舱/船首/休息舱/甲板其他位置尚不是可进入的 P0 场景，只由值守板文字说明去向，不能走进去看到他们；应急舵机/油水分离器/护栏保养三个 3D 工位近景尚未放对应 NPC；NPC 无跨房间行走过渡、指向/交底/交接微动作或对讲头像；未来联机 `CrewActor`/名牌契约已留好，但 WebSocket 同步/防冒名/房间匹配尚未实现。
+- **六名船员按工作作息出现在该待的地方；四个 3D 工位都有现场 NPC，但仍是 Idle 待机、无行走过渡**：v1.1 应急舵机/油水分离器右侧地台有老轨（轮机长·授权旁站），护栏保养工具车右侧有老周（水手长·带班），货箱绑扎有老周（带班）+阿岚（搭手）；主场景驾驶台/走廊按 `CREW_SCHEDULE` 换拍换人。边界：机舱/船首/休息舱/甲板其他位置尚不是可进入的 P0 场景，只由值守板文字说明去向；值班交接章、泡面、冷水脸、离泊汽笛仍是 Canvas2D 手势特写，尚无 Sculta 3D 工位/现场 NPC；NPC 无跨房间行走过渡、指向/交底/复核微动作或对讲头像；联机 `CrewActor`/名牌契约已留好，但 WebSocket 同步/防冒名/房间匹配尚未实现。
 - **真机**：iOS/Android WebView、bilibilitoy/TapTap 触摸精度、帧率与发热；当前只在 Edge headless 验收；Canvas 每帧重绘可在真机数据后做脏区/按需重绘优化。
 - **音频边界**：v0.6 已接入零资源 WebAudio 合成音效、环境底噪、Duck、静音持久化、连续水流/汽笛循环清理，并在 Edge headless 自动验证；**仍未做真机 iOS Safari/Android WebView 的首次手势解锁、静音键/蓝牙路由、音量平衡与人耳试听**；无 BGM/语音/外置音频文件。
 - **内容量和数值**：8 个任务为首轮真实动作样片，数值/质量阈值需试玩校准；终版 15 分钟节奏、完整 74 卡池、更多动作类型（阀门、消防、厨房、系解缆等）待后续。

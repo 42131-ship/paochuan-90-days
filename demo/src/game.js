@@ -77,7 +77,7 @@ export const CREW_SCHEDULE = Object.freeze({
     captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 全船指挥位', brief: '驾驶台指挥', task: '全船指挥，监控风暴与甲板绑扎进度' },
   },
   storm: {
-    chiefEngineer: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 应急舵机旁站位', brief: '驾驶台 · 应急旁站', task: '授权并旁站应急舵机操作，复核油压' },
+    chiefEngineer: { status: 'onWatch', place: 'bridge', station: 'steering', location: '驾驶台 · 应急舵机旁站位', brief: '驾驶台 · 应急旁站', task: '授权并旁站应急舵机操作，复核油压' },
     chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 甲板警戒位', brief: '驾驶台当班', task: '甲板警戒，确认货箱与人员安全' },
     bosun: { status: 'working', place: 'deck', station: null, location: '甲板货舱 · 巡查加固点', brief: '甲板 · 巡查加固', task: '风暴中巡查货箱，必要时加固' },
     ratedSeafarer: { status: 'working', place: 'deck', station: null, location: '甲板货舱 · 警戒点', brief: '甲板 · 警戒', task: '随水手长警戒，传达驾驶台指令' },
@@ -98,7 +98,7 @@ export const CREW_SCHEDULE = Object.freeze({
     captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 值守位', brief: '驾驶台值守', task: '值守，保持航行监控' },
   },
   shift3: {
-    chiefEngineer: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 轮机监控位', brief: '驾驶台 · 轮机监控', task: '监控油水分离器告警，授权旁站排污操作' },
+    chiefEngineer: { status: 'onWatch', place: 'bridge', station: 'separator', location: '驾驶台 · 轮机监控位', brief: '驾驶台 · 轮机监控', task: '监控油水分离器告警，授权旁站排污操作' },
     chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 甲板值班位', brief: '驾驶台当班', task: '甲板值班，保持与机舱联络' },
     bosun: { status: 'resting', place: 'rest', station: null, location: '生活区 · 船员休息舱', brief: '休班休息', task: '休班休息（非当班）' },
     ratedSeafarer: { status: 'onWatch', place: 'deck', station: null, location: '甲板 · 夜班巡视线', brief: '甲板夜班巡视', task: '甲板夜班巡视，检查货箱与舷边' },
@@ -114,7 +114,7 @@ export const CREW_SCHEDULE = Object.freeze({
   dawn: {
     chiefEngineer: { status: 'onWatch', place: 'engine', station: null, location: '机舱 · 夜班交接位', brief: '机舱值守', task: '机舱值守，准备交接' },
     chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 保养验收位', brief: '驾驶台当班', task: '安排风暴余波甲板保养并准备验收' },
-    bosun: { status: 'working', place: 'corridor', station: null, location: '走廊 → 甲板保养点', brief: '走廊 → 甲板保养', task: '带班前往护栏保养点，携带钢丝刷/漆刷' },
+    bosun: { status: 'working', place: 'corridor', station: 'maintenance', location: '走廊 → 甲板保养点', brief: '走廊 → 甲板保养', task: '带班前往护栏保养点，携带钢丝刷/漆刷' },
     ratedSeafarer: { status: 'working', place: 'corridor', station: null, location: '走廊 → 甲板保养点', brief: '走廊 → 随班搭手', task: '随水手长前往保养点，协助工具/除锈刷漆' },
     captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 全船指挥位', brief: '驾驶台指挥', task: '全船指挥，准备港口窗口' },
   },

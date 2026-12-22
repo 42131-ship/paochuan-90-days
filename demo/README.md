@@ -1,10 +1,10 @@
-# 跑船90天 · P0 手机横屏 H5 试玩 Demo v1.0
+# 跑船90天 · P0 手机横屏 H5 试玩 Demo v1.1
 
-**手机横屏优先、事件必须亲手干活**的可玩垂直切片：风暴夜 8 个航次节拍；事件触发后**不再弹 A/B 选择题**，而是在右上角弹出不挡视野的「现场警报」，玩家判断下一步该做什么，再进入工作台用真实手势完成**绑扎、转手轮、盖值班交接章、注水泡面、除锈、刷漆、冲冷水脸、拉长笛**。**v0.4 起绑扎与除锈→刷漆，v0.5 起应急舵机、油水分离器也升级为 Sculta Rattle 建模的 Three.js 3D 工位**：3D 货箱/导环/棘轮/绑带链节、3D 护栏底板/钢丝刷/漆刷、3D 舵机控制台/压力表/橙手轮、3D 油水分离器机柜/电子屏/红手轮，灯光阴影与透视可见。**v0.6 起八项动作都有零资源 WebAudio 合成音效**（不引音频库、不加 mp3/wav）：手势一动就有声，并新增 HUD 🔊/🔇 静音开关与持久化。**v0.7 起每个人、每个岗位的职责与权限可见**：六张岗位卡（职责板）、每拍警报与工作站的派工/执行/带班旁站/验收链，并区分岗位工作与个人休息。**v0.8 起六名船员都有同画风 Sculta 3D 现场模型，头顶实时显示「名字 + 职位」名牌**；玩家第三人称头像改为独立的实习水手配色，不再与阿岚混用。**v0.9 起四个 3D 工位不再空旷**：按真实船桥/甲板/保养间/机舱设备关系补 31 件 Sculta 细节模型，驾驶台船员站到地板上各自当班位置，不穿桌、不只剩头。**v1.0 起 NPC 按工作作息与岗位职责出现在该待的地方**：`CREW_SCHEDULE` 八拍×五人共 40 条值守表驱动主场景与岗位板；休班不站岗，绑扎 3D 工位有老周（带班）/阿岚（搭手）真身现场。
+**手机横屏优先、事件必须亲手干活**的可玩垂直切片：风暴夜 8 个航次节拍；事件触发后**不再弹 A/B 选择题**，而是在右上角弹出不挡视野的「现场警报」，玩家判断下一步该做什么，再进入工作台用真实手势完成**绑扎、转手轮、盖值班交接章、注水泡面、除锈、刷漆、冲冷水脸、拉长笛**。**v0.4 起绑扎与除锈→刷漆，v0.5 起应急舵机、油水分离器也升级为 Sculta Rattle 建模的 Three.js 3D 工位**：3D 货箱/导环/棘轮/绑带链节、3D 护栏底板/钢丝刷/漆刷、3D 舵机控制台/压力表/橙手轮、3D 油水分离器机柜/电子屏/红手轮，灯光阴影与透视可见。**v0.6 起八项动作都有零资源 WebAudio 合成音效**（不引音频库、不加 mp3/wav）：手势一动就有声，并新增 HUD 🔊/🔇 静音开关与持久化。**v0.7 起每个人、每个岗位的职责与权限可见**：六张岗位卡（职责板）、每拍警报与工作站的派工/执行/带班旁站/验收链，并区分岗位工作与个人休息。**v0.8 起六名船员都有同画风 Sculta 3D 现场模型，头顶实时显示「名字 + 职位」名牌**；玩家第三人称头像改为独立的实习水手配色，不再与阿岚混用。**v0.9 起四个 3D 工位不再空旷**：按真实船桥/甲板/保养间/机舱设备关系补 31 件 Sculta 细节模型，驾驶台船员站到地板上各自当班位置，不穿桌、不只剩头。**v1.0 起 NPC 按工作作息与岗位职责出现在该待的地方**：`CREW_SCHEDULE` 八拍×五人共 40 条值守表驱动主场景与岗位板；休班不站岗，绑扎 3D 工位有老周（带班）/阿岚（搭手）真身现场。**v1.1 起四个 3D 工位全有现场 NPC**：应急舵机/油水分离器有老轨（轮机长·授权旁站）站在右侧地面，护栏保养有老周（水手长·带班）站在工具车旁；继续纯 HTML/CSS/ES Modules + 本地 vendored Three.js，零构建、零外网请求，沿用同一套 Q 版画风与 Sculta 模型。
 
 > 交互界面全部按横屏设计（844×390 为最紧验收尺寸）。竖屏仅旋转提示降级；1080×1920 竖版日志卡是分享物料。
 
-![v1.0 横屏标题页](../docs/assets/demo/p0-title.jpg)
+![v1.1 横屏标题页](../docs/assets/demo/p0-title.jpg)
 
 ![事件触发：右上角现场警报，不给选择题](../docs/assets/demo/p0-alert-rail.jpg)
 
@@ -137,6 +137,26 @@ HUD 右上 **📋 岗位职责板**（或暂停菜单「查看岗位职责板」
 
 ![v1.0 夜班走廊：只有值班水手阿岚在巡视；休班的老周不再站在走廊](<../docs/assets/demo/p0-crew-corridor.jpg>)
 
+## 四个 3D 工位都有现场 NPC（v1.1，继续纯 HTML）
+
+路线不变：单入口 `demo/index.html` + 原生 CSS + ES Modules + 本地 vendored Three.js + Sculta Rattle OBJ；不引框架/不引外部字体或在线素材、不转 App/原生。新增两名老轨与一名老周都复用 `CrewActor(lib, materials, 'chiefEngineer'|'bosun')` 与既有岗位调色，头顶名牌复用 `#workCrewLabels` 投影层，画风与主场景/图鉴完全一致。
+
+| 3D 工位 | 现场 NPC（`CREW_SCHEDULE.station`） | 站位 / 职责名牌 | 画面变化 |
+| --- | --- | --- | --- |
+| **货箱绑扎** | 老周 + 阿岚（`shift1` → `cargo`） | 货箱后侧甲板左/右，`老周｜水手长 · 带班`、`阿岚｜值班水手 · 搭手` | 保持 v1.0；镜头/手势不变 |
+| **应急舵机** | 老轨（`storm` → `steering`） | 控制台右侧地板 `x=3.62,y=.05`，`老轨｜轮机长 · 授权旁站`；橙安全帽/深青制服/工具袋 | 相机 fov36、z8.05、注视点略右移；控制台居中偏左、老轨全身站右侧地板；新增 Sculta `work_steer_floor` 防滑地台与 `work_steer_wall` 背景舱壁/腰线/踢脚，右侧不再空悬 |
+| **油水分离器** | 老轨（`shift3` → `separator`） | 机柜右侧地台 `x=3.55,y=.10`，`老轨｜轮机长 · 授权旁站`；不挡电子屏 15ppm/压力表/红手轮 | 相机 fov36、z8.20、注视点略右移；机柜居中偏左、老轨站在右侧地面；墙/地/管路沿用 v0.9 |
+| **护栏保养** | 老周（`dawn` → `maintenance`） | 工具车右侧地板 `x=4.62,y=-.35`，`老周｜水手长 · 带班`；黄安全帽+橙高可视背心，全身可见不被工具车/漆桶挡住 | 相机 fov39、z8.35、lookAt x=.62；掉漆底板仍占左中主体，右侧露出作业地面与带班老周 |
+
+- `Work3DStation._showCrewFor(station, beatId)` 只显示本工位且当拍 `CREW_SCHEDULE[beatId][role].station===station` 的 NPC；切工位/关闭/重置隐藏全部；`getCrewLabelData()` 输出当前现场人员（`水手长 · 带班` / `值班水手 · 搭手` / `轮机长 · 授权旁站`），`main.updateWorkCrewLabels` 按 3D canvas rect 投影到 `#workCrewLabels`，不与主场景 `#crewLabels` 混层。
+- 所有手势仍按实时 `camera.project` 取点（手轮圆心/轮缘、面板 UV→屏幕），相机改动不写死任何屏幕坐标；`actions-smoke` 46/46 实测 4 工位真实触摸全 good。
+
+![v1.1 应急舵机：老轨（轮机长·授权旁站）站在控制台右侧驾驶台地板，头顶职责名牌](<../docs/assets/demo/p0-work-steering-initial.jpg>)
+
+![v1.1 油水分离器：老轨（轮机长·授权旁站）站在机柜右侧地台，不挡红手轮和电子屏](<../docs/assets/demo/p0-work-separator-initial.jpg>)
+
+![v1.1 护栏保养：老周（水手长·带班）站在工具车右侧地板，掉漆底板仍居中清晰](<../docs/assets/demo/p0-work-rust-before.jpg>)
+
 实际动作画面：
 
 | 绑扎 · 按住带扣 | 绑扎 · 拖过导环 | 绑扎 · 棘轮拉紧完成 |
@@ -206,15 +226,15 @@ node demo/tests/actions-smoke.mjs
 
 - `game.test.mjs`：8 拍/8 真实动作任务、无 `options`；全 good → 考核 6 / ¥7,280 / 通过；全 rough → 考核 0 / ¥6,200 / 软重来；混合质量中间分；`skip()` 不能绕过待办任务；用餐拍真实切宿舍；未知质量按 rough 处理；状态 0–100。**v0.7 岗位断言**：六岗齐全且有≥3 条职责/权限边界/上级；6 项岗位工作均为合法四段角色链且实习生从不自验；2 项个人休息无派工/无验收/assessment=0；阿岚=值班水手、日志使用值班交接章且不由实习水手拿船长章；船长派工并验收离泊鸣笛；老周带班绑扎/保养；结算船员 6 人、每条 summary.actions 带 workType/department/roles/authority。**v1.0 作息断言**：`CREW_SCHEDULE` 8 拍×5 人=40 条全部有合法 status/place/station/location/brief/task；resting 只能在生活区休息且 station=null；逐拍核对驾驶台/走廊在岗名单（shift1 大副+船长；storm 老轨+大副+船长；handover 阿岚+大副+船长且老轨/老周休班；meal 老周/阿岚休班；shift3 老周休班；night4 走廊只有阿岚、老周休班；dawn 走廊老周+阿岚；port 全员在岗分散驾驶台/船首/机舱/甲板）。通过。
 - `rig.test.mjs`：**38,262 断言通过**。
-- `browser-smoke.mjs`（v1.0）：**44/44 通过**。在 844×390 横屏验证 3D 绑扎工位、职责链警报与四人 HUD；切到第三人称后玩家头像为独立 intern 配色，头顶名牌显示 `你 / 实习水手`，04:00 班驾驶台只出现当班 `大副 / 甲板部负责人`、`船长 / 全船总指挥`（老轨在机舱，不在驾驶台）；v0.9 设备细节与 v1.0 作息驱动后 44 项全部通过，无 console error。
-- `actions-smoke.mjs`：**45/45 通过**。真实 CDP `Input.dispatchTouchEvent` 一路做完 8 个任务（4 项为 3D 工位）并验证 WebAudio、岗位职责、3D 船员名牌与工作作息：
+- `browser-smoke.mjs`（v1.1）：**44/44 通过**。在 844×390 横屏验证 3D 绑扎工位、职责链警报与四人 HUD；切到第三人称后玩家头像为独立 intern 配色，头顶名牌显示 `你 / 实习水手`，04:00 班驾驶台只出现当班 `大副 / 甲板部负责人`、`船长 / 全船总指挥`（老轨在机舱，不在驾驶台）；v0.9 设备细节与 v1.0 作息驱动后 44 项全部通过，无 console error。
+- `actions-smoke.mjs`：**46/46 通过**。真实 CDP `Input.dispatchTouchEvent` 一路做完 8 个任务（4 项为 3D 工位）并验证 WebAudio、岗位职责、3D 船员名牌与工作作息：
   - **3D 绑扎**：相机投影出的带扣/导环/棘轮屏幕位置做真实拖动；拖过 3 个 3D 受力点 + 棘轮在左右端点往复拉到 100%。
   - **3D 除锈→刷漆**：通过 `projectPanelToScreen` 把纹理像素映射到 3D 面板屏幕点；钢丝刷真实往返 6 行扫刷使 184/184 锈点全清（自动进 paint、换成漆刷模型），再用漆刷扫 7 行使 702/702 漆点全覆盖，overspray=0、quality=good。
   - **3D 舵机 / 排污阀**（v0.5）：用相机投影出的手轮圆心与半径做真实圆周触摸——舵机顺时针 2.0 圈、排污阀顺时针 1.5 圈，均一次完成 quality=good、waste=0、percent=100%（最终收工后统计与 v0.4 完全一致）。
   - 其余 4 项 2D 真实手势照旧：拖章落线；三次按住 2.1s/1.6s/1.5s；真实触摸。
   - **音效（v0.6）**：首次真实点击后 AudioContext `running`、环境底噪启动、HUD 按钮 `aria-pressed=false/🔊`；真实点击静音按钮后 `gain=0`、`aria-pressed=true/🔇`、ambient=false/loops=0、`localStorage=1`，调用 `sfx('ui')` 不新建声部只记 `mutedEvents`；再点恢复 `gain≈0.82/ambient=true/stored=0`。整局共创建约 **268–270** 个短声部（v0.9 本次日志 268：岗位板打开与警报音时序少收 1 个 alert；`ui:3, alert:7`），全部 17 种动作音效均命中（`hook:3, ratchet:5, lock:3, scratch:10, paint:12, stageSwap:1, wheelTick:49, wheelReverse:2, stampThud:1, bubble:14, ripple:16, hornSteam:15, success:8, collect:8 …`），连续循环 water 启动 2 次、horn 1 次，结束时 `openLoops=0, ambient=false`；无 console error。
   - **岗位职责可见性（v0.7）**：真实点击 HUD 📋 岗位职责板 → 6 张岗位卡（intern/chiefEngineer/chiefMate/bosun/ratedSeafarer/captain，含你/老轨/大副/老周/阿岚/船长）、页脚可见、`scrollHeight=clientHeight=342`（844×390 无滚动）、关闭后隐藏；8 拍每拍的警报卡+工作站职责链全部含正确派工/执行/带班旁站/验收角色，个人休息两拍不出现派工链且显示「个人休息·非岗位/不计考核」；日志盖章拍教练明确「值班交接章（不是船长章）」。
-  - **3D 船员名牌与工作作息驱动现场（v1.0）**：职责板实时值守行 `老轨 机舱值班｜大副 驾驶台当班｜老周 甲板 · 带班绑扎｜阿岚 甲板 · 搭手作业｜船长 驾驶台指挥`，六卡无滚动仍通过；逐拍核对主场景真身与名牌：shift1 驾驶台 `[captain, chiefMate]`；storm `[captain, chiefEngineer, chiefMate]`；handover `[captain, chiefMate, ratedSeafarer]`；meal 玩家宿舍无同事；shift3 `[captain, chiefEngineer, chiefMate]`；night4 走廊只有 `[ratedSeafarer]`（老周休班不在走廊）；dawn 走廊 `[bosun, ratedSeafarer]`；port 整船外景无内部 NPC。打开绑扎 3D 工位后 `#workCrewLabels` 显示 `老周 / 水手长 · 带班` 与 `阿岚 / 值班水手 · 搭手` 两名真身，坐标有效；其余 3D 工位不显示甲板组。全部通过，无 console error。
+  - **3D 船员名牌与工作作息驱动现场（v1.0）**：职责板实时值守行 `老轨 机舱值班｜大副 驾驶台当班｜老周 甲板 · 带班绑扎｜阿岚 甲板 · 搭手作业｜船长 驾驶台指挥`，六卡无滚动仍通过；逐拍核对主场景真身与名牌：shift1 驾驶台 `[captain, chiefMate]`；storm `[captain, chiefEngineer, chiefMate]`；handover `[captain, chiefMate, ratedSeafarer]`；meal 玩家宿舍无同事；shift3 `[captain, chiefEngineer, chiefMate]`；night4 走廊只有 `[ratedSeafarer]`（老周休班不在走廊）；dawn 走廊 `[bosun, ratedSeafarer]`；port 整船外景无内部 NPC。打开绑扎 3D 工位后 `#workCrewLabels` 显示 `老周 / 水手长 · 带班` 与 `阿岚 / 值班水手 · 搭手` 两名真身，坐标有效；v1.1 继续核对：应急舵机、油水分离器工位只有 `老轨 / 轮机长 · 授权旁站` 一名现场真身，护栏保养工位只有 `老周 / 水手长 · 带班` 一名，名牌坐标有效、无无关人员；四工位真实手势全部通过，无 console error。
   - 每拍完成前 actions=0、完成后尚未收工仍 actions=0，收工才加上对应分数/状态；逐拍终态：考核 1,2,3,3,4,4,5,6；状态按序为 (51,42,73) → … → (56,47,94)。
   - 最终 8/8 good、考核 6、薪津 ¥7,280、通过、结算可见、1080×1920 日志卡列出全部 8 个动作、PNG blob 有效；点「再跑一条船期」后工作台复位为未完成的新绑扎任务（next=0/tension=0/completed=false）；无 console error。
 - 证据截图：`docs/assets/demo/`（34 张，新增驾驶台船员实拍、走廊老周/阿岚实拍、六人角色图鉴）。详细数据与未验证项见 [`docs/DEMO_ACCEPTANCE.md`](../docs/DEMO_ACCEPTANCE.md)。
@@ -236,7 +256,7 @@ demo/
 │  ├─ character.js     # 刚性分段角色骨骼
 │  ├─ rigMath.js       # 步态/动作数学与限位（Node 可测）
 │  ├─ assets.js / materials.js / environment.js
-├─ assets/models/      # 160 个 Sculta OBJ + index.json（character 30 / work3d 63 等）
+├─ assets/models/      # 162 个 Sculta OBJ + index.json（character 30 / work3d 65 等）
 ├─ vendor/             # Three.js v0.170.0（MIT）
 └─ tests/              # game / rig / browser-smoke / actions-smoke
 ```

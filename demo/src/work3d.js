@@ -88,20 +88,26 @@ export class Work3DStation {
     this._buildCargo();
     this._buildMaintenance();
     this._buildWheels();
-    // On-deck crew for the lashing job, straight from the work/rest roster:
-    // bosun (带班) and 阿岚 (搭手) stand on the cargo deck behind the working
-    // area, behind the 3D crate rather than inside the touch target.
+    // On-site crew for every 3D job, straight from the work/rest roster.
+    // Each actor is parented to its own scenery root and shown only when that
+    // task is open AND the beat schedule assigns the role to this station:
+    //   cargo: bosun(带班) + ratedSeafarer(搭手)
+    //   steering/separator: chiefEngineer(授权旁站)
+    //   maintenance: bosun(带班)
     this.workCrew = [];
     for (const cfg of [
-      { roleId: 'bosun', x: -3.72, y: 1.16, yaw: Math.PI + 0.20, scale: 0.70 },
-      { roleId: 'ratedSeafarer', x: 2.02, y: 1.12, yaw: Math.PI - 0.18, scale: 0.66 },
+      { roleId: 'bosun', rootName: 'cargo', station: 'cargo', tag: '水手长 · 带班', x: -3.72, y: 1.16, yaw: Math.PI + 0.20, scale: 0.70 },
+      { roleId: 'ratedSeafarer', rootName: 'cargo', station: 'cargo', tag: '值班水手 · 搭手', x: 2.02, y: 1.12, yaw: Math.PI - 0.18, scale: 0.66 },
+      { roleId: 'chiefEngineer', rootName: 'steer', station: 'steering', tag: '轮机长 · 授权旁站', x: 3.62, y: 0.05, yaw: Math.PI - 0.32, scale: 0.68 },
+      { roleId: 'chiefEngineer', rootName: 'sep', station: 'separator', tag: '轮机长 · 授权旁站', x: 3.55, y: 0.10, yaw: Math.PI - 0.32, scale: 0.68 },
+      { roleId: 'bosun', rootName: 'maint', station: 'maintenance', tag: '水手长 · 带班', x: 4.62, y: -0.35, yaw: Math.PI - 0.34, scale: 0.68 },
     ]) {
       const actor = new CrewActor(lib, materials, cfg.roleId);
       actor.root.position.set(cfg.x, cfg.y, 0);
       actor.root.rotation.set(0, 0, cfg.yaw);
       actor.root.scale.setScalar(cfg.scale);
       actor.setVisible(false);
-      this.cargoRoot.add(actor.root);
+      ({ cargo: this.cargoRoot, maint: this.maintRoot, steer: this.steerRoot, sep: this.sepRoot })[cfg.rootName].add(actor.root);
       this.workCrew.push({ actor, ...cfg });
     }
     this._bind();
@@ -214,6 +220,8 @@ export class Work3DStation {
   _buildWheels() {
     // ---- emergency steering console (work_steer_* + work_wheel_orange) ----
     const sr = this.steerRoot;
+    sr.add(this._model('work_steer_wall', { castShadow: false, receiveShadow: true }));
+    sr.add(this._model('work_steer_floor', { castShadow: false, receiveShadow: true }));
     sr.add(this._model('work_steer_console', { castShadow: false, receiveShadow: true }));
     sr.add(this._model('work_steer_panel', { receiveShadow: true }));
     sr.add(this._model('work_steer_label'));
@@ -388,20 +396,28 @@ export class Work3DStation {
 
   close() { this.open = false; this._releasePointer(); }
 
-  // Project the on-site deck crew head anchors into the workstation canvas.
-  // Returns [] for wheels/maintenance (their close-ups stay tool-focused).
+  // Show only the on-site crew scheduled for this station in this beat.
+  _showCrewFor(station, beatId) {
+    for (const w of this.workCrew) {
+      const sched = CREW_SCHEDULE[beatId]?.[w.roleId];
+      const on = w.station === station && !!sched && sched.station === station;
+      w.actor.setVisible(on);
+      if (on) { w.actor.rig.reset('idle'); w.actor.rig.setMode('idle'); }
+    }
+  }
+
+  // Project the on-site crew head anchors into the workstation canvas.
   getCrewLabelData() {
-    if (!this.open || !this.state || this.state.kind !== 'lashing') return [];
+    if (!this.open || !this.state) return [];
     const out = [];
-    for (const { actor } of this.workCrew) {
+    for (const { actor, tag } of this.workCrew) {
       if (!actor.root.visible) continue;
       const world = new THREE.Vector3();
       actor.labelAnchor.getWorldPosition(world);
       const ndc = world.clone().project(this.camera);
       const role = ROLES[actor.roleId];
-      const dutyTag = actor.roleId === 'bosun' ? '水手长 · 带班' : '值班水手 · 搭手';
       out.push({
-        roleId: actor.roleId, name: role.name, tag: dutyTag || ROLE_TAGS[actor.roleId],
+        roleId: actor.roleId, name: role.name, tag: tag || ROLE_TAGS[actor.roleId],
         nx: ndc.x * 0.5 + 0.5, ny: -ndc.y * 0.5 + 0.5,
         visible: ndc.z > -1 && ndc.z < 1 && Math.abs(ndc.x) < 1.08 && Math.abs(ndc.y) < 1.16,
       });
@@ -421,13 +437,10 @@ export class Work3DStation {
   _setup(task) {
     this.completed = false; this.quality = 'good'; this.clock = 0; this.doneAt = 0;
     this._releasePointer();
+    for (const { actor } of this.workCrew) actor.setVisible(false);
     if (task.action === 'lashing') {
       this.cargoRoot.visible = true; this.maintRoot.visible = false; this.steerRoot.visible = false; this.sepRoot.visible = false;
-      for (const { actor, roleId } of this.workCrew) {
-        const scheduled = CREW_SCHEDULE.shift1[roleId];
-        actor.setVisible(!!scheduled && scheduled.station === 'cargo');
-        actor.rig.reset('idle'); actor.rig.setMode('idle');
-      }
+      this._showCrewFor('cargo', 'shift1');
       this.camera.fov = 34; this.camera.position.set(1.55, 3.05, 8.9); this.camera.lookAt(-0.05, 1.25, 0.05);
       this.sun.position.set(-4.2, 8.2, 7.5); this.fill.position.set(6, 3.5, 4);
       this.state = {
@@ -448,7 +461,9 @@ export class Work3DStation {
     } else {
       // maintenance / rust→paint
       this.cargoRoot.visible = false; this.maintRoot.visible = true; this.steerRoot.visible = false; this.sepRoot.visible = false;
-      this.camera.fov = 32; this.camera.position.set(0.55, 2.72, 7.35); this.camera.lookAt(0, 2.12, 0.0);
+      // v1.1 wider bay framing: panel remains left/centre, bosun 老周 is
+      // visible standing on the floor at right beside the tool cart.
+      this.camera.fov = 39; this.camera.position.set(0.55, 2.72, 8.35); this.camera.lookAt(0.62, 2.02, 0.0);
       this.sun.position.set(-3.8, 7.6, 8.4); this.fill.position.set(5.5, 3.2, 5.8);
       const rustDefs = [
         { x: 185, y: 180, rx: 108, ry: 64 }, { x: 360, y: 318, rx: 122, ry: 68 }, { x: 545, y: 190, rx: 92, ry: 58 },
@@ -492,6 +507,7 @@ export class Work3DStation {
         lastX: null, lastY: null, toolU: 846, toolV: 404, lastDirX: 1, lastDirY: 0, dirty: true,
       };
       this.wireTool.visible = true; this.paintTool.visible = false;
+      this._showCrewFor('maintenance', 'dawn');
       this._refreshPanelTexture();
       this._placeTools();
     }
@@ -504,16 +520,17 @@ export class Work3DStation {
     const steering = task.variant === 'steering';
     this.cargoRoot.visible = false; this.maintRoot.visible = false;
     this.steerRoot.visible = steering; this.sepRoot.visible = !steering;
-    this.camera.fov = steering ? 33 : 32;
+    this._showCrewFor(steering ? 'steering' : 'separator', steering ? 'storm' : 'shift3');
+    this.camera.fov = steering ? 36 : 36;
     if (steering) {
-      this.camera.position.set(0.42, 2.12, 7.05); this.camera.lookAt(0, 1.93, 0.0);
+      this.camera.position.set(0.42, 2.05, 8.05); this.camera.lookAt(0.22, 1.88, 0.0);
       this.sun.position.set(-3.8, 7.4, 8.0); this.fill.position.set(5.2, 3.1, 5.6);
       this.steerWheel.position.set(0, -0.30, 1.82);
       this.steerWheel.rotation.set(0, 0, 0);
       this.steerNeedle.rotation.y = -135 * Math.PI / 180;
       this._setLamp(this.steerLamps, false, 0);
     } else {
-      this.camera.position.set(0.46, 2.16, 7.10); this.camera.lookAt(0, 1.92, 0.0);
+      this.camera.position.set(0.46, 2.08, 8.20); this.camera.lookAt(0.25, 1.86, 0.0);
       this.sun.position.set(-3.4, 7.2, 8.2); this.fill.position.set(5.0, 3.0, 6.0);
       this.sepWheel.position.set(1.28, -0.28, 1.62);
       this.sepWheel.rotation.set(0, 0, 0);
