@@ -421,3 +421,23 @@
 - 视觉：按住时手轮旋转、水柱闪烁落下、涟漪扩散淡出、槽内水面铺开、镜面热雾从落水点向外散开并露出倒影底图；完成后镜面完全清明。松手水柱与涟漪立刻停，进度保留。
 - 现场 NPC：`CREW_SCHEDULE.night4.ratedSeafarer.station='wash'`（原为 null，仍在 corridor 巡夜），3D 盥洗区右侧显示阿岚（值班水手 · 巡夜）及头顶名牌；主场景走廊仍只出现阿岚一人。
 - 测试：`game.test` 3D 任务 7 / 2D 1 并断言 night4 ratedSeafarer.station='wash'；`actions-smoke` 用 `state.wheelScreen` 真实触摸按住 1.6 秒完成，并新增 `wash_face` 工位现场只有阿岚（值班水手 · 巡夜）及名牌断言；`browser-smoke` 保持 44/44。
+
+---
+
+## 2026-12-23 凌晨第八轮 · 离泊鸣笛 3D 化的晨景天穹/蒸汽 billboard 调研（v1.5）
+
+**本次任务**：完成 HANDOFF §9 最后 1 个 2D 动作 `port_horn`（离泊鸣笛）的 Sculta 3D 工位化：驾驶台侧翼汽笛台（黄铜长笛/拉环/拉索/空气压力表/控制盒/护栏/救生圈/晨光港景背板），船长下令验收、老轨现场见证；按住拉环连续 1.5 秒拉响长笛，松手即停。
+
+### 参考核对（实际读取源码）
+
+| 仓库 / 文件 | 读到的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `mrdoob/three.js` 路 `examples/jsm/objects/Sky.js`（dev 分支 r188） | 新版 `Sky` 不是单纯 Preetham 天穹：在片元着色器里做了 4 步体积云光线步进+云自阴影+多散射，并首次渲染时用全屏三角形把 512² `HalfFloatType` 梯度噪声烘焙进 `WebGLRenderTarget`；`ShaderMaterial` + `BackSide` + `depthWrite:false` + 远平面深度；`BoxGeometry(1,1,1)` 放大 10000；`turbidity` 已弃用改 `mieCoefficient`，`up` 已移除；要求 WebGL2 与 `textureLod`；每像素最多约 10 次纹理采样。 | **拒绝**：HalfFloat RenderTarget / WebGL2 在低端移动 WebView 有兼容风险，像素成本高、与本项目「圆润 Q 版 + 轻 PBR」画风不一致。**改为一张静态 `CanvasTexture` 晨景背板**（Canvas2D 画晨光渐变/太阳/港口剪影/海面波纹 + `MeshBasicMaterial`），一次绘制、零逐帧成本，与 v1.4 镜面 CanvasTexture 做法同源。 |
+| `mrdoob/three.js` 路 `src/objects/Sprite.js` | `Sprite` 是始终面向相机的四顶点共享平面（`_geometry` 模块级共享，`SpriteMaterial` + 贴图，`sizeAttenuation` 控制透视缩放，`center` 为锚点；`raycast` 需要 `raycaster.camera`，不能投影阴影）。 | **采用其思路**：长笛喷出的蒸汽用程序化 Canvas 径向渐变贴图 + `CanvasTexture` + `THREE.Sprite` billboard 粒子（始终面向相机、零几何体），只为视觉特效，不参与拾取；音波改用 3 件由 Sculta `work_horn_wave` 环克隆缩放的扩散环，不引入点精灵管线。 |
+
+### 本轮决定（port_horn）
+
+- 新增 `HORN` 约 23 件 `work_horn_*` Sculta 资产：驾驶台侧翼甲板/警示线、前舷墙+木扶手帽+嵌板、右侧栏杆立柱与横杆、黄铜长笛柱/底座/斜撑、分段扩张的黄铜喇叭口+喉管+箍环+深色喇叭内壁、黄铜抱箍托架、空气管路、控制盒+黄铜铭牌、压力表（奶油表盘/金圈/可转橙针）、横向悬臂+滑轮组、橙色拉索（静态段+可变长度段）、橙色拉环、救生圈+绑带、晨景海面/岸桥细节用背板 Canvas 绘制。
+- 交互：`port_horn.renderer='3d'`；按住 3D 拉环（实时投影 `ringScreen/ringRadiusPx`）持续 1.5s；按住时拉环下移、拉索伸长、压力表指针上扬、喇叭口喷出蒸汽 Sprite、音波环扩散；松手即停并计 `breaks`；`breaks<=2` good 否则 rough；未完成不 `_finish`、未收工不回写数值。
+- 现场 NPC：`CREW_SCHEDULE.port.captain.station='horn'`、`port.chiefEngineer.station='horn'`（place 仍 bridge/engine、status 仍 onWatch，主场景外景仍不穿帮）；3D 侧翼甲板左站 **船长（全船总指挥·下令验收）**、右站 **老轨（轮机长·见证）**，头顶名牌。
+- 测试：`game.test` 3D 8 / 2D 0 并断言 port station；`actions-smoke` 用 `state.ringScreen` 真实触摸按住完成，并断言汽笛台现场只有船长+老轨名牌；`browser-smoke` 44/44。

@@ -1,22 +1,22 @@
 # 《跑船90天》项目交接文档
 
-> 最后更新：2026-12-23 04:55（Asia/Shanghai）  
-> 当前版本：**P0 H5 Demo v1.4**  
+> 最后更新：2026-12-23 05:48（Asia/Shanghai）  
+> 当前版本：**P0 H5 Demo v1.5**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`0a9ae62 feat: add Sculta 3D cold-water wash bay with hold-valve gesture`（本地提交，未 push）  
+> 最新提交：`待提交（v1.5：离泊鸣笛 3D 工位，基于 d12c54d）`  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
-## 0. v1.4 增量导读（最新，覆盖下文 v1.1/v1.2/v1.3 旧值）
+## 0. v1.5 增量导读（最新，覆盖下文 v1.1–v1.4 旧值）
 
-- 当前版本 **v1.4（2026-12-23 04:55）**：按 §9 继续把 `wash_face`（夜班冷水洗脸）从 Canvas2D 升级为 Sculta 3D 走廊盥洗区工位，`renderer:'3d'`；至此 **7 个 3D 工位**（绑扎、应急舵机、油水分离器、护栏保养、值班交接章、泡面注水、冷水洗脸）+ **仅剩 1 个 2D 手势（离泊鸣笛）**。
-- **新增 26 件 `work_wash_*`（WASH 列表）**：走廊舱壁+奶油腰线/踢脚、奶油釉面墙砖+珊瑚腰花砖、地面+防滑筋、深青防滑垫、黄铜地漏、黄铜镜框+铆钉、镜下水木架、漱口杯+牙刷、按压洗手液瓶、黄铜毛巾杆、奶油毛巾+珊瑚条纹、`difference` 真中空陶瓷盥洗槽+前缘挡水条、黄铜托架+排水口、加粗黄铜鹅颈水龙头+红色冷水环、红色阀体+红色手轮+奶油轮帽、青绿冷水管路+管卡、镜上壁灯，以及槽内水面、落水柱、双圈涟漪 3 件动态件。全库 **223 OBJ / 163,802 三角面 / 6,447,533 B（约 6.15 MiB），work3d 126**。`ASSETS = ... + DETAIL + HANDOVER + MEAL + WASH`。
-- **盥洗区实现（`work3d.js`）**：新增 `washRoot`、`_buildWash`、`_setupWash`、`_projectWash`、`_drawWashMirror`、`_updateWashVisuals`；`WASH` 常量（阀轮心 1.55,1.48,1.42 / 出水嘴 -0.35,1.16,1.345 / 镜面 1.76×0.94 / duration 1.6s）。相机 fov37 pos(0.48,2.88,4.05) lookAt(0.48,2.10,0)。按住墙上红色冷水阀手轮（实时投影 `wheelScreen/wheelRadiusPx`）→ `holding=true`、`progress += dt/1.6`，手轮绕 Y 轴旋转、水柱闪烁落下、涟漪扩散、水面铺开、镜面热雾从落水点向外散开；松手即停并 `breaks++`；`breaks<=2` good 否则 rough；未完成不 `_finish`。
-- **镜面**：黄铜框内嵌 `PlaneGeometry`（`rotation.x=π/2`）+ `CanvasTexture`（640×342），画镜面倒影底图/窗光/龙头倒影+水汽雾珠，按 `mirrorKey=round(p*250)` 仅在进度变化时重绘并 `needsUpdate`；**不引入 `Reflector`**（额外整场景渲染 pass，移动端不划算，理由见 RESEARCH_LOG 第七轮）。
-- **现场 NPC**：`CREW_SCHEDULE.night4.ratedSeafarer.station='wash'`（`place` 仍 `corridor`，`status` 仍 `onWatch`），3D 盥洗区右侧站 **阿岚（值班水手·巡夜）**，走 `#workCrewLabels` 名牌；主场景走廊仍只出现阿岚一人。
-- **其它**：`main.js` 仪表标签 `hold+wash` 显示「冲脸进度」；`TASKS.wash_face.renderer='3d'`。测试：`game.test` 通过（3D 7 / 2D 1，新增 `night4.ratedSeafarer.station='wash'`）；`rig.test` 38,262；`actions-smoke` 46/46（`hold()` 兼容 3D `wheelScreen`，`stationExpect` 新增 `wash_face` 现场仅阿岚·巡夜名牌断言）；`browser-smoke` 44/44。实拍 `docs/assets/demo/p0-work-wash3d-initial.jpg` / `-mid.jpg` / `-done.jpg`（`docs/assets/demo/` 共 42 张）。
-- **调研留痕**：`docs/RESEARCH_LOG.md` 第七轮：`mrdoob/three.js` `examples/jsm/objects/Reflector.js`（读后拒绝：额外渲染 pass/渲染目标/斜裁剪）、`src/textures/CanvasTexture.js`（采用按需 `needsUpdate`）、`examples/webgl_mirror.html`（仅取到页面标题，未作依据）。
-- **v1.3（上一轮）**：泡面注水 3D 工位已完成（见提交 `3804521`；workCrew 现有 8 个 actor）。
-- **下一步**：最后 1 个 2D→3D：**离泊鸣笛**（驾驶台/船首汽笛，船长令/老轨见证，外景不穿帮）→ NPC 岗位微动作/跨拍过渡 → 真机打包与联机。冷水洗脸已完成，不要重复做。
+- 当前版本 **v1.5（2026-12-23 05:48）**：按 §9 完成最后 1 个 2D→3D，把 `port_horn`（离泊鸣笛）升级为 Sculta 3D 驾驶台侧翼汽笛台，`renderer:'3d'`；至此 **8 个动作全部为 3D 工位**（绑扎、应急舵机、油水分离器、护栏保养、值班交接章、泡面注水、冷水洗脸、离泊鸣笛），Canvas2D 真实手势仅保留为历史实现/回退路径（`renderer` 缺省时仍可用）。
+- **新增 24 件 `work_horn_*`（HORN 列表）**：侧翼甲板+防滑筋、黄色警示线、前舷墙+踢脚、7 道加强嵌板、柚木扶手帽、右侧奶油栏杆、汽笛立柱+底座+斜撑+装饰箍、分段扩张黄铜喇叭口+喉管+三道箍环、深色喇叭内壁、托架、青绿压缩空气管、控制盒、黄铜铭牌、压力表盘、黄铜表圈、可摆橙针、拉索悬臂、黄铜滑轮组、橙色拉索静态段、可变长度拉索、橙色拉环、救生圈+四段奶油反光带、汽笛音波环。全库 **247 OBJ / 180,486 三角面 / 7,097,537 B（约 6.77 MiB），work3d 150**。`ASSETS = ... + DETAIL + HANDOVER + MEAL + WASH + HORN`。
+- **汽笛台实现（`work3d.js`）**：新增 `hornRoot`、`_buildHorn`、`_drawHornBackdrop`、`_setupHorn`、`_projectHorn`、`_updateHornVisuals`；`HORN` 常量（长笛喉心 0.22,1.42,2.28 / 喇叭口 -0.47,1.42,2.28 / 拉环 home 1.35,1.36,1.38 / 下拉 0.22 / 压力表 0.22,1.34,1.84 / duration 1.5s）。相机 fov37 pos(0.35,2.62,4.55) lookAt(0.35,1.58,0)。按住橙色拉环（实时投影 `ringScreen/ringRadiusPx`）→ `holding=true`、`progress += dt/1.5`，`pullK` damp 驱动拉环下拉+抖动、拉索 `scale.z` 随环高伸缩、压力表指针 rest -2.35→full 0.95、喇叭口喷出 7 个 `THREE.Sprite` 蒸汽团、3 个 `work_horn_wave` 音波环沿 -X 扩散淡出；松手即停并 `breaks++`；`breaks<=2` good 否则 rough；未完成不 `_finish`。
+- **晨景背板**：一张静态 `CanvasTexture`（1024×512）画在天光渐变/低角度太阳/云带/港口仓库与岸桥剪影/防波堤灯塔/海面波纹与日影柱，贴在 `PlaneGeometry(10,5)`（`rotation.x=π/2`、`MeshBasicMaterial`、`toneMapped:false`）上；**不引入 Sky shader**（新版含体积云 + HalfFloat 噪声 RenderTarget，移动端兼容/性能风险，理由见 RESEARCH_LOG 第八轮）。
+- **现场 NPC**：`CREW_SCHEDULE.port.captain.station='horn'`、`port.chiefEngineer.station='horn'`（`place` 仍 `bridge`/`engine`，`status` 仍 `onWatch`），侧翼左站 **船长（船长·下令验收）**、右站 **老轨（轮机长·见证）**；`main.js:initWorkCrewLabels` 名牌槽新增 `captain`（此前只有 bosun/ratedSeafarer/chiefEngineer/chiefMate，导致船长名牌不显示）；主场景外景仍不出现 NPC 穿帮。
+- **其它**：`main.js` 仪表标签 `hold+horn` 显示「鸣笛进度」；`TASKS.port_horn.renderer='3d'`。测试：`game.test` 通过（3D 8 / 2D 0，新增 `port.captain/chiefEngineer.station='horn'`）；`rig.test` 38,262；`actions-smoke` 46/46（`hold()` 兼容 3D `ringScreen`，`stationExpect` 新增 `port_horn` 现场仅船长+老轨名牌断言）；`browser-smoke` 44/44。实拍 `docs/assets/demo/p0-work-horn3d-initial.jpg` / `-mid.jpg` / `-done.jpg`（`docs/assets/demo/` 共 45 张；旧 2D `p0-work-horn-*.jpg` 保留作历史证据）。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第八轮：`mrdoob/three.js` `examples/jsm/objects/Sky.js`（读后拒绝：体积云+HalfFloat 噪声烘焙 RT+WebGL2 要求，移动端过重）、`src/objects/Sprite.js`（采用其 billboard 思路做蒸汽）。
+- **v1.4（上一轮）**：冷水洗脸 3D 盥洗区已完成（见提交 `0a9ae62`；workCrew 现有 10 个 actor）。
+- **下一步**：NPC 岗位微动作（指向/递工具/点头/查看仪表）与跨拍过渡 → 真机打包（需用户提供 bilibilitoy/TapTap CLI 与许可证选择）→ 联机同步/远端玩家名牌。8 项动作已全部 3D 化，不要重复做。
 
 ---
 
@@ -28,17 +28,17 @@
 
 `绑扎货箱 → 应急舵机手轮 → 值班交接章 → 泡面注水 → 油水分离器排污阀 → 冷水冲脸 → 护栏除锈刷漆 → 离泊鸣笛 → 结算与竖版日志卡`
 
-其中 7 项（绑扎、除锈→刷漆、应急舵机、油水分离器、值班交接章、泡面注水、**冷水洗脸**）是 **Sculta Rattle 建模 + Three.js 3D 工位**，其余 1 项（离泊鸣笛）是 **Canvas2D 真实手势特写**，仍共用同一 DOM 工位壳与 WebAudio 音效。
+其中 8 项（绑扎、除锈→刷漆、应急舵机、油水分离器、值班交接章、泡面注水、冷水洗脸、**离泊鸣笛**）全部是 **Sculta Rattle 建模 + Three.js 3D 工位**，共用同一 DOM 工位壳与 WebAudio 音效；Canvas2D 真实手势实现保留作历史/回退路径但已无节拍使用。
 
 当前已完成到 **NPC 体系 + 写实设备场景**：
 
 - 六名角色（你/老轨/大副/老周/阿岚/船长）各有同画风 Sculta 3D 刚体模型、岗位配色/装备，联机可复用同一 `CrewActor` 工厂与名牌数据契约。
 - 在场角色头顶实时投影 **「名字 + 职位」** DOM 名牌；主场景与工位内的名牌分层、互相不污染。
 - `CREW_SCHEDULE` 40 条值守表按 8 拍 × 5 人驱动主场景（驾驶台/走廊/宿舍/外景）NPC 出现与隐藏：**当班才上、休班不站岗**。
-- **六个 3D 工位有现场 NPC/旁站/巡夜，泡面为个人休息无 NPC**：绑扎甲板老周（带班）+阿岚（搭手）；应急舵机老轨（轮机长·授权旁站）；油水分离器老轨（轮机长·授权旁站）；护栏保养老周（水手长·带班）；**值班交接桌阿岚（值班水手·填写交接，桌右）+大副（甲板部·复核，桌左）**；**夜间盥洗区阿岚（值班水手·巡夜，右侧）**。头顶都有职责名牌。
-- **各 3D 工位设备密度已升级（31+2+16+19+26 件细节/新增资产）**：货箱波纹/反光条/系固环/系缆桩/消防箱/背景叠箱门锁杆；保养区地台/底座/工具车/漆桶/墙管阀门；舵机台车钟/VHF/开关/扶手/驾驶台舱壁地台；分离器机舱墙/地台/管路/旁通阀/百叶/排油桶；交接桌舱壁/侧窗金框/木桌抽屉/青绿桌面/记录簿纸页/印泥/铜章木柄/签字笔/台灯；泡面桌舱壁/舷窗金框/木桌台面/置物架/瓷碗/保温壶/电热水壶/开口泡面杯/干面饼/水位盘/水柱/蒸汽；洗漱台舱壁/墙砖腰花/地垫地漏/黄铜镜框+镜面/置物架漱口杯洗手液/毛巾杆条纹毛巾/陶瓷盥洗槽/黄铜托架/鹅颈水龙头/红色冷水阀手轮/冷水管路/壁灯/水面/水柱/涟漪。
+- **七个 3D 工位有现场 NPC/旁站/巡夜/下令见证，泡面为个人休息无 NPC**：绑扎甲板老周（带班）+阿岚（搭手）；应急舵机老轨（轮机长·授权旁站）；油水分离器老轨（轮机长·授权旁站）；护栏保养老周（水手长·带班）；**值班交接桌阿岚（值班水手·填写交接，桌右）+大副（甲板部·复核，桌左）**；**夜间盥洗区阿岚（值班水手·巡夜，右侧）**；**离泊侧翼汽笛台船长（船长·下令验收，左）+老轨（轮机长·见证，右）**。头顶都有职责名牌。
+- **各 3D 工位设备密度已升级（31+2+16+19+26+24 件细节/新增资产）**：货箱波纹/反光条/系固环/系缆桩/消防箱/背景叠箱门锁杆；保养区地台/底座/工具车/漆桶/墙管阀门；舵机台车钟/VHF/开关/扶手/驾驶台舱壁地台；分离器机舱墙/地台/管路/旁通阀/百叶/排油桶；交接桌舱壁/侧窗金框/木桌抽屉/青绿桌面/记录簿纸页/印泥/铜章木柄/签字笔/台灯；泡面桌舱壁/舷窗金框/木桌台面/置物架/瓷碗/保温壶/电热水壶/开口泡面杯/干面饼/水位盘/水柱/蒸汽；洗漱台舱壁/墙砖腰花/地垫地漏/黄铜镜框+镜面/置物架漱口杯洗手液/毛巾杆条纹毛巾/陶瓷盥洗槽/黄铜托架/鹅颈水龙头/红色冷水阀手轮/冷水管路/壁灯/水面/水柱/涟漪；汽笛台侧翼甲板/警示线/舷墙嵌板+柚木扶手/栏杆/汽笛立柱/黄铜长笛/控制盒+铭牌/压力表/悬臂+滑轮/拉索/拉环/救生圈/音波环/晨景背板。
 
-最新验收：`game.test` 通过、`rig.test` **38,262** 断言通过、`actions-smoke` **46/46**、`browser-smoke` **44/44**、实拍 42 张、文档本地链接全部有效。
+最新验收：`game.test` 通过、`rig.test` **38,262** 断言通过、`actions-smoke` **46/46**、`browser-smoke` **44/44**、实拍 45 张、文档本地链接全部有效。
 
 ---
 

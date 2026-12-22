@@ -61,6 +61,22 @@ const WASH = {
   duration: 1.6,
 };
 
+// v1.5 departure horn (bridge wing, captain order / chief engineer witness):
+// hold the orange pull ring for 1.5 s; releasing early stops the blast and
+// counts a break.
+const HORN = {
+  hornPos: { x: 0.22, y: 1.42, z: 2.28 },      // throat centre of the brass horn
+  bell: { x: -0.47, y: 1.42, z: 2.28 },        // bell mouth (steam / wave origin)
+  ringHome: { x: 1.35, y: 1.36, z: 1.38 },     // pull ring centre at rest
+  ringSpan: 0.27,
+  ringPull: 0.22,                              // how far the ring drops while held
+  cordY: 1.42,
+  cordTop: 1.80,
+  gauge: { x: 0.22, y: 1.34, z: 1.84 },
+  needleRest: -2.35, needleFull: 0.95,
+  duration: 1.5,
+};
+
 function rr(ctx, x, y, w, h, r) {
   const q = Math.min(r, w / 2, h / 2);
   ctx.beginPath(); ctx.moveTo(x + q, y);
@@ -123,7 +139,8 @@ export class Work3DStation {
     this.handRoot = new THREE.Group();
     this.mealRoot = new THREE.Group();
     this.washRoot = new THREE.Group();
-    this.world.add(this.cargoRoot, this.maintRoot, this.steerRoot, this.sepRoot, this.handRoot, this.mealRoot, this.washRoot);
+    this.hornRoot = new THREE.Group();
+    this.world.add(this.cargoRoot, this.maintRoot, this.steerRoot, this.sepRoot, this.handRoot, this.mealRoot, this.washRoot, this.hornRoot);
     this.cargoRoot.visible = false;
     this.maintRoot.visible = false;
     this.steerRoot.visible = false;
@@ -131,12 +148,14 @@ export class Work3DStation {
     this.handRoot.visible = false;
     this.mealRoot.visible = false;
     this.washRoot.visible = false;
+    this.hornRoot.visible = false;
     this._buildCargo();
     this._buildMaintenance();
     this._buildWheels();
     this._buildHandover();
     this._buildMeal();
     this._buildWash();
+    this._buildHorn();
     // On-site crew for every 3D job, straight from the work/rest roster.
     // Each actor is parented to its own scenery root and shown only when that
     // task is open AND the beat schedule assigns the role to this station:
@@ -155,13 +174,16 @@ export class Work3DStation {
       { roleId: 'chiefMate', rootName: 'hand', station: 'handover', tag: '甲板部 · 复核', x: -3.05, y: -0.18, yaw: Math.PI + 0.34, scale: 0.72 },
       // v1.4 wash bay: night-watch 阿岚 patrols past the basin while the intern washes up.
       { roleId: 'ratedSeafarer', rootName: 'wash', station: 'wash', tag: '值班水手 · 巡夜', x: 2.46, y: 0.96, yaw: Math.PI - 0.30, scale: 0.66 },
+      // v1.5 departure horn wing: captain orders & inspects, chief engineer witnesses.
+      { roleId: 'captain', rootName: 'horn', station: 'horn', tag: '船长 · 下令验收', x: -2.18, y: 0.78, yaw: Math.PI + 0.34, scale: 0.70 },
+      { roleId: 'chiefEngineer', rootName: 'horn', station: 'horn', tag: '轮机长 · 见证', x: 2.58, y: 0.84, yaw: Math.PI - 0.32, scale: 0.68 },
     ]) {
       const actor = new CrewActor(lib, materials, cfg.roleId);
       actor.root.position.set(cfg.x, cfg.y, 0);
       actor.root.rotation.set(0, 0, cfg.yaw);
       actor.root.scale.setScalar(cfg.scale);
       actor.setVisible(false);
-      ({ cargo: this.cargoRoot, maint: this.maintRoot, steer: this.steerRoot, sep: this.sepRoot, hand: this.handRoot, wash: this.washRoot })[cfg.rootName].add(actor.root);
+      ({ cargo: this.cargoRoot, maint: this.maintRoot, steer: this.steerRoot, sep: this.sepRoot, hand: this.handRoot, wash: this.washRoot, horn: this.hornRoot })[cfg.rootName].add(actor.root);
       this.workCrew.push({ actor, ...cfg });
     }
     this._bind();
@@ -828,6 +850,194 @@ export class Work3DStation {
     if (mKey !== s.mirrorKey) { s.mirrorKey = mKey; this._drawWashMirror(p); }
   }
 
+  // -------------------------------------------- departure horn wing (v1.5)
+  _buildHorn() {
+    const root = this.hornRoot;
+    root.add(this._model('work_horn_deck', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_horn_deck_line', { castShadow: false }));
+    root.add(this._model('work_horn_bulwark', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_horn_bulwark_inset', { castShadow: false }));
+    root.add(this._model('work_horn_caprail', { castShadow: true, receiveShadow: true }));
+    root.add(this._model('work_horn_railing', { receiveShadow: true }));
+    root.add(this._model('work_horn_mast', { castShadow: true, receiveShadow: true }));
+    root.add(this._model('work_horn_mount', { receiveShadow: true }));
+    root.add(this._model('work_horn_airpipe', { receiveShadow: true }));
+    root.add(this._model('work_horn_box', { castShadow: true, receiveShadow: true }));
+    root.add(this._model('work_horn_plate'));
+    root.add(this._model('work_horn_gauge_face'));
+    root.add(this._model('work_horn_gauge_trim'));
+    root.add(this._model('work_horn_arm', { castShadow: true, receiveShadow: true }));
+    root.add(this._model('work_horn_pulley', { receiveShadow: true }));
+    root.add(this._model('work_horn_cord_run'));
+    root.add(this._model('work_horn_lifebuoy', { receiveShadow: true }));
+    root.add(this._model('work_horn_lifebuoy_band'));
+    // Brass horn group (trumpet + dark mouth), aligned to the mast throat.
+    this.hornBell = new THREE.Group();
+    this.hornBell.position.set(HORN.hornPos.x, HORN.hornPos.y, HORN.hornPos.z);
+    this.hornBell.add(
+      this._model('work_horn_trumpet', { castShadow: true, receiveShadow: true }),
+      this._model('work_horn_mouth', { castShadow: false }),
+    );
+    root.add(this.hornBell);
+    // Gauge needle: group at dial centre, mesh authored along +z from pivot.
+    this.hornNeedle = new THREE.Group();
+    this.hornNeedle.position.set(HORN.gauge.x, HORN.gauge.y, HORN.gauge.z);
+    this.hornNeedle.add(this._model('work_horn_needle'));
+    this.hornNeedle.rotation.y = HORN.needleRest;
+    root.add(this.hornNeedle);
+    // Pull ring + variable-length cord (cord authored from z=0 down to z=-1).
+    this.hornRing = new THREE.Group();
+    this.hornRing.position.set(HORN.ringHome.x, HORN.ringHome.y, HORN.ringHome.z);
+    this.hornRing.add(this._model('work_horn_ring', { castShadow: true, receiveShadow: true }));
+    root.add(this.hornRing);
+    this.hornCord = this._model('work_horn_cord');
+    this.hornCord.position.set(HORN.ringHome.x, HORN.cordY, HORN.cordTop);
+    root.add(this.hornCord);
+    // Expanding sound-wave rings (clones of the Sculta torus).
+    this.hornWaves = [];
+    for (let i = 0; i < 3; i++) {
+      const wv = this._model('work_horn_wave', { castShadow: false });
+      wv.material = wv.material.clone();
+      Object.assign(wv.material, { transparent: true, opacity: 0.5, depthWrite: false });
+      wv.renderOrder = 5; wv.visible = false;
+      root.add(wv); this.hornWaves.push(wv);
+    }
+    // Steam puffs: billboard sprites from a procedural radial CanvasTexture
+    // (no extra geometry; see RESEARCH_LOG v1.5 for Sprite assessment).
+    const sc = document.createElement('canvas'); sc.width = 96; sc.height = 96;
+    const sg = sc.getContext('2d');
+    const rg = sg.createRadialGradient(48, 48, 4, 48, 48, 46);
+    rg.addColorStop(0, 'rgba(255,249,236,.95)'); rg.addColorStop(0.45, 'rgba(255,246,229,.55)'); rg.addColorStop(1, 'rgba(255,244,226,0)');
+    sg.fillStyle = rg; sg.fillRect(0, 0, 96, 96);
+    const steamTex = new THREE.CanvasTexture(sc);
+    this.hornSteam = [];
+    for (let i = 0; i < 7; i++) {
+      const mat = new THREE.SpriteMaterial({ map: steamTex, transparent: true, opacity: 0, depthWrite: false, color: 0xfff4e2 });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(0.3, 0.3, 1); sp.visible = false; sp.renderOrder = 6;
+      root.add(sp); this.hornSteam.push(sp);
+    }
+    // Dawn harbor backdrop: one static CanvasTexture plane behind the bulwark.
+    this.hornBackdropCanvas = document.createElement('canvas');
+    this.hornBackdropCanvas.width = 1024; this.hornBackdropCanvas.height = 512;
+    this.hornBackdropCtx = this.hornBackdropCanvas.getContext('2d');
+    this.hornBackdropTexture = new THREE.CanvasTexture(this.hornBackdropCanvas);
+    this.hornBackdropTexture.colorSpace = THREE.SRGBColorSpace;
+    this.hornBackdropTexture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    this._drawHornBackdrop();
+    const bgMat = new THREE.MeshBasicMaterial({ map: this.hornBackdropTexture, toneMapped: false });
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), bgMat);
+    bg.rotation.x = Math.PI / 2; // upright in Sculta XZ, facing -Y (camera side)
+    bg.position.set(0, 2.45, 1.45);
+    root.add(bg);
+  }
+
+  _drawHornBackdrop() {
+    const c = this.hornBackdropCtx, w = 1024, h = 512;
+    if (!c) return;
+    const horizon = 194;
+    const sky = c.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#eeb578'); sky.addColorStop(0.42, '#f5d29b'); sky.addColorStop(0.78, '#d3e7d4'); sky.addColorStop(1, '#93d2c5');
+    c.fillStyle = sky; c.fillRect(0, 0, w, horizon);
+    // Low sunrise: glow + disc.
+    const sunX = 300, sunY = 150;
+    const glow = c.createRadialGradient(sunX, sunY, 20, sunX, sunY, 190);
+    glow.addColorStop(0, 'rgba(255,238,184,.95)'); glow.addColorStop(0.35, 'rgba(255,216,146,.55)'); glow.addColorStop(1, 'rgba(255,216,146,0)');
+    c.fillStyle = glow; c.beginPath(); c.arc(sunX, sunY, 190, 0, TAU); c.fill();
+    c.fillStyle = '#ffe3aa'; c.beginPath(); c.arc(sunX, sunY, 48, 0, TAU); c.fill();
+    // Soft cloud bands.
+    const rng = rnd(4411);
+    for (let i = 0; i < 9; i++) {
+      const cx = rng() * w, cy = 20 + rng() * 110, cw = 90 + rng() * 160, ch = 10 + rng() * 16;
+      c.fillStyle = `rgba(255,240,214,${0.10 + rng() * 0.16})`;
+      c.beginPath(); c.ellipse(cx, cy, cw, ch, 0, 0, TAU); c.fill();
+    }
+    // Harbor silhouettes: warehouses left, gantry cranes right, breakwater + light mid-left.
+    c.fillStyle = 'rgba(20,68,82,.62)';
+    for (const [x, ww, hh] of [[40, 70, 34], [118, 44, 52], [170, 86, 28], [640, 60, 44], [710, 74, 30], [792, 52, 58], [852, 70, 36]]) c.fillRect(x, horizon - hh, ww, hh);
+    c.strokeStyle = 'rgba(20,68,82,.70)'; c.lineWidth = 4;
+    for (const bx of [648, 742]) {
+      c.beginPath();
+      c.moveTo(bx, horizon - 62); c.lineTo(bx, horizon);
+      c.moveTo(bx + 28, horizon - 62); c.lineTo(bx + 28, horizon);
+      c.moveTo(bx - 34, horizon - 62); c.lineTo(bx + 74, horizon - 62);
+      c.moveTo(bx - 34, horizon - 62); c.lineTo(bx - 58, horizon - 40);
+      c.moveTo(bx + 74, horizon - 62); c.lineTo(bx + 52, horizon - 76);
+      c.stroke();
+      c.fillStyle = 'rgba(20,68,82,.70)'; c.fillRect(bx + 48, horizon - 82, 16, 12);
+    }
+    c.fillStyle = 'rgba(20,68,82,.66)';
+    c.fillRect(470, horizon - 16, 120, 16); c.fillRect(506, horizon - 46, 14, 30); c.fillRect(502, horizon - 52, 22, 8);
+    // Sea band + sun reflection column + wave strokes.
+    const sea = c.createLinearGradient(0, horizon, 0, h);
+    sea.addColorStop(0, '#3f8591'); sea.addColorStop(0.35, '#225f6f'); sea.addColorStop(1, '#0d3342');
+    c.fillStyle = sea; c.fillRect(0, horizon, w, h - horizon);
+    const refl = c.createLinearGradient(sunX - 90, 0, sunX + 90, 0);
+    refl.addColorStop(0, 'rgba(255,224,160,0)'); refl.addColorStop(0.5, 'rgba(255,224,160,.42)'); refl.addColorStop(1, 'rgba(255,224,160,0)');
+    c.fillStyle = refl; c.fillRect(sunX - 90, horizon, 180, 160);
+    c.lineWidth = 3;
+    for (let i = 0; i < 16; i++) {
+      const yy = horizon + 8 + i * 9;
+      c.strokeStyle = i % 2 ? 'rgba(180,235,228,.20)' : 'rgba(9,45,58,.28)';
+      c.beginPath();
+      for (let x = -20; x <= w + 20; x += 22) {
+        const y2 = yy + Math.sin(x * 0.022 + i * 1.3) * (2 + i * 0.25);
+        if (x === -20) c.moveTo(x, y2); else c.lineTo(x, y2);
+      }
+      c.stroke();
+    }
+    if (this.hornBackdropTexture) this.hornBackdropTexture.needsUpdate = true;
+  }
+
+  _projectHorn() {
+    const s = this.state;
+    if (!s || s.kind !== 'horn') return;
+    this.camera.updateMatrixWorld(true); this.camera.updateProjectionMatrix();
+    s.ringScreen = this._projectLocal(HORN.ringHome.x, HORN.ringHome.y, HORN.ringHome.z);
+    const pL = this._projectLocal(HORN.ringHome.x - HORN.ringSpan, HORN.ringHome.y, HORN.ringHome.z);
+    const pR = this._projectLocal(HORN.ringHome.x + HORN.ringSpan, HORN.ringHome.y, HORN.ringHome.z);
+    const pT = this._projectLocal(HORN.ringHome.x, HORN.ringHome.y, HORN.ringHome.z + HORN.ringSpan);
+    const pB = this._projectLocal(HORN.ringHome.x, HORN.ringHome.y, HORN.ringHome.z - HORN.ringSpan);
+    s.ringRadiusPx = Math.max(28, (dist2(pL.sx, pL.sy, pR.sx, pR.sy) + dist2(pT.sx, pT.sy, pB.sx, pB.sy)) / 4);
+  }
+
+  _updateHornVisuals(dt) {
+    const s = this.state; if (!s || s.kind !== 'horn') return;
+    const p = clamp(s.progress, 0, 1);
+    const blowing = s.holding && s.progress < 1;
+    s.pullK = damp(s.pullK || 0, blowing ? 1 : 0, 12, dt);
+    const jitter = blowing ? Math.sin(this.clock * 46) * 0.004 : 0;
+    const rz = HORN.ringHome.z - HORN.ringPull * s.pullK + jitter;
+    this.hornRing.position.set(HORN.ringHome.x, HORN.ringHome.y, rz);
+    this.hornCord.scale.z = Math.max(0.04, HORN.cordTop - (rz + 0.30));
+    // Pressure needle: rises with pull progress, eases back when released.
+    s.pressure = damp(s.pressure || 0, blowing ? (0.22 + 0.78 * p) : 0, 7, dt);
+    this.hornNeedle.rotation.y = lerp(HORN.needleRest, HORN.needleFull, s.pressure);
+    // Sound-wave rings leave the bell along -X.
+    for (let i = 0; i < this.hornWaves.length; i++) {
+      const wv = this.hornWaves[i];
+      wv.visible = blowing;
+      if (!blowing) continue;
+      const ph = (this.clock * 1.15 + i / this.hornWaves.length) % 1;
+      wv.position.set(HORN.bell.x - 0.04 - ph * 1.35, HORN.bell.y, HORN.bell.z);
+      const ws = 0.85 + ph * 1.15;
+      wv.scale.set(1, ws, ws);
+      wv.material.opacity = (1 - ph) * 0.62;
+    }
+    // Steam puffs drift left/up from the bell mouth.
+    for (let i = 0; i < this.hornSteam.length; i++) {
+      const sp = this.hornSteam[i];
+      sp.visible = blowing;
+      if (!blowing) continue;
+      const ph = (this.clock * 0.82 + i / this.hornSteam.length) % 1;
+      const wob = Math.sin(this.clock * 3.1 + i * 1.7) * 0.05;
+      sp.position.set(HORN.bell.x - 0.05 - ph * 1.15, HORN.bell.y + wob, HORN.bell.z + ph * 0.42 + wob * 0.5);
+      const ss = 0.24 + ph * 0.92;
+      sp.scale.set(ss, ss, 1);
+      sp.material.opacity = (1 - ph) * 0.62 * (0.45 + 0.55 * s.pullK);
+    }
+  }
+
   _setLamp(mats, done, clock) {
     for (const m of mats) {
       if (done) { m.color.set(0x46d9a0); m.emissive.set(0x2fca8f); m.emissiveIntensity = 1.7; }
@@ -933,6 +1143,7 @@ export class Work3DStation {
     this.handRoot.visible = false;
     this.mealRoot.visible = false;
     this.washRoot.visible = false;
+    this.hornRoot.visible = false;
     for (const { actor } of this.workCrew) actor.setVisible(false);
   }
 
@@ -942,6 +1153,7 @@ export class Work3DStation {
     this.handRoot.visible = false;
     this.mealRoot.visible = false;
     this.washRoot.visible = false;
+    this.hornRoot.visible = false;
     for (const { actor } of this.workCrew) actor.setVisible(false);
     if (task.action === 'lashing') {
       this.cargoRoot.visible = true; this.maintRoot.visible = false; this.steerRoot.visible = false; this.sepRoot.visible = false;
@@ -969,6 +1181,8 @@ export class Work3DStation {
       this._setupMeal();
     } else if (task.action === 'hold' && task.variant === 'wash') {
       this._setupWash();
+    } else if (task.action === 'hold' && task.variant === 'horn') {
+      this._setupHorn();
     } else {
       // maintenance / rust→paint
       this.cargoRoot.visible = false; this.maintRoot.visible = true; this.steerRoot.visible = false; this.sepRoot.visible = false;
@@ -1028,6 +1242,7 @@ export class Work3DStation {
     this._projectHandover();
     this._projectMeal();
     this._projectWash();
+    this._projectHorn();
   }
 
   _setupMeal() {
@@ -1070,6 +1285,28 @@ export class Work3DStation {
     };
     this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
     this._projectWash();
+  }
+
+  _setupHorn() {
+    this.cargoRoot.visible = false; this.maintRoot.visible = false;
+    this.steerRoot.visible = false; this.sepRoot.visible = false;
+    this.handRoot.visible = false; this.mealRoot.visible = false; this.washRoot.visible = false;
+    this.hornRoot.visible = true;
+    this._showCrewFor('horn', 'port');
+    this.camera.fov = 37; this.camera.position.set(0.35, 2.62, 4.55); this.camera.lookAt(0.35, 1.58, 0.0);
+    this.sun.position.set(-3.2, 6.8, 7.6); this.fill.position.set(5.2, 3.6, 5.6);
+    this.hornRing.position.set(HORN.ringHome.x, HORN.ringHome.y, HORN.ringHome.z);
+    this.hornCord.position.set(HORN.ringHome.x, HORN.cordY, HORN.cordTop);
+    this.hornCord.scale.z = HORN.cordTop - (HORN.ringHome.z + 0.30);
+    this.hornNeedle.rotation.y = HORN.needleRest;
+    for (const wv of this.hornWaves) wv.visible = false;
+    for (const sp of this.hornSteam) { sp.visible = false; sp.material.opacity = 0; }
+    this.state = {
+      kind: 'horn', variant: 'horn', progress: 0, holding: false, breaks: 0, misses: 0,
+      duration: HORN.duration, steamT: 0, pullK: 0, pressure: 0, ringScreen: null, ringRadiusPx: 0,
+    };
+    this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
+    this._projectHorn();
   }
 
   _setupHandover() {
@@ -1269,6 +1506,14 @@ export class Work3DStation {
       } else {
         s.misses++; this._sound('stampMiss');
       }
+    } else if (s.kind === 'horn') {
+      if (s.progress >= 1) return;
+      if (s.ringScreen && dist2(lx, ly, s.ringScreen.sx, s.ringScreen.sy) <= s.ringRadiusPx * 1.45) {
+        s.holding = true;
+        this._sound('hornStart');
+      } else {
+        s.misses++; this._sound('stampMiss');
+      }
     }
   }
 
@@ -1387,6 +1632,10 @@ export class Work3DStation {
     } else if (s.kind === 'wash') {
       if (s.holding && s.progress > 0.01 && s.progress < 1 && !cancelled) s.breaks++;
       if (s.holding) this._sound('waterStop');
+      s.holding = false;
+    } else if (s.kind === 'horn') {
+      if (s.holding && s.progress > 0.01 && s.progress < 1 && !cancelled) s.breaks++;
+      if (s.holding) this._sound('hornStop');
       s.holding = false;
     }
   }
@@ -1580,6 +1829,19 @@ export class Work3DStation {
         }
       }
       this._updateWashVisuals(dt);
+    } else if (s.kind === 'horn') {
+      if (s.holding && s.progress < 1) {
+        s.progress = Math.min(1, s.progress + dt / s.duration);
+        s.steamT += dt;
+        if (s.steamT >= 0.16) { s.steamT = 0; this._sound('hornSteam'); }
+        if (s.progress >= 1) {
+          const quality = s.breaks <= 2 ? 'good' : 'rough';
+          if (s.holding) this._sound('hornStop');
+          s.holding = false;
+          this._finish(quality);
+        }
+      }
+      this._updateHornVisuals(dt);
     }
     for (const { actor } of this.workCrew) if (actor.root.visible) actor.update(dt, 'idle');
     this.renderer.render(this.scene, this.camera);
@@ -1653,6 +1915,12 @@ export class Work3DStation {
       if (this.completed) hint = '洗完脸，人清醒了。';
       else if (s.holding) hint = `冷水正在冲走困意 · ${Math.round(p * 100)}%`;
       else hint = `按住墙上红色冷水阀别松，冲 ${s.duration.toFixed(1)} 秒${s.breaks ? ` · 已中途松手 ${s.breaks} 次` : (s.misses ? ` · 已失手 ${s.misses} 次` : '')}`;
+    } else if (s.kind === 'horn') {
+      const p = clamp(s.progress, 0, 1);
+      progress = p; step = this.completed ? 2 : (s.holding ? 1 : 0);
+      if (this.completed) hint = '长笛响彻港池，可以离泊了。';
+      else if (s.holding) hint = `汽笛拉环正在吃劲 · ${Math.round(p * 100)}%`;
+      else hint = `按住橙色汽笛拉环别松，拉响 ${s.duration.toFixed(1)} 秒长笛${s.breaks ? ` · 已中途松手 ${s.breaks} 次` : (s.misses ? ` · 已失手 ${s.misses} 次` : '')}`;
     }
     return { progress: clamp(progress, 0, 1), step, hint, done: this.completed, quality: this.quality, action: this.task.action, stage: s.stage || '' };
   }

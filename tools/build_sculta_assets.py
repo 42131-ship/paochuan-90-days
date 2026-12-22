@@ -1298,7 +1298,128 @@ WASH = [
     ), note="落水点双圈涟漪（原点中心，运行时扩散淡出）"),
 ]
 
-ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL + HANDOVER + MEAL + WASH
+# v1.5 departure horn bridge wing (离泊鸣笛, captain order / chief engineer witness).
+# Sculta Z-up metres. Bridge-wing deck top z=0; bulwark front y=2.02;
+# brass horn axis at y=1.42, z=2.28 (bell mouth x=-0.44); pull ring home centre
+# (1.35,1.36,1.38); gauge centre (0.22,1.36,1.84). Dynamic pieces (ring, cord,
+# needle, waves) are authored around their own origins and driven by Work3DStation.
+HORN = [
+    asset("work_horn_deck", "work3d", "floor_slate", chain(
+        S("round_box", [8.6, 3.6, 0.16, 0.05], (0, 0.55, -0.08), seg=24),
+        C("box", [0.06, 2.85, 0.022], (-3.6, 0.42, 0.011), n=17, pitch=[0.45, 0, 0]),
+    ), note="驾驶台侧翼甲板（防滑筋沿纵向）+ 甲板顶 z=0"),
+    asset("work_horn_deck_line", "work3d", "container_yellow", chain(
+        S("round_box", [8.5, 0.14, 0.022, 0.008], (0, 1.62, 0.012), seg=16),
+    ), note="舷墙前黄色警示线"),
+    asset("work_horn_bulwark", "work3d", "trim_teal", chain(
+        S("round_box", [8.6, 0.16, 1.04, 0.06], (0, 2.02, 0.52), seg=24),
+        S("round_box", [8.6, 0.19, 0.10, 0.04], (0, 2.03, 0.05), seg=16),
+    ), note="前舷墙围板+底部踢脚条"),
+    asset("work_horn_bulwark_inset", "work3d", "engine_teal", chain(
+        C("round_box", [0.16, 0.06, 0.78, 0.02], (-3.6, 1.925, 0.54), n=7, pitch=[1.20, 0, 0], seg=12),
+    ), note="舷墙内侧 7 道竖向加强嵌板"),
+    asset("work_horn_caprail", "work3d", "wood_warm", chain(
+        S("round_box", [8.72, 0.30, 0.10, 0.04], (0, 2.02, 1.09), seg=20),
+        S("sphere", [0.15], (-4.30, 2.02, 1.09), seg=16),
+        S("sphere", [0.15], (4.30, 2.02, 1.09), seg=16),
+    ), note="柚木扶手帽（顶 z=1.14）+ 两端圆头"),
+    asset("work_horn_railing", "work3d", "cream", chain(
+        S("cylinder", [0.05, 1.02], (3.35, 0.62, 0.51), seg=16),
+        S("cylinder", [0.05, 1.02], (3.35, 1.24, 0.51), seg=16),
+        S("cylinder", [0.05, 1.02], (3.35, 1.86, 0.51), seg=16),
+        S("cylinder", [0.055, 1.62], (3.35, 1.10, 1.04), rot=(90, 0, 0), seg=16),
+        S("cylinder", [0.038, 1.46], (3.35, 1.10, 0.62), rot=(90, 0, 0), seg=16),
+    ), note="右侧奶油色栏杆：三立柱+上下横杆"),
+    asset("work_horn_mast", "work3d", "trim_teal", chain(
+        S("round_box", [0.48, 0.48, 0.06, 0.025], (0.22, 1.55, 0.03), seg=16),
+        S("cylinder", [0.10, 2.48], (0.22, 1.55, 1.30), seg=24),
+        S("round_box", [0.26, 0.10, 0.34, 0.03], (0.22, 1.67, 0.24), seg=12),
+        S("torus", [0.115, 0.03], (0.22, 1.55, 1.12), seg=20),
+    ), note="黄铜汽笛立柱：底座法兰+立柱+后斜撑+装饰箍（顶 z=2.54）"),
+    asset("work_horn_trumpet", "work3d", "console_gold", chain(
+        S("torus", [0.36, 0.04], (-0.66, 0, 0), rot=(0, 90, 0), seg=32),
+        S("cylinder", [0.34, 0.10], (-0.60, 0, 0), rot=(0, 90, 0), seg=32),
+        S("cylinder", [0.30, 0.10], (-0.52, 0, 0), rot=(0, 90, 0), seg=32),
+        S("cylinder", [0.25, 0.10], (-0.44, 0, 0), rot=(0, 90, 0), seg=32),
+        S("cylinder", [0.20, 0.10], (-0.36, 0, 0), rot=(0, 90, 0), seg=32),
+        S("cylinder", [0.16, 0.12], (-0.27, 0, 0), rot=(0, 90, 0), seg=28),
+        S("cylinder", [0.12, 0.10], (-0.18, 0, 0), rot=(0, 90, 0), seg=24),
+        S("cylinder", [0.085, 0.60], (0.08, 0, 0), rot=(0, 90, 0), seg=24),
+        S("cylinder", [0.12, 0.07], (0.40, 0, 0), rot=(0, 90, 0), seg=24),
+        S("torus", [0.095, 0.022], (-0.06, 0, 0), rot=(0, 90, 0), seg=24),
+        S("torus", [0.095, 0.022], (0.12, 0, 0), rot=(0, 90, 0), seg=24),
+        S("torus", [0.095, 0.022], (0.28, 0, 0), rot=(0, 90, 0), seg=24),
+    ), note="黄铜长笛：分段扩张喇叭口（口沿 r.36 在 x=-0.66）+喉管+三道箍环（局部原点=咽喉中心）"),
+    asset("work_horn_mouth", "work3d", "dash_navy", chain(
+        S("cylinder", [0.30, 0.02], (-0.672, 0, 0), rot=(0, 90, 0), seg=32),
+    ), note="喇叭口内部深色内壁（局部原点同长笛）"),
+    asset("work_horn_mount", "work3d", "trim_teal", chain(
+        S("round_box", [0.18, 0.24, 0.16, 0.03], (0.22, 1.49, 2.28), seg=16),
+        S("cylinder", [0.05, 0.20], (0.34, 1.50, 2.28), rot=(90, 0, 0), seg=16),
+    ), note="立柱到长笛喉部的托架+横向销轴"),
+    asset("work_horn_airpipe", "work3d", "trim_teal", chain(
+        S("cylinder", [0.042, 0.66], (0.40, 1.47, 1.97), seg=20),
+        S("sphere", [0.055], (0.40, 1.47, 2.30), seg=16),
+        S("cylinder", [0.042, 0.24], (0.52, 1.47, 2.30), rot=(0, 90, 0), seg=20),
+        S("cylinder", [0.042, 0.11], (0.64, 1.45, 2.28), rot=(90, 0, 0), seg=20),
+        S("round_box", [0.14, 0.07, 0.06, 0.02], (0.40, 1.47, 1.92), seg=12),
+    ), note="青绿压缩空气管：立管+弯头+进长笛后腔短管+管卡"),
+    asset("work_horn_box", "work3d", "trim_teal", chain(
+        S("round_box", [0.56, 0.22, 0.42, 0.06], (0.22, 1.40, 1.45), seg=20),
+        S("round_box", [0.60, 0.26, 0.06, 0.025], (0.22, 1.40, 1.66), seg=16),
+        S("cylinder", [0.035, 0.06], (0.42, 1.32, 1.31), rot=(90, 0, 0), seg=16),
+    ), note="长笛控制盒：盒体+顶盖沿+前下方排水塞"),
+    asset("work_horn_plate", "work3d", "console_gold", chain(
+        S("round_box", [0.42, 0.03, 0.12, 0.012], (0.22, 1.285, 1.56), seg=16),
+        S("sphere", [0.022], (0.04, 1.27, 1.56), seg=12),
+        S("sphere", [0.022], (0.40, 1.27, 1.56), seg=12),
+    ), note="控制盒黄铜铭牌+两颗铆钉"),
+    asset("work_horn_gauge_face", "work3d", "cream", chain(
+        S("cylinder", [0.12, 0.026], (0.22, 1.36, 1.84), rot=(90, 0, 0), seg=28),
+    ), note="空气压力表奶油表盘（局部朝向由整体坐标决定）"),
+    asset("work_horn_gauge_trim", "work3d", "console_gold", chain(
+        S("torus", [0.145, 0.035], (0.22, 1.345, 1.84), rot=(90, 0, 0), seg=32),
+        S("cylinder", [0.03, 0.07], (0.22, 1.44, 1.72), seg=16),
+    ), note="压力表黄铜表圈+下方接管"),
+    asset("work_horn_needle", "work3d", "hull_orange", chain(
+        S("box", [0.024, 0.016, 0.17], (0, 0, 0.072)),
+        S("sphere", [0.032], (0, 0, 0), seg=12),
+    ), note="压力表橙色指针（枢轴在原点，沿 +z 指向；运行时绕 y 摆动）"),
+    asset("work_horn_arm", "work3d", "trim_teal", chain(
+        S("round_box", [1.18, 0.10, 0.10, 0.03], (0.80, 1.50, 2.02), seg=16),
+        S("round_box", [0.10, 0.10, 0.30, 0.03], (0.30, 1.52, 1.93), seg=12),
+    ), note="拉索悬臂：自立柱向右伸出的横梁+根部三角托"),
+    asset("work_horn_pulley", "work3d", "console_gold", chain(
+        S("round_box", [0.06, 0.06, 0.26, 0.02], (1.29, 1.46, 1.94), seg=12),
+        S("round_box", [0.06, 0.06, 0.26, 0.02], (1.41, 1.46, 1.94), seg=12),
+        S("cylinder", [0.09, 0.06], (1.35, 1.44, 1.94), rot=(90, 0, 0), seg=24),
+        S("sphere", [0.04], (1.35, 1.44, 1.79), seg=12),
+    ), note="黄铜滑轮组：两侧夹板+滑轮+下吊眼"),
+    asset("work_horn_cord_run", "work3d", "hull_orange", chain(
+        S("box", [0.98, 0.028, 0.028], (0.86, 1.44, 1.985)),
+    ), note="橙色拉索沿悬臂的静态段"),
+    asset("work_horn_cord", "work3d", "hull_orange", chain(
+        S("cylinder", [0.022, 1.0], (0, 0, -0.5), seg=16),
+    ), note="滑轮下垂的可变长度拉索（原点在上端，运行时按拉环高度缩放 z）"),
+    asset("work_horn_ring", "work3d", "hull_orange", chain(
+        S("torus", [0.24, 0.05], (0, 0, 0), rot=(90, 0, 0), seg=32),
+        S("sphere", [0.06], (0, 0, 0.25), seg=16),
+    ), note="橙色汽笛拉环（原点=环心、环面朝向相机，运行时按住下拉）"),
+    asset("work_horn_lifebuoy", "work3d", "hull_orange", chain(
+        S("torus", [0.28, 0.075], (-1.42, 1.90, 0.60), rot=(90, 0, 0), seg=32),
+    ), note="舷墙内侧橙色救生圈"),
+    asset("work_horn_lifebuoy_band", "work3d", "cream", chain(
+        S("round_box", [0.09, 0.17, 0.06, 0.02], (-1.42, 1.90, 0.88), seg=12),
+        S("round_box", [0.09, 0.17, 0.06, 0.02], (-1.42, 1.90, 0.32), seg=12),
+        S("round_box", [0.06, 0.17, 0.09, 0.02], (-1.70, 1.90, 0.60), seg=12),
+        S("round_box", [0.06, 0.17, 0.09, 0.02], (-1.14, 1.90, 0.60), seg=12),
+    ), note="救生圈四段奶油色反光带"),
+    asset("work_horn_wave", "work3d", "container_yellow", chain(
+        S("torus", [0.34, 0.025], (0, 0, 0), rot=(0, 90, 0), seg=32),
+    ), note="汽笛音波环（原点=环心、环面垂直长笛轴线，运行时克隆扩散淡出）"),
+]
+
+ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL + HANDOVER + MEAL + WASH + HORN
 
 
 def spec_hash(a):

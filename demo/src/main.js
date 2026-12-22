@@ -57,7 +57,7 @@ function initCrewLabels() {
 function initWorkCrewLabels() {
   const layer = $('workCrewLabels'); if (!layer) return;
   layer.innerHTML = ''; state._workCrewTags = new Map();
-  for (const roleId of ['bosun', 'ratedSeafarer', 'chiefEngineer', 'chiefMate']) {
+  for (const roleId of ['bosun', 'ratedSeafarer', 'chiefEngineer', 'chiefMate', 'captain']) {
     const r = ROLES[roleId]; if (!r) continue;
     const el = document.createElement('div');
     el.className = 'crew-tag hidden'; el.dataset.role = roleId; el.style.setProperty('--role-color', r.color);
@@ -564,7 +564,7 @@ function refreshActionUI(force = false) {
   });
   $('wsMeterLabel').textContent = info.action === 'maintenance'
     ? (info.stage === 'rust' ? '① 除锈覆盖' : info.stage === 'paint' ? '② 刷漆覆盖' : '保养完成')
-    : info.action === 'lashing' ? '张力 / 绑扎进度' : info.action === 'stamp' ? '交接章进度' : info.action === 'hold' && task.variant === 'pour' ? '注水进度' : info.action === 'hold' && task.variant === 'wash' ? '冲脸进度' : '动作进度';
+    : info.action === 'lashing' ? '张力 / 绑扎进度' : info.action === 'stamp' ? '交接章进度' : info.action === 'hold' && task.variant === 'pour' ? '注水进度' : info.action === 'hold' && task.variant === 'wash' ? '冲脸进度' : info.action === 'hold' && task.variant === 'horn' ? '鸣笛进度' : '动作进度';
   $('btnTaskDone').classList.toggle('hidden', !state.actionDone);
   $('btnWsClose').classList.toggle('hidden', state.actionDone);
   if (state.actionDone) {

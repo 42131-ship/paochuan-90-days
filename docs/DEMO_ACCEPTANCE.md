@@ -1,9 +1,24 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚 — 2026-12-23 凌晨（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v1.4（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 七工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
+范围：`demo/` 静态 H5 原型 **v1.5（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
-## v1.4 验收（2026-12-23 04:55，最新）
+## v1.5 验收（2026-12-23 05:48，最新）
+
+范围：`demo/` 静态 H5 原型 **v1.5**（手机横屏 + 真实手势 + 8 个 3D 工位 + 0 个 Canvas2D 节拍 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。下方 v0.x–v1.4 各节保留为历史验收记录。
+
+- **本轮改动**：`port_horn`（离泊鸣笛）由 Canvas2D 升级为 Sculta 3D 驾驶台侧翼汽笛台，`renderer:'3d'`。`tools/build_sculta_assets.py` 新增 `HORN` 24 件 `work_horn_*`：侧翼甲板+防滑筋、黄色警示线、前舷墙+踢脚、7 道加强嵌板、柚木扶手帽、右侧奶油栏杆、汽笛立柱+底座+斜撑+装饰箍、分段扩张黄铜喇叭口+喉管+三道箍环、深色喇叭内壁、托架、青绿压缩空气管、控制盒、黄铜铭牌、压力表盘、黄铜表圈、可摆橙针、拉索悬臂、黄铜滑轮组、橙色拉索静态段、可变长度拉索、橙色拉环、救生圈+四段反光带、汽笛音波环。全部 `sculta_compose` + `sculta_inspect` 闭合通过；全库 **247 OBJ / 180,486 三角面 / 7,097,537 B（约 6,931 KiB / 6.77 MiB）**（work3d 150）。
+- **3D 工位与按住手势**：`work3d.js` 新增 `hornRoot`、`_buildHorn`、`_drawHornBackdrop`、`_setupHorn`、`_projectHorn`、`_updateHornVisuals`；相机 fov37 pos(0.35,2.62,4.55) lookAt(0.35,1.58,0)。按住橙色拉环（实时投影 `ringScreen/ringRadiusPx`）→ `holding=true`、`progress += dt/1.5`，松手即停并 `breaks++`（与 2D 同口径），`breaks<=2` 为 good 否则 rough；未完成不 `_finish`、未收工不回写数值。视觉：`pullK` damp 驱动拉环下拉 0.22+抖动、拉索 `scale.z` 随环高伸缩、压力表指针 rest -2.35→full 0.95、7 个 `THREE.Sprite` 蒸汽团（程序化径向渐变 CanvasTexture）从喇叭口喷出、3 个 `work_horn_wave` 克隆环沿长笛轴线扩散淡出；完成后进度 100%、显示 `✓ 动作到位 · 船长已验收`。
+- **晨景背板**：静态 `CanvasTexture` 1024×512（天光渐变/低角度太阳与光晕/云带/港口仓库与岸桥剪影/防波堤灯塔/海面波纹与日影柱），贴 `PlaneGeometry(10,5)`（`rotation.x=π/2`、`MeshBasicMaterial`、`toneMapped:false`）；不引入 `Sky` 体积云 shader。
+- **职责/作息**：`CREW_SCHEDULE.port.captain.station='horn'`、`port.chiefEngineer.station='horn'`（`place` 仍 `bridge`/`engine`、`status` 仍 `onWatch`），3D 侧翼左站 **船长（船长·下令验收）**、右站 **老轨（轮机长·见证）**，`#workCrewLabels` 新增 `captain` 名牌槽并显示两人名牌；主场景外景仍无 NPC 穿帮。`main.js` 仪表标签 `action==='hold' && variant==='horn'` 显示「鸣笛进度」。
+- **测试实测**：`game.test.mjs` 通过（3D 8 / 2D 0、`port_horn.renderer` 与 `port.captain/chiefEngineer.station='horn'` 断言）；`rig.test.mjs` 38,262 断言通过；`actions-smoke.mjs` **46/46**（`hold()` 兼容 3D `ringScreen`；3D 拉环按住满 100% 评 good、收工后统计正确；`stationExpect.port_horn` 断言现场仅船长+老轨名牌；汽笛循环音效/蒸汽/音波零残留、无 console error）；`browser-smoke.mjs` 单独运行 **44/44**。用 `.work/with-server.mjs` 托管本地 8765 服务运行。
+- **实拍**：新增 `docs/assets/demo/p0-work-horn3d-initial.jpg`、`p0-work-horn3d-mid.jpg`、`p0-work-horn3d-done.jpg`（1266×585，由 `.work/horn-shot.mjs` 截 `.work/action-shots/v15-horn-*.png` 转 JPEG；旧 2D 汽笛图 `p0-work-horn-mid/done.jpg` 保留作历史证据），`docs/assets/demo/` 现共 45 张。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第八轮：`mrdoob/three.js` `examples/jsm/objects/Sky.js`（新版含 4 步体积云 ray marching + 512² HalfFloat 噪声 RT + WebGL2 要求，评估后拒绝）、`src/objects/Sprite.js`（采用 billboard 蒸汽思路，shared geometry/不投影/不参与拾取）。
+- **边界（更新）**：8 个节拍已全部为 Sculta 3D 工位，Canvas2D 仅作历史回退；NPC 仍只有 Idle、无岗位微动作/跨拍过渡；真机打包/联机未实现；资产/数值/职责/作息其余口径不变。
+
+---
+
+## v1.4 验收（2026-12-23 04:55（历史））
 
 范围：`demo/` 静态 H5 原型 **v1.4**（手机横屏 + 真实手势 + 7 个 3D 工位 + 1 个 2D 手势 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。下方 v0.x–v1.3 各节保留为历史验收记录。
 

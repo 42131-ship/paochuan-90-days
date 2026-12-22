@@ -53,8 +53,9 @@ assert.equal(TASKS.separator_valve.renderer, '3d', 'purifier valve uses Sculta 3
 assert.equal(TASKS.handover_stamp.renderer, '3d', 'handover log stamp uses Sculta 3D desk workstation');
 assert.equal(TASKS.meal_pour.renderer, '3d', 'noodle pour uses Sculta 3D meal table');
 assert.equal(TASKS.wash_face.renderer, '3d', 'cold-water wash uses Sculta 3D wash bay');
-assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 7);
-assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 1);
+assert.equal(TASKS.port_horn.renderer, '3d', 'departure horn uses Sculta 3D bridge-wing horn station');
+assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 8);
+assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 0);
 
 // v0.7 role/duty registry: every named person has explicit duties + authority;
 // every task has a valid responsibility chain or is explicitly personal rest.
@@ -248,6 +249,8 @@ assert.equal(CREW_SCHEDULE.port.captain.place, 'bridge');
 assert.equal(CREW_SCHEDULE.port.chiefMate.place, 'deck');
 assert.equal(CREW_SCHEDULE.port.chiefEngineer.place, 'engine');
 assert.ok(NPC_ROLES.every((id) => ['working', 'onWatch'].includes(CREW_SCHEDULE.port[id].status)), 'port departure: everyone on duty');
+assert.equal(CREW_SCHEDULE.port.captain.station, 'horn');
+assert.equal(CREW_SCHEDULE.port.chiefEngineer.station, 'horn');
 
 console.log('game tests passed:', {
   beats: BEATS.length, tasks: Object.keys(TASKS).length,

@@ -3124,6 +3124,342 @@
       "vertices": 488,
       "triangles": 976,
       "bytes": 42204
+    },
+    {
+      "id": "work_horn_deck",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_horn_deck.obj",
+      "dims": [
+        8.6,
+        3.6,
+        0.182
+      ],
+      "vertices": 360,
+      "triangles": 716,
+      "bytes": 24609
+    },
+    {
+      "id": "work_horn_deck_line",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_horn_deck_line.obj",
+      "dims": [
+        8.5,
+        0.14,
+        0.022
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 8628
+    },
+    {
+      "id": "work_horn_bulwark",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_horn_bulwark.obj",
+      "dims": [
+        8.6,
+        0.19,
+        1.04
+      ],
+      "vertices": 270,
+      "triangles": 536,
+      "bytes": 19686
+    },
+    {
+      "id": "work_horn_bulwark_inset",
+      "group": "work3d",
+      "color": "engine_teal",
+      "file": "work_horn_bulwark_inset.obj",
+      "dims": [
+        7.36,
+        0.06,
+        0.78
+      ],
+      "vertices": 560,
+      "triangles": 1092,
+      "bytes": 39421
+    },
+    {
+      "id": "work_horn_caprail",
+      "group": "work3d",
+      "color": "wood_warm",
+      "file": "work_horn_caprail.obj",
+      "dims": [
+        8.9,
+        0.3,
+        0.3
+      ],
+      "vertices": 418,
+      "triangles": 832,
+      "bytes": 32309
+    },
+    {
+      "id": "work_horn_railing",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_horn_railing.obj",
+      "dims": [
+        0.11,
+        1.62,
+        1.095
+      ],
+      "vertices": 287,
+      "triangles": 578,
+      "bytes": 21866
+    },
+    {
+      "id": "work_horn_mast",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_horn_mast.obj",
+      "dims": [
+        0.48,
+        0.48,
+        2.54
+      ],
+      "vertices": 494,
+      "triangles": 984,
+      "bytes": 38288
+    },
+    {
+      "id": "work_horn_trumpet",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_horn_trumpet.obj",
+      "dims": [
+        1.135,
+        0.8,
+        0.8
+      ],
+      "vertices": 1584,
+      "triangles": 3164,
+      "bytes": 135675
+    },
+    {
+      "id": "work_horn_mouth",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_horn_mouth.obj",
+      "dims": [
+        0.02,
+        0.6,
+        0.6
+      ],
+      "vertices": 66,
+      "triangles": 128,
+      "bytes": 4413
+    },
+    {
+      "id": "work_horn_mount",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_horn_mount.obj",
+      "dims": [
+        0.26,
+        0.24,
+        0.16
+      ],
+      "vertices": 154,
+      "triangles": 304,
+      "bytes": 10441
+    },
+    {
+      "id": "work_horn_airpipe",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_horn_airpipe.obj",
+      "dims": [
+        0.352,
+        0.13,
+        0.715
+      ],
+      "vertices": 351,
+      "triangles": 698,
+      "bytes": 25239
+    },
+    {
+      "id": "work_horn_box",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_horn_box.obj",
+      "dims": [
+        0.6,
+        0.26,
+        0.45
+      ],
+      "vertices": 307,
+      "triangles": 610,
+      "bytes": 23672
+    },
+    {
+      "id": "work_horn_plate",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_horn_plate.obj",
+      "dims": [
+        0.42,
+        0.052,
+        0.12
+      ],
+      "vertices": 204,
+      "triangles": 404,
+      "bytes": 14392
+    },
+    {
+      "id": "work_horn_gauge_face",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_horn_gauge_face.obj",
+      "dims": [
+        0.24,
+        0.026,
+        0.24
+      ],
+      "vertices": 58,
+      "triangles": 112,
+      "bytes": 4050
+    },
+    {
+      "id": "work_horn_gauge_trim",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_horn_gauge_trim.obj",
+      "dims": [
+        0.36,
+        0.16,
+        0.36
+      ],
+      "vertices": 546,
+      "triangles": 1088,
+      "bytes": 43621
+    },
+    {
+      "id": "work_horn_needle",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_horn_needle.obj",
+      "dims": [
+        0.064,
+        0.064,
+        0.189
+      ],
+      "vertices": 81,
+      "triangles": 158,
+      "bytes": 6255
+    },
+    {
+      "id": "work_horn_arm",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_horn_arm.obj",
+      "dims": [
+        1.18,
+        0.12,
+        0.3
+      ],
+      "vertices": 232,
+      "triangles": 460,
+      "bytes": 15859
+    },
+    {
+      "id": "work_horn_pulley",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_horn_pulley.obj",
+      "dims": [
+        0.18,
+        0.09,
+        0.32
+      ],
+      "vertices": 302,
+      "triangles": 596,
+      "bytes": 18369
+    },
+    {
+      "id": "work_horn_cord_run",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_horn_cord_run.obj",
+      "dims": [
+        0.98,
+        0.028,
+        0.028
+      ],
+      "vertices": 8,
+      "triangles": 12,
+      "bytes": 248
+    },
+    {
+      "id": "work_horn_cord",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_horn_cord.obj",
+      "dims": [
+        0.044,
+        0.044,
+        1.0
+      ],
+      "vertices": 34,
+      "triangles": 64,
+      "bytes": 2112
+    },
+    {
+      "id": "work_horn_ring",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_horn_ring.obj",
+      "dims": [
+        0.58,
+        0.12,
+        0.6
+      ],
+      "vertices": 620,
+      "triangles": 1240,
+      "bytes": 53851
+    },
+    {
+      "id": "work_horn_lifebuoy",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_horn_lifebuoy.obj",
+      "dims": [
+        0.71,
+        0.15,
+        0.71
+      ],
+      "vertices": 512,
+      "triangles": 1024,
+      "bytes": 41875
+    },
+    {
+      "id": "work_horn_lifebuoy_band",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_horn_lifebuoy_band.obj",
+      "dims": [
+        0.62,
+        0.17,
+        0.62
+      ],
+      "vertices": 320,
+      "triangles": 624,
+      "bytes": 20815
+    },
+    {
+      "id": "work_horn_wave",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_horn_wave.obj",
+      "dims": [
+        0.05,
+        0.73,
+        0.73
+      ],
+      "vertices": 512,
+      "triangles": 1024,
+      "bytes": 44310
     }
   ]
 }

@@ -119,11 +119,11 @@ export const CREW_SCHEDULE = Object.freeze({
     captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 全船指挥位', brief: '驾驶台指挥', task: '全船指挥，准备港口窗口' },
   },
   port: {
-    chiefEngineer: { status: 'onWatch', place: 'engine', station: null, location: '机舱 · 离泊值守位', brief: '机舱离泊值守', task: '机舱值守，保证主机/舵机随时可用' },
+    chiefEngineer: { status: 'onWatch', place: 'engine', station: 'horn', location: '驾驶台侧翼 · 离泊见证位', brief: '驾驶台侧翼见证鸣笛', task: '机旁值守，到驾驶台侧翼见证鸣笛' },
     chiefMate: { status: 'onWatch', place: 'deck', station: null, location: '船首 · 离泊指挥位', brief: '船首系解缆指挥', task: '船首系解缆指挥，向船长回报距离' },
     bosun: { status: 'working', place: 'deck', station: null, location: '甲板 · 解缆作业点', brief: '甲板解缆带班', task: '带队解缆/收缆' },
     ratedSeafarer: { status: 'working', place: 'deck', station: null, location: '甲板 · 解缆作业点', brief: '甲板解缆搭手', task: '协助解缆，听船长/大副口令' },
-    captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台/船首 · 离泊指挥位', brief: '离泊总指挥', task: '离泊总指挥，下令并验收鸣笛' },
+    captain: { status: 'onWatch', place: 'bridge', station: 'horn', location: '驾驶台侧翼 · 离泊指挥位', brief: '离泊总指挥', task: '离泊总指挥，到侧翼亲口下令并验收鸣笛' },
   },
 });
 
@@ -300,7 +300,7 @@ export const TASKS = {
     },
   },
   port_horn: {
-    id: 'port_horn', action: 'hold', variant: 'horn',
+    id: 'port_horn', action: 'hold', variant: 'horn', renderer: '3d',
     workType: 'role', department: '驾驶台 · 全船离泊', dispatcher: 'captain', executor: 'intern', onSite: 'chiefEngineer', verifier: 'captain',
     authority: '船长下令并验收；老轨在驾驶台见证；你只按船长的鸣笛指令执行拉环，不自行决定离泊。',
     tag: 'L4 船长令 · 离泊倒计时', title: '离泊前鸣笛', need: '听船长口令，按住汽笛拉环长鸣', alertLine: '船长：拖轮在等信号。卡带，听我口令——握住铜汽笛拉环，长鸣一声！',

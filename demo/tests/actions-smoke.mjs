@@ -89,7 +89,7 @@ async function stamp() {
   return waitFor("window.__poachuan.state.work3d.completed", 6000);
 }
 async function hold() {
-  const h = await evalJS("(()=>{const s=window.__poachuan.state.workEngine.state;if(s.handleScreen)return {x:s.handleScreen.sx,y:s.handleScreen.sy};if(s.wheelScreen)return {x:s.wheelScreen.sx,y:s.wheelScreen.sy};const h=s.hit;return {x:h.x,y:h.y}})()");
+  const h = await evalJS("(()=>{const s=window.__poachuan.state.workEngine.state;if(s.handleScreen)return {x:s.handleScreen.sx,y:s.handleScreen.sy};if(s.wheelScreen)return {x:s.wheelScreen.sx,y:s.wheelScreen.sy};if(s.ringScreen)return {x:s.ringScreen.sx,y:s.ringScreen.sy};const h=s.hit;return {x:h.x,y:h.y}})()");
   await touch('touchStart', [map(h.x, h.y)]);
   const ok = await waitFor("window.__poachuan.state.workEngine.completed", 30000);
   await touch('touchEnd', []);
@@ -193,7 +193,7 @@ try {
     const pres = await evalJS("(()=>{const st=window.__poachuan.state.stage;const tags=[...document.querySelectorAll('#crewLabels .crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent}));return {view:st.view,beat:st.crewBeat,visible:[...st.npcs.values()].filter(a=>a.root.visible).map(a=>a.roleId).sort(),tags,layerHidden:document.getElementById('crewLabels').classList.contains('hidden')};})()");
     presenceByTask[task] = pres;
     await openTask();
-    if (['lash_cargo', 'emergency_steer', 'separator_valve', 'rust_paint', 'handover_stamp', 'meal_pour', 'wash_face'].includes(task)) {
+    if (['lash_cargo', 'emergency_steer', 'separator_valve', 'rust_paint', 'handover_stamp', 'meal_pour', 'wash_face', 'port_horn'].includes(task)) {
       await sleep(260);
       stationCrewByTask[task] = await evalJS("(()=>{const e=window.__poachuan.state.work3d;const tags=[...document.querySelectorAll('#workCrewLabels .crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent,x:e.style.left,y:e.style.top}));return {open:e.open,kind:e.state?.kind,variant:e.state?.variant,visible:e.workCrew.filter(w=>w.actor.root.visible).map(w=>w.roleId),tags,layerVisible:!document.getElementById('workCrewLabels').classList.contains('hidden')};})()");
       if (task === 'lash_cargo') cargoCrew = stationCrewByTask[task];
@@ -251,6 +251,7 @@ try {
     handover_stamp: { kind: 'handover', crew: [{ role: 'ratedSeafarer', name: '阿岚', tag: '值班水手 · 填写交接' }, { role: 'chiefMate', name: '大副', tag: '甲板部 · 复核' }] },
     meal_pour: { kind: 'pour', crew: [] },
     wash_face: { kind: 'wash', crew: [{ role: 'ratedSeafarer', name: '阿岚', tag: '值班水手 · 巡夜' }] },
+    port_horn: { kind: 'horn', crew: [{ role: 'captain', name: '船长', tag: '船长 · 下令验收' }, { role: 'chiefEngineer', name: '老轨', tag: '轮机长 · 见证' }] },
   };
   const stationBad = [];
   for (const [task, exp] of Object.entries(stationExpect)) {
@@ -259,7 +260,7 @@ try {
     const okS = got.open && got.kind === exp.kind && (!exp.variant || got.variant === exp.variant) && got.layerVisible && JSON.stringify([...(got.visible || [])].sort()) === JSON.stringify(wantRoles) && (got.tags || []).length === exp.crew.length && exp.crew.every((c) => (got.tags || []).some((x) => x.role === c.role && x.name === c.name && x.tag === c.tag && parseFloat(x.x) > 0 && parseFloat(x.y) > 0));
     if (!okS) stationBad.push({ task, expected: exp, got });
   }
-  check('steering/separator show 老轨 on site; maintenance shows 老周; handover desk shows 阿岚（填写交接）+ 大副（复核）; wash bay shows 阿岚（值班水手 · 巡夜）; meal table shows no crew, all with overhead tags and no unrelated crew', stationBad.length === 0, JSON.stringify(stationBad));
+  check('steering/separator show 老轨 on site; maintenance shows 老周; handover desk shows 阿岚（填写交接）+ 大副（复核）; wash bay shows 阿岚（值班水手 · 巡夜）; horn wing shows 船长（下令验收）+ 老轨（见证）; meal table shows no crew, all with overhead tags and no unrelated crew', stationBad.length === 0, JSON.stringify(stationBad));
   const presenceExpect = {
     lash_cargo: { beat: 'shift1', view: 'bridge', visible: ['captain','chiefMate'], tags: ['大副','船长'] },
     emergency_steer: { beat: 'storm', view: 'bridge', visible: ['captain','chiefEngineer','chiefMate'], tags: ['老轨','大副','船长'] },
