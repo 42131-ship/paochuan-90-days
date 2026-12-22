@@ -48,7 +48,7 @@
           </div>
           <div class="title-meta">
             <span>手机横屏 H5 · 可离线部署</span>
-            <span>P0 v0.9</span>
+            <span>P0 v1.0</span>
           </div>
         </div>
       </section>
@@ -151,6 +151,7 @@
             <div class="ws-stage">
               <canvas id="actionCanvas" aria-label="真实动作工作区"></canvas>
               <canvas id="action3dCanvas" class="hidden" aria-label="Sculta 3D 工作台"></canvas>
+              <div id="workCrewLabels" class="crew-labels work-crew-labels hidden" aria-hidden="true"></div>
               <div id="wsDoneBanner" class="ws-done-banner hidden">✓ 动作到位 · 干净利落</div>
             </div>
             <aside class="ws-coach">
@@ -219,6 +220,7 @@
               <div class="role-board-kicker">CREW DUTY BOARD · 谁派工 → 谁执行 → 谁带班 → 谁验收</div>
               <h2>船员岗位职责板</h2>
               <p>六个人、六份职责。你是实习水手：在带班/旁站下动手协助，不独立签认关键设备与船长章。</p>
+              <p id="roleBoardNow" class="role-board-now">当前值守：—</p>
             </div>
             <button id="btnRoleClose" class="role-board-close" type="button" aria-label="关闭岗位职责板">✕ 返回值班</button>
           </div>

@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { createModel } from './assets.js';
 import { CharacterRig } from './character.js';
 import { CrewActor, crewMaterials, CREW_ROLE_IDS, ROLE_TAGS } from './crew.js';
-import { ROLES } from './game.js';
+import { ROLES, CREW_SCHEDULE } from './game.js';
 import { SkyDome, Ocean, Rain, moodColors } from './environment.js';
 import { RIG } from './rigMath.js';
 
@@ -12,28 +12,31 @@ const toWorld = (x, y, z) => new THREE.Vector3(x, z, -y);
 
 // On-site crew placement in Sculta local coordinates (X right, Y depth, Z up).
 // Names + roles are projected to DOM tags by main.js: name first, then role.
-const CREW_LAYOUTS = {
-  bridge: [
+const CREW_SLOTS = {
+  bridge: {
     // All three stand on the bridge floor in front/beside the helm console —
     // no waist-deep clipping through the desk. Port watch: engineer + mate;
     // master stands to starboard of the wheel, turned toward the watch team.
-    { role: 'chiefEngineer', x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.45, scale: 0.68 },
-    { role: 'chiefMate', x: -1.85, y: 0.65, z: 0, yaw: Math.PI + 0.50, scale: 0.68 },
-    { role: 'captain', x: 0.69, y: 0.35, z: 0, yaw: Math.PI - 0.40, scale: 0.70 },
-  ],
-  corridor: [
-    { role: 'bosun', x: -0.42, y: 0.15, z: 0, yaw: Math.PI + 0.16, scale: 0.72 },
-    { role: 'ratedSeafarer', x: 0.42, y: 1.45, z: 0, yaw: Math.PI - 0.16, scale: 0.72 },
-  ],
-  // Gallery character tab: all five NPCs behind the player intern avatar.
-  stage: [
-    { role: 'chiefEngineer', x: -3.25, y: 1.55, z: 0.85, yaw: Math.PI + 0.12, scale: 0.80 },
-    { role: 'chiefMate', x: -2.45, y: 1.95, z: 0.85, yaw: Math.PI + 0.06, scale: 0.80 },
-    { role: 'captain', x: 0.0, y: 1.95, z: 0.85, yaw: Math.PI, scale: 0.82 },
-    { role: 'bosun', x: 1.73, y: 1.75, z: 0.85, yaw: Math.PI - 0.06, scale: 0.80 },
-    { role: 'ratedSeafarer', x: 3.05, y: 1.55, z: 0.85, yaw: Math.PI - 0.12, scale: 0.80 },
-  ],
+    chiefEngineer: { x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.45, scale: 0.68 },
+    // 阿岚 is on the bridge only at 08:00 handover (engineer is off watch then),
+    // so she uses the port log/handover position.
+    ratedSeafarer: { x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.28, scale: 0.68 },
+    chiefMate: { x: -1.85, y: 0.65, z: 0, yaw: Math.PI + 0.50, scale: 0.68 },
+    captain: { x: 0.69, y: 0.35, z: 0, yaw: Math.PI - 0.40, scale: 0.70 },
+  },
+  corridor: {
+    bosun: { x: -0.42, y: 0.15, z: 0, yaw: Math.PI + 0.16, scale: 0.72 },
+    ratedSeafarer: { x: 0.42, y: 1.45, z: 0, yaw: Math.PI - 0.16, scale: 0.72 },
+  },
 };
+// Gallery character tab: all five NPCs behind the player intern avatar.
+const CREW_GALLERY = [
+  { role: 'chiefEngineer', x: -3.25, y: 1.55, z: 0.85, yaw: Math.PI + 0.12, scale: 0.80 },
+  { role: 'chiefMate', x: -2.45, y: 1.95, z: 0.85, yaw: Math.PI + 0.06, scale: 0.80 },
+  { role: 'captain', x: 0.0, y: 1.95, z: 0.85, yaw: Math.PI, scale: 0.82 },
+  { role: 'bosun', x: 1.73, y: 1.75, z: 0.85, yaw: Math.PI - 0.06, scale: 0.80 },
+  { role: 'ratedSeafarer', x: 3.05, y: 1.55, z: 0.85, yaw: Math.PI - 0.12, scale: 0.80 },
+];
 
 const VIEWS = {
   title: {
@@ -193,6 +196,7 @@ export class Stage {
     this.playerLabelAnchor.position.set(0, 0, 2.18);
     this.rig.root.add(this.playerLabelAnchor);
     this.npcs = new Map();
+    this.crewBeat = null;
     for (const roleId of CREW_ROLE_IDS) {
       const actor = new CrewActor(lib, materials, roleId);
       actor.root.visible = false;
@@ -303,18 +307,37 @@ export class Stage {
 
   _layoutCrew(viewName) {
     for (const actor of this.npcs.values()) actor.setVisible(false);
-    let layout = CREW_LAYOUTS[viewName];
-    if (!layout && viewName.startsWith('bridge')) layout = CREW_LAYOUTS.bridge;
-    if (!layout) return;
-    for (const slot of layout) {
-      const actor = this.npcs.get(slot.role); if (!actor) continue;
+    const place = (role, slot) => {
+      const actor = this.npcs.get(role); if (!actor) return;
       actor.root.position.set(slot.x, slot.y, slot.z);
       actor.root.rotation.set(0, 0, slot.yaw);
       actor.root.scale.setScalar(slot.scale);
       actor.setVisible(true);
       actor.rig.reset('idle');
       actor.rig.setMode('idle');
+    };
+    if (viewName === 'stage') {
+      for (const slot of CREW_GALLERY) place(slot.role, slot);
+      return;
     }
+    const zone = viewName.startsWith('bridge') ? 'bridge' : viewName;
+    const slots = CREW_SLOTS[zone]; if (!slots) return;
+    const schedule = this.crewBeat ? CREW_SCHEDULE[this.crewBeat] : null;
+    for (const [role, slot] of Object.entries(slots)) {
+      // Without a beat (title/boot) keep the fixed watch roster; in play only
+      // people whose schedule places them in this room appear here.
+      const onSite = schedule ? !!schedule[role] && schedule[role].place === zone : true;
+      if (onSite) place(role, slot);
+    }
+  }
+
+  // Called by main every play frame; no-op unless the beat changed. This makes
+  // NPC presence follow the work/rest roster (on watch → working → resting).
+  setCrewBeat(beatId) {
+    const next = beatId || null;
+    if (next === this.crewBeat) return;
+    this.crewBeat = next;
+    if (this.view) this._layoutCrew(this.view);
   }
 
   // Project visible crew head anchors + player third-person anchor to normalized

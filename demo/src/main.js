@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { loadAssetLibrary } from './assets.js';
 import { createMaterials } from './materials.js';
 import { Stage } from './stage.js';
-import { GameSession, TASKS, VOYAGE_META, ROLES } from './game.js';
+import { GameSession, TASKS, VOYAGE_META, ROLES, CREW_SCHEDULE } from './game.js';
 import { RIG, LIMITS } from './rigMath.js';
 import { ActionStation } from './actions.js';
 import { Work3DStation } from './work3d.js';
@@ -52,6 +52,39 @@ function initCrewLabels() {
     el.innerHTML = `<b class="crew-name">${roleId === 'intern' ? '你' : r.name}</b><span class="crew-role">${ROLE_TAGS[roleId]}</span>`;
     layer.appendChild(el); state._crewTags.set(roleId, el);
   }
+}
+
+function initWorkCrewLabels() {
+  const layer = $('workCrewLabels'); if (!layer) return;
+  layer.innerHTML = ''; state._workCrewTags = new Map();
+  for (const roleId of ['bosun', 'ratedSeafarer']) {
+    const r = ROLES[roleId]; if (!r) continue;
+    const el = document.createElement('div');
+    el.className = 'crew-tag hidden'; el.dataset.role = roleId; el.style.setProperty('--role-color', r.color);
+    el.innerHTML = `<b class="crew-name">${r.name}</b><span class="crew-role">${ROLE_TAGS[roleId]}</span>`;
+    layer.appendChild(el); state._workCrewTags.set(roleId, el);
+  }
+}
+
+// v1.0: on-site crew tags inside the 3D lashing workstation (老周带班 / 阿岚搭手).
+function updateWorkCrewLabels() {
+  const layer = $('workCrewLabels'); if (!layer) return;
+  const engine = state.work3d;
+  const show = state.mode === 'play' && state.workOpen && state.workEngine === engine && engine?.open && typeof engine.getCrewLabelData === 'function';
+  layer.classList.toggle('hidden', !show);
+  if (!show) return;
+  const data = engine.getCrewLabelData(); const seen = new Set();
+  const cr = engine.canvas.getBoundingClientRect(), lr = layer.getBoundingClientRect();
+  for (const d of data) {
+    const el = state._workCrewTags?.get(d.roleId); if (!el) continue;
+    seen.add(d.roleId);
+    if (!d.visible) { el.classList.add('hidden'); continue; }
+    el.classList.remove('hidden');
+    const roleEl = el.querySelector('.crew-role'); if (roleEl) roleEl.textContent = d.tag;
+    el.style.left = `${(cr.left - lr.left + d.nx * cr.width).toFixed(1)}px`;
+    el.style.top = `${(cr.top - lr.top + d.ny * cr.height).toFixed(1)}px`;
+  }
+  for (const [roleId, el] of state._workCrewTags || []) if (!seen.has(roleId)) el.classList.add('hidden');
 }
 
 // v0.8: project 3D crew head anchors to screen-space "名字 + 职位" tags.
@@ -164,6 +197,7 @@ async function boot() {
     bindUI();
     initRoleBoard();
     initCrewLabels();
+    initWorkCrewLabels();
     $('btnSound').addEventListener('click', toggleSound);
     updateSoundButton();
     resize();
@@ -301,7 +335,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.9`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v1.0`;
     }
   } catch { /* localStorage may be unavailable */ }
 }
@@ -619,11 +653,24 @@ function closeSheet() { $('menuSheet').classList.add('hidden'); }
 function openRoleBoard() {
   if (state.workOpen || state.mode !== 'play') return;
   closeSheet();
+  updateRoleBoardNow();
   $('roleBoard').classList.remove('hidden');
   releaseAllInputs();
   state.audio?.sfx('ui');
 }
 function closeRoleBoard() { $('roleBoard').classList.add('hidden'); }
+
+// v1.0: role cards keep their standing duties; this live line shows the
+// current work/rest roster (who is on watch, working on site, or resting).
+function updateRoleBoardNow() {
+  const el = $('roleBoardNow'); if (!el) return;
+  const beat = state.session?.beat;
+  const sched = beat ? CREW_SCHEDULE[beat.id] : null;
+  if (!sched) { el.textContent = '当前值守：尚未开班'; return; }
+  const IDs = { '老轨': 'chiefEngineer', '大副': 'chiefMate', '老周': 'bosun', '阿岚': 'ratedSeafarer', '船长': 'captain' };
+  el.textContent = `当前 ${beat.badge} 值守：` + Object.entries(IDs).map(([name, id]) => `${name} ${sched[id]?.brief || '—'}`).join('｜');
+  el.title = Object.entries(IDs).map(([name, id]) => sched[id] ? `${name}：${sched[id].location} · ${sched[id].task}` : '').join('\n');
+}
 
 // ---------------------------------------------------------------------------
 // Log card artwork (procedural 2D, not a 3D model asset)
@@ -1139,11 +1186,13 @@ function frame(nowMs) {
       }
     }
     else if (state.mode === 'gallery') updateGallery(dt);
+    if (state.mode === 'play' && state.session && state.stage) state.stage.setCrewBeat(state.session.beat.id);
     const params = state.mode === 'play' ? { ...(state._liveParams || {}), pointerMoving: (state.session && state.session.scene === 'bridge' && state.cameraMode === 'third' && state._liveParams?.pointerMoving) } : { ...(state._liveParams || {}) };
     // The workstation covers the 3D view in this P0 slice; keep the frozen
     // Three frame behind it instead of burning GPU on an invisible render.
     if (state.stage && !state.workOpen) state.stage.update(dt, now, params);
     updateCrewLabels();
+    updateWorkCrewLabels();
   } catch (err) {
     console.error(err);
     fatal(`运行错误：${err.message}`);

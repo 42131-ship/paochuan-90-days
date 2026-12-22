@@ -1,7 +1,7 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v0.9（手机横屏 + 现场警报 + 真实手势 + 四工位写实设备密度/摆放 + 零资源 WebAudio + 六岗位职责链 + 六名同画风 3D 船员与头顶名字/职位名牌）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
+范围：`demo/` 静态 H5 原型 **v1.0（手机横屏 + 现场警报 + 真实手势 + 四工位写实设备 + 零资源 WebAudio + 六岗位职责链 + 六名 3D 船员按八拍工作作息/值守岗位出现在现场 + 头顶名字/职位名牌）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
 ## 1. 本轮用户纠偏与硬规则
 
@@ -34,6 +34,8 @@
 **v0.8 追加调研（先于写船员模型/名牌）**：`mrdoob/three.js` `examples/jsm/renderers/CSS2DRenderer.js`（raw 7,971B：世界矩阵→相机投影→NDC→DOM，`visible = z in [-1,1]`，translate(-center%)；自写轻量投影，不引库）、`pmndrs/drei` README（屏幕空间/HTML overlay 是角色名牌常规方式；不引 React）、`mozilla/hubs` README（在线 3D 协作客户端，avatar/身份跨端统一）。取舍：六人共用 Sculta 刚体身体+岗位装备/配色；头顶 DOM 胶囊「名字+职位」；`CrewActor`+`getCrewLabelData()` 留作联机远端玩家复用。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.8 条目。
 
 **v0.9 追加调研（先于设备细节/重摆）**：`MrHakan/bridge3d` README（浏览器船桥模拟器：ECDIS 按型式认可海图系统排布、X-band radar PPI、驾驶台 3D 窗景同一模拟）→ 真实驾驶台是围绕操舵位的多工位/多仪表组织，给舵机控制台补车钟、VHF 电台/手麦/屏、六键开关阵列、下沿扶手；`jonghyun0000/project-poseidon` README（浏览器探索 12 艘船，从外部剪影到机舱内部机械，带航程照明）→ 机舱设备须有相邻管路/阀门/收集桶/地台，保养区须有地台/底座/工具车/耗材。取舍记录于 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.9 条目；细节多而有功能，不随机堆箱，不改变任何交互手势与评分逻辑。
+
+**v1.0 追加调研（先于工作作息系统）**：`OpenMW/openmw` 的 `apps/openmw/mwmechanics/aiwander.cpp`、`aipackage.hpp`（实际读取）：AI package 持有活动半径 `mDistance`、持续时间/剩余时间 `mDuration/mRemainingDuration`、是否循环 `mShouldRepeat`、8 组 idle 权重与 `AiWanderStorage` 状态；说明 NPC 去处应结构化并随剩余时间/班次推进，不能固定站桩。`CleverRaven/Cataclysm-DDA` 的 `doc/JSON/NPCs.md`（raw 128KB 实际读取）：NPC 有 `job_description`、各自补货周期与睡眠/叫醒状态（`talk_wake_up`），说明静态岗位职责与动态值守/休息状态要分开存。取舍：`ROLES.duties/authority` 保持静态岗位；新增 `CREW_SCHEDULE[beat][role] = {status, place, station, location, brief, task}` 8×5=40 条驱动主场景/绑扎工位/值守板；不引入寻路/对话状态机。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v1.0 条目。
 
 ## 2. 资产口径（延续）
 
@@ -191,8 +193,51 @@
 
 **回归证据**
 
-- `actions-smoke.mjs` **43/43 通过**：在新增 31 件几何后，8 项真实触摸动作仍全 good（绑扎 3 导环+棘轮 100%、除锈 184/184→刷漆 702/702、舵机 2.0 圈、排污阀 1.5 圈、2D 交接章/泡面/洗脸/汽笛），考核 6 / ¥7,280；岗位/船员名牌/音频生命周期/重置全部保持通过，无 console error（本次日志音频短声部 268，因岗位板打开早于警报音时序少收 1 个 alert 声，17 类音效全部命中、循环零残留）。
+- `actions-smoke.mjs` **v0.9 时 43/43、v1.0 现 45/45 通过**：在新增 31 件几何后，8 项真实触摸动作仍全 good（绑扎 3 导环+棘轮 100%、除锈 184/184→刷漆 702/702、舵机 2.0 圈、排污阀 1.5 圈、2D 交接章/泡面/洗脸/汽笛），考核 6 / ¥7,280；岗位/船员名牌/音频生命周期/重置全部保持通过，无 console error（v0.9 日志音频短声部 268，因岗位板打开早于警报音时序少收 1 个 alert 声，17 类音效全部命中、循环零残留）。
 - `browser-smoke.mjs` 最终结果见 5.2；`game.test`（六岗/8任务/评分）与 `rig.test`（38,262 关节限位断言）不受模型数量影响，继续通过。
+
+## 2h. v1.0 NPC 工作作息 / 岗位值守与现场出现验收
+
+**数据层（`demo/src/game.js:CREW_SCHEDULE`）**
+
+- 8 拍 × 5 名 NPC = **40 条**值守记录；每条形如 `{status, place, station, location, brief, task}`：
+  - `status`: `onWatch`（当班值守）/ `working`（现场作业）/ `resting`（休班休息）；
+  - `place`: `bridge`（驾驶台）/ `corridor`（走廊）/ `engine`（机舱）/ `deck`（甲板/船首）/ `rest`（生活区休息）；
+  - `station`: 目前绑扎甲板为 `'cargo'`（其余 null，留扩展）；
+  - `location` 精确岗位、`brief` 职责板短标签、`task` 该班实际工作/休息理由。
+- 八拍在岗/去处表（驾驶台/走廊主场景可见真身）：
+
+| 拍 | 主场景真身 | 其他 NPC 去向 | 休息/不在场理由 |
+| --- | --- | --- | --- |
+| shift1 04–08 绑扎 | 大副（甲板作业指挥）+船长（全船指挥） | 老轨→机舱主机集控位值班；老周/阿岚→甲板货舱 2 号箱绑扎点（进入绑扎 3D 工位） | 老轨不在驾驶台；老周/阿岚不在驾驶台 |
+| storm 06:10 应急舵机 | 老轨（应急舵机旁站）+大副（甲板警戒）+船长（应急指挥） | 老周→甲板巡查加固；阿岚→甲板警戒传令 | 只有应急旁站时老轨才上驾驶台 |
+| handover 08:00 交接 | 大副（复核交接）+阿岚（交接填写位）+船长（监督） | 老轨→生活区交班后休息；老周→甲板部交班后休息 | 夜班下来的老轨/老周不围观交接；阿岚是交班记录填写人 |
+| meal 09:00 泡面 | 玩家宿舍无同事（机舱/驾驶台/生活区休息舱不在本场景） | 老轨→机舱值守；大副/船长→驾驶台值守；老周/阿岚→生活区船员休息舱休息/用餐 | 玩家个人休息不等于全船停工；只有 NPC 休班的在休息舱，值班者仍在岗 |
+| shift3 20–24 排污阀 | 老轨（驾驶台轮机监控位）+大副（甲板值班位）+船长（全船指挥） | 老周→生活区休班休息；阿岚→甲板夜班巡视 | 老周 20:00 后休班，不在驾驶台；老轨为用户告警旁站 |
+| night4 00–04 冷水脸 | **走廊只出现阿岚（值班水手·夜班巡视线）** | 老周→生活区休班休息；船长/大副→驾驶台夜航；老轨→机舱夜班值班 | **老周休班不再站在走廊**；夜巡是值班水手阿岚职责 |
+| dawn 04:00 护栏保养 | **走廊出现老周（带班前往保养点）+阿岚（随班搭手）** | 老轨→机舱准备交接；大副→驾驶台保养验收位；船长→驾驶台指挥 | 甲板保养由水手长带班+值班水手搭手；大副在驾驶台安排/准备验收，不挤走廊 |
+| port 04:30 离泊 | 整船外景不显示内部 NPC | 船长→驾驶台/船首离泊总指挥；大副→船首系解缆指挥；老轨→机舱离泊值守；老周→甲板解缆带班；阿岚→甲板解缆搭手 | 全员在岗但分守各自离泊岗位；不把人物穿帮贴到船壳/甲板外景上 |
+
+**表现层**
+
+- `Stage`：新增 `CREW_SLOTS`（bridge 的 chiefEngineer/ratedSeafarer/chiefMate/captain 四个岗位位；corridor 的 bosun/ratedSeafarer 两个位）、`CREW_GALLERY`（图鉴六人不变）、`Stage.crewBeat` 与 `setCrewBeat(beatId)`；主循环每帧在 play 时调用 `setCrewBeat(session.beat.id)`，仅在换拍时 `_layoutCrew(view)`，按 `schedule[role].place === zone` 决定 hide/show。title/未开班回退旧固定阵；gallery 始终全五人。
+- `Work3DStation`：新增 `workCrew` 两名 `CrewActor`（bosun 老周、ratedSeafarer 阿岚）挂在 `cargoRoot`，站在货箱后侧甲板：老周 `(-3.72,1.16,0)` yaw π+.20 scale .70、阿岚 `(2.02,1.12,0)` yaw π-.18 scale .66；不挡绑带轴/导环/棘轮命中区；仅 `lashing` 且 `CREW_SCHEDULE.shift1[role].station==='cargo'` 时显示，reset/切工位隐藏；`update` 每帧 Idle，`getCrewLabelData()` 投影头顶锚点。实拍 `p0-work-lash-initial.jpg`：两人分别位于青/珊瑚背景箱前，名牌 `老周｜水手长 · 带班`、`阿岚｜值班水手 · 搭手`，不遮主操作。
+- `index.html`：`.ws-stage` 内新增 `#workCrewLabels` 图层；`main.js:initWorkCrewLabels/updateWorkCrewLabels` 把工作台 3D canvas 投影到该层，只在 `workOpen && workEngine===work3d && state.kind==='lashing'` 时显示两人，其他工位/关闭后整层 hidden；不与主场景 `#crewLabels` 混用（DOM 分开，避免驾驶台标签误显示甲板人员）。
+- `roleBoard`：header 下新增 `#roleBoardNow` 实时值守行；`main.updateRoleBoardNow()` 在 `openRoleBoard()` 时写入当前 beat 五人短状态，如 `当前 04:00–08:00 班 值守：老轨 机舱值班｜大副 驾驶台当班｜老周 甲板 · 带班绑扎｜阿岚 甲板 · 搭手作业｜船长 驾驶台指挥`；title 属性附精确 `location · task`。CSS 调整（头部新行 + 间距/内边距收紧）后 844×390 六卡+页脚仍无滚动（actions-smoke `scrollH<=clientH+1` 实测通过）。实拍 `p0-role-board.jpg`。
+
+**自动验证（v1.0 最终）**
+
+- `game.test.mjs`：新增作息断言全部通过（40 条完整/合法、resting 必在 rest/station null、八拍驾驶台/走廊名单逐拍断言、port 全员在岗）；原有六岗/评分/日志断言继续通过。
+- `actions-smoke.mjs`：**45/45 通过**（v0.9 43 项 + 新增 2 项）：
+  - 职责板检查增加 `roleBoardNow` 文本断言；`scrollH<=clientH+1` 通过。
+  - shift1 驾驶台检查改为只可见 `[captain,chiefMate]` 两名真身/名牌、无 chiefEngineer；装备模型仍全部存在。
+  - 新增 **8 拍主场景真身与作息匹配**：逐拍捕获 `view/beat/visible/tags`，按上表断言 8 个任务（meal/cabin、port/ship 为空；night4 只有阿岚；dawn 老周+阿岚；其余驾驶台名单如上），全部通过。
+  - 新增 **绑扎甲板现场真身**：`workCrew` visible=[bosun,ratedSeafarer]，`#workCrewLabels` visible=true，名牌 `老周 / 水手长 · 带班`、`阿岚 / 值班水手 · 搭手`，坐标 >0；全部通过。夜班走廊检查改为只可见阿岚，老周休班不出现，通过。
+  - 8 项真实动作仍全部 good、考核 6、¥7,280、日志 8 条、17 类音效命中、循环零残留、无 console error。
+- `browser-smoke.mjs`：**44/44 通过**；第三人称检查改为 shift1 驾驶台只出现 `你 / 实习水手`、`船长 / 全船总指挥`、`大副 / 甲板部负责人` 名牌，不出现老轨；其余布局/镜头/3D 绑扎/暂停/多尺寸回归保持通过。
+- 实拍更新：`p0-role-board.jpg`（实时值守行）、`p0-work-lash-initial.jpg`（老周/阿岚绑扎现场）、`p0-crew-corridor.jpg`（夜班只有阿岚巡视）、`p0-alert-rail.jpg`（已重拍为 04:00 驾驶台大副+船长两人，老轨不在驾驶台、去机舱值班）。
+
+**边界**：机舱/船首/休息舱/甲板其他位置尚未做成可进入场景，故只由值守板文字说明去向，不能走进去看到他们；应急舵机、油水分离器、护栏保养三个 3D 工位近景尚未放对应 NPC；NPC 无跨房间行走过渡与指向/交底动作；port 外景刻意不显示内部 NPC。下一步可按同一 `CREW_SCHEDULE` 把老轨旁站/老周带班/大副验收放进其余 3D 工位近景，并给 NPC 加岗位动作与行走过渡。
 
 ## 3. 新交互流程与防绕过
 
@@ -230,7 +275,7 @@
 - 混合（前 3 项 good，余 rough）：考核 **+3** → ¥6,740；未知 quality 降级按 rough 处理（第一项 rough + 其余 good → 5）。
 - 用餐拍场景 `cabin`，下一拍回 `bridge`；`skip()` 未触发警报时只把警报提前且返回 false；任务未完成时 `skip()` 持续 false；完成后才能进入下一拍；计时在任务挂起时冻结；状态 0–100。
 
-### 5.2 横屏布局/输入生命周期 `node demo/tests/browser-smoke.mjs`（44/44 通过）
+### 5.2 横屏布局/输入生命周期 `node demo/tests/browser-smoke.mjs`（44/44 通过；v1.0 作息版）
 
 环境：Microsoft Edge headless（Chromium SwiftShader WebGL），CDP 模拟 844×390 DPR1.5 触摸手机；另切 390×844 / 915×412 / 896×414。全部真实坐标点击先过 `elementFromPoint` 防遮挡校验；手势用真实 `Input.dispatchTouchEvent`。
 
@@ -248,7 +293,7 @@
 11. 进入下一拍：出现不同工作警报「应急舵机失压 / 转动手轮，建立应急油压」，仍无选项。
 12. 915×412 与 896×414 视口不溢出、警报卡在视口内；无 console error。
 
-### 5.3 八项动作 + 音效 + 岗位职责 + 3D 船员名牌全流程 `node demo/tests/actions-smoke.mjs`（43/43 通过）
+### 5.3 八项动作 + 音效 + 岗位职责 + 3D 船员名牌 + 工作作息全流程 `node demo/tests/actions-smoke.mjs`（45/45 通过）
 
 用真实 CDP touchStart / touchMove / touchEnd 逐项完成：
 
@@ -273,11 +318,12 @@
 
 ## 6. 实拍证据（34 张，均位于 `docs/assets/demo/`）
 
+- **v1.0 工作作息实拍（本次更新）**：[`p0-role-board.jpg`](assets/demo/p0-role-board.jpg)（顶部实时值守行：老轨 机舱值班｜大副 驾驶台当班｜老周 甲板·带班绑扎｜阿岚 甲板·搭手作业｜船长 驾驶台指挥；六卡/页脚仍无滚动）；[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（04:00 班驾驶台只站当班大副+船长，老轨去机舱；警报仍写老周甲板喊话+职责链）；[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（绑扎 3D 工位甲板现场：老周「水手长·带班」在青箱前左、阿岚「值班水手·搭手」在珊瑚箱前右，名牌在头顶、避开操作热区）；[`p0-crew-corridor.jpg`](assets/demo/p0-crew-corridor.jpg)（00:00–04:00 夜班走廊只出现值班水手阿岚巡视，休班老周不再站走廊）。
 - **v0.9 四工位设备细节实拍（本次更新）**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（波纹箱体/背景叠箱筋与门锁杆/D 形系固环/双柱系缆桩/消防箱）、[`p0-work-steering-initial.jpg`](assets/demo/p0-work-steering-initial.jpg)（左下黄铜车钟、右下 VHF/手麦/绿屏、右盘六键开关、下沿扶手），已同步重拍 `p0-work-steering-mid/done.jpg`；[`p0-work-separator-initial.jpg`](assets/demo/p0-work-separator-initial.jpg)（机舱墙/地台/蓝管路/旁通阀/钢蓝百叶/排油桶与废油），已同步重拍 `p0-work-separator-mid/done.jpg`；[`p0-work-rust-before.jpg`](assets/demo/p0-work-rust-before.jpg)（防滑地台/警示胶带边框/检修底座/双墙管+红阀/工具车/开盖漆桶），已同步重拍 `p0-work-rust-cleaned.jpg`、`p0-work-paint-done.jpg`。
-- **v0.9 3D 船员现场（驾驶台）**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v0.9 更新：老轨在左舷靠窗当班位、大副在左舷舵轮旁、船长在右舷舵轮旁；三人均站地板全身，略朝当班中心，名牌不重叠且全在警报卡左侧；舵轮/主仪表/警报清楚）。
-- **v0.8 3D 船员现场（走廊）**：[`p0-crew-corridor.jpg`](assets/demo/p0-crew-corridor.jpg)（老周前左黄帽橙背心+「老周｜水手长」，阿岚后右奶油帽橙衫+「阿岚｜值班水手」；不再穿墙/悬浮）。
+- **v1.0 3D 船员现场（驾驶台）**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v1.0 更新：04:00 班驾驶台仅大副在左舷靠舵轮当班位、船长在右舷舵轮旁，两人均站地板全身、名牌完整可见；老轨在机舱值班不出现。到 06:10 应急舵机拍，老轨才出现在驾驶台应急旁站位——由 `CREW_SCHEDULE` 驱动）。
+- **v1.0 3D 船员现场（走廊）**：[`p0-crew-corridor.jpg`](assets/demo/p0-crew-corridor.jpg)（00:00–04:00 夜班：只有值班水手阿岚在走廊巡视，名牌「阿岚｜值班水手」；休班的老周不在走廊。04:00 保养拍才是老周黄帽橙背心「老周｜水手长」+阿岚奶油帽橙衫同行去甲板）。
 - **v0.8 六名船员图鉴**：[`p0-crew-gallery.jpg`](assets/demo/p0-crew-gallery.jpg)（角色图鉴：你橙帽奶白衫前景 + 老轨橙帽、大副白帽、船长白帽金扣、老周黄帽橙背心、阿岚奶油帽橙衫后排；同一套 Sculta 刚体骨架/画风）。
-- **六岗位职责板**：[`p0-role-board.jpg`](assets/demo/p0-role-board.jpg)（v0.7 新增：你/老轨/大副/老周/阿岚/船长六张卡，每岗职责+权限边界+上级，844×390 无滚动；页脚区分岗位工作与个人休息）。
+- **六岗位职责板**：[`p0-role-board.jpg`](assets/demo/p0-role-board.jpg)（v1.0 更新：六卡职责/权限/上级 + 顶部实时值守行 + 页脚岗位/个人休息区分，844×390 无滚动）。
 - **现场警报**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v0.7 更新：HUD 右上 📋/🔊/🎥/☰ 四按钮；警报含「老周」喊话与岗位职责链「派工 大副→执行 你·实习水手→带班/旁站 老周·水手长→验收 大副」；底栏禁用跳过）。
 - **Sculta 3D 绑扎**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（v0.9 更新：3D 波纹货箱/反光条/导环/缠带轴/棘轮 + 系固环/系缆桩/背景箱锁杆 + 工作站职责芯片栏）→ [`p0-work-lashing-route.jpg`](assets/demo/p0-work-lashing-route.jpg)（绑带链节铺过两个 3D 导环、棘轮手柄待命、32%）→ [`p0-work-lashing-done.jpg`](assets/demo/p0-work-lashing-done.jpg)（手柄拉满、货箱停稳、100%、绿色横幅）。
 - **Sculta 3D 应急舵机（v0.9）**：[`p0-work-steering-initial.jpg`](assets/demo/p0-work-steering-initial.jpg)（车钟/VHF/开关/扶手 + 3D 台体+表盘+橙手轮，指针 0%、灯未转绿）→ [`p0-work-steering-mid.jpg`](assets/demo/p0-work-steering-mid.jpg)（手轮已实际旋转、指针抬起）→ [`p0-work-steering-done.jpg`](assets/demo/p0-work-steering-done.jpg)（指针回稳、绿灯、100%、绿色横幅）。
@@ -293,7 +339,7 @@
 ## 7. 尚未验证 / 下一步
 
 - **4 项主工作已完成 Sculta 3D 工位**：绑扎、除锈→刷漆、应急舵机、油水分离器由 `Work3DStation` 渲染真实 Sculta 模型（货箱/导环/棘轮/绑带链节/护栏底板/钢丝刷/漆刷、舵机台/橙手轮/表盘/指针/状态灯、分离器机柜/红手轮/表盘/电子屏），带 Three 光照/阴影/透视；工具/手轮随手指刚体移动或旋转，**暂无独立船员手部骨骼动画**，锈/漆/电子屏为动态贴图材质而非独立几何；其余 4 项（值班交接章、泡面注水、冷水冲脸、汽笛）仍是 Canvas2D 真实手势特写，后续可继续升级为 Sculta 3D 工位。
-- **六名船员已有同画风 3D 现场模型+名牌，但未进工位近景或联机**：驾驶台老轨/大副/船长、走廊老周/阿岚、角色图鉴六人均已实拍；全员同一套 Sculta 刚体骨架+岗位装备/调色，不是单独只给阿岚。边界：NPC 目前只做 Idle 待机，未进入四个 3D 工位特写现场（工位仍是工具/手轮/面板）、没有指向/交底/交接微动作或对讲头像；未来联机的模型工厂 `CrewActor` 与名牌数据契约已留好，但 WebSocket 同步、远端玩家身份防冒名/昵称审核、房间匹配尚未实现。
+- **六名船员按工作作息出现在该待的地方，但只有绑扎 3D 工位有近景真身、且仍为 Idle 待机**：v1.0 `CREW_SCHEDULE` 八拍×五人驱动驾驶台/走廊真身与岗位板实时值守行；绑扎工位现场有老周（带班）/阿岚（搭手）真身+头顶职责名牌。边界：机舱/船首/休息舱/甲板其他位置尚不是可进入的 P0 场景，只由值守板文字说明去向，不能走进去看到他们；应急舵机/油水分离器/护栏保养三个 3D 工位近景尚未放对应 NPC；NPC 无跨房间行走过渡、指向/交底/交接微动作或对讲头像；未来联机 `CrewActor`/名牌契约已留好，但 WebSocket 同步/防冒名/房间匹配尚未实现。
 - **真机**：iOS/Android WebView、bilibilitoy/TapTap 触摸精度、帧率与发热；当前只在 Edge headless 验收；Canvas 每帧重绘可在真机数据后做脏区/按需重绘优化。
 - **音频边界**：v0.6 已接入零资源 WebAudio 合成音效、环境底噪、Duck、静音持久化、连续水流/汽笛循环清理，并在 Edge headless 自动验证；**仍未做真机 iOS Safari/Android WebView 的首次手势解锁、静音键/蓝牙路由、音量平衡与人耳试听**；无 BGM/语音/外置音频文件。
 - **内容量和数值**：8 个任务为首轮真实动作样片，数值/质量阈值需试玩校准；终版 15 分钟节奏、完整 74 卡池、更多动作类型（阀门、消防、厨房、系解缆等）待后续。

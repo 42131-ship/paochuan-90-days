@@ -61,6 +61,72 @@ export const ROLES = Object.freeze({
   },
 });
 
+// v1.0 crew work/rest schedule: who is on watch, working, or resting in each
+// of the 8 beats, and the real location they should be found in.
+// `place` drives Stage presence (bridge/corridor); `station:'cargo'` drives
+// the on-deck 3D crew inside the lashing workstation. Other places (engine,
+// deck, rest quarters, ship exterior) are not walkable P0 scenes yet, but are
+// still recorded so the duty board tells the truth about where everyone is.
+// status: onWatch = 当班值守, working = 现场作业, resting = 休班/休息.
+export const CREW_SCHEDULE = Object.freeze({
+  shift1: {
+    chiefEngineer: { status: 'onWatch', place: 'engine', station: null, location: '机舱 · 主机集控位', brief: '机舱值班', task: '监控主机/舵机液压，保持与驾驶台联络' },
+    chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 甲板作业指挥位', brief: '驾驶台当班', task: '指挥甲板货箱绑扎，向船长回报' },
+    bosun: { status: 'working', place: 'deck', station: 'cargo', location: '甲板货舱 · 2号箱绑扎点', brief: '甲板 · 带班绑扎', task: '带班绑扎，安全交底与受力路线' },
+    ratedSeafarer: { status: 'working', place: 'deck', station: 'cargo', location: '甲板货舱 · 2号箱绑扎点', brief: '甲板 · 搭手作业', task: '随水手长递带/看紧绑带，搭手固定货箱' },
+    captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 全船指挥位', brief: '驾驶台指挥', task: '全船指挥，监控风暴与甲板绑扎进度' },
+  },
+  storm: {
+    chiefEngineer: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 应急舵机旁站位', brief: '驾驶台 · 应急旁站', task: '授权并旁站应急舵机操作，复核油压' },
+    chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 甲板警戒位', brief: '驾驶台当班', task: '甲板警戒，确认货箱与人员安全' },
+    bosun: { status: 'working', place: 'deck', station: null, location: '甲板货舱 · 巡查加固点', brief: '甲板 · 巡查加固', task: '风暴中巡查货箱，必要时加固' },
+    ratedSeafarer: { status: 'working', place: 'deck', station: null, location: '甲板货舱 · 警戒点', brief: '甲板 · 警戒', task: '随水手长警戒，传达驾驶台指令' },
+    captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 应急指挥位', brief: '驾驶台指挥', task: '强制协作：保持航向，协调轮机/甲板' },
+  },
+  handover: {
+    chiefEngineer: { status: 'resting', place: 'rest', station: null, location: '生活区 · 轮机部交班后休息', brief: '交班后休息', task: '交班后休息待命，不扰驾驶台交接' },
+    chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 交接复核位', brief: '驾驶台 · 复核交接', task: '复核阿岚填写交接记录，向实习生派值班交接章' },
+    bosun: { status: 'resting', place: 'rest', station: null, location: '生活区 · 甲板部交班后休息', brief: '交班后休息', task: '交班后休息，等待甲板作业通知' },
+    ratedSeafarer: { status: 'working', place: 'bridge', station: null, location: '驾驶台 · 交接填写位', brief: '驾驶台 · 交接填写', task: '填写本班交接记录，向接班人交代未尽事项' },
+    captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 交接监督位', brief: '驾驶台指挥', task: '监督交接班，听大副汇报' },
+  },
+  meal: {
+    chiefEngineer: { status: 'onWatch', place: 'engine', station: null, location: '机舱 · 值守位', brief: '机舱值守', task: '机舱值守，监控主机工况' },
+    chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 甲板部值守位', brief: '驾驶台值守', task: '值守并整理下午甲板作业计划' },
+    bosun: { status: 'resting', place: 'rest', station: null, location: '生活区 · 船员休息舱', brief: '个人休息', task: '个人用餐/休息，非岗位作业' },
+    ratedSeafarer: { status: 'resting', place: 'rest', station: null, location: '生活区 · 船员休息舱', brief: '下班休息', task: '下班休息/个人用餐，非岗位作业' },
+    captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 值守位', brief: '驾驶台值守', task: '值守，保持航行监控' },
+  },
+  shift3: {
+    chiefEngineer: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 轮机监控位', brief: '驾驶台 · 轮机监控', task: '监控油水分离器告警，授权旁站排污操作' },
+    chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 甲板值班位', brief: '驾驶台当班', task: '甲板值班，保持与机舱联络' },
+    bosun: { status: 'resting', place: 'rest', station: null, location: '生活区 · 船员休息舱', brief: '休班休息', task: '休班休息（非当班）' },
+    ratedSeafarer: { status: 'onWatch', place: 'deck', station: null, location: '甲板 · 夜班巡视线', brief: '甲板夜班巡视', task: '甲板夜班巡视，检查货箱与舷边' },
+    captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 全船指挥位', brief: '驾驶台指挥', task: '全船指挥，听取机舱告警汇报' },
+  },
+  night4: {
+    chiefEngineer: { status: 'onWatch', place: 'engine', station: null, location: '机舱 · 夜班集控位', brief: '机舱夜班值守', task: '夜班机舱值守' },
+    chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 夜航值班位', brief: '驾驶台当班', task: '夜航值班，监督甲板巡视' },
+    bosun: { status: 'resting', place: 'rest', station: null, location: '生活区 · 船员休息舱', brief: '休班休息', task: '休班休息；不安排夜班巡视' },
+    ratedSeafarer: { status: 'onWatch', place: 'corridor', station: null, location: '走廊 · 夜班巡视线', brief: '走廊夜班巡视', task: '夜班巡视，提醒当班实习生保持清醒' },
+    captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 夜航指挥位', brief: '驾驶台指挥', task: '夜航值守，保持航向' },
+  },
+  dawn: {
+    chiefEngineer: { status: 'onWatch', place: 'engine', station: null, location: '机舱 · 夜班交接位', brief: '机舱值守', task: '机舱值守，准备交接' },
+    chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 保养验收位', brief: '驾驶台当班', task: '安排风暴余波甲板保养并准备验收' },
+    bosun: { status: 'working', place: 'corridor', station: null, location: '走廊 → 甲板保养点', brief: '走廊 → 甲板保养', task: '带班前往护栏保养点，携带钢丝刷/漆刷' },
+    ratedSeafarer: { status: 'working', place: 'corridor', station: null, location: '走廊 → 甲板保养点', brief: '走廊 → 随班搭手', task: '随水手长前往保养点，协助工具/除锈刷漆' },
+    captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 全船指挥位', brief: '驾驶台指挥', task: '全船指挥，准备港口窗口' },
+  },
+  port: {
+    chiefEngineer: { status: 'onWatch', place: 'engine', station: null, location: '机舱 · 离泊值守位', brief: '机舱离泊值守', task: '机舱值守，保证主机/舵机随时可用' },
+    chiefMate: { status: 'onWatch', place: 'deck', station: null, location: '船首 · 离泊指挥位', brief: '船首系解缆指挥', task: '船首系解缆指挥，向船长回报距离' },
+    bosun: { status: 'working', place: 'deck', station: null, location: '甲板 · 解缆作业点', brief: '甲板解缆带班', task: '带队解缆/收缆' },
+    ratedSeafarer: { status: 'working', place: 'deck', station: null, location: '甲板 · 解缆作业点', brief: '甲板解缆搭手', task: '协助解缆，听船长/大副口令' },
+    captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台/船首 · 离泊指挥位', brief: '离泊总指挥', task: '离泊总指挥，下令并验收鸣笛' },
+  },
+});
+
 export const BEATS = [
   {
     id: 'shift1', badge: '04:00–08:00 班', title: '风暴夜值班', duration: 14, alertAt: 0.5,

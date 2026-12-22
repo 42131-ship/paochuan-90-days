@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { GameSession, TASKS, BEATS, INITIAL_STATS, ROLES } from '../src/game.js';
+import { GameSession, TASKS, BEATS, INITIAL_STATS, ROLES, CREW_SCHEDULE } from '../src/game.js';
 
 function playRun(qualityFor) {
   const s = new GameSession();
@@ -191,9 +191,58 @@ for (const s of [good, rough, mixed]) {
   for (const k of ['fatigue', 'seasick', 'sanity']) assert.ok(s.stats[k] >= 0 && s.stats[k] <= 100);
 }
 
+// v1.0 work/rest schedule: every beat must place every NPC somewhere real,
+// with an explicit status/brief/location/task; resting crew are never placed
+// in the bridge or corridor watch scenes.
+const NPC_ROLES = ['chiefEngineer', 'chiefMate', 'bosun', 'ratedSeafarer', 'captain'];
+const STATUS = ['onWatch', 'working', 'resting'];
+assert.equal(Object.keys(CREW_SCHEDULE).length, BEATS.length);
+for (const beat of BEATS) {
+  const sched = CREW_SCHEDULE[beat.id];
+  assert.ok(sched, `schedule for beat ${beat.id}`);
+  for (const id of NPC_ROLES) {
+    const s = sched[id];
+    assert.ok(s, `${beat.id}/${id} must have a schedule entry`);
+    assert.ok(STATUS.includes(s.status), `${beat.id}/${id} valid status`);
+    assert.ok(['bridge', 'corridor', 'engine', 'deck', 'rest'].includes(s.place), `${beat.id}/${id} valid place`);
+    assert.equal(typeof s.brief, 'string'); assert.ok(s.brief.length >= 2);
+    assert.equal(typeof s.location, 'string'); assert.ok(s.location.length >= 3);
+    assert.equal(typeof s.task, 'string'); assert.ok(s.task.length >= 3);
+    if (s.status === 'resting') { assert.equal(s.place, 'rest', `${beat.id}/${id} resting must be in rest quarters`); assert.equal(s.station, null); }
+  }
+}
+const rolesAt = (beatId, place) => NPC_ROLES.filter((id) => CREW_SCHEDULE[beatId][id].place === place).sort();
+assert.deepEqual(rolesAt('shift1', 'bridge'), ['captain', 'chiefMate']);
+assert.equal(CREW_SCHEDULE.shift1.chiefEngineer.place, 'engine');
+assert.equal(CREW_SCHEDULE.shift1.bosun.station, 'cargo');
+assert.equal(CREW_SCHEDULE.shift1.ratedSeafarer.station, 'cargo');
+assert.deepEqual(rolesAt('storm', 'bridge'), ['captain', 'chiefEngineer', 'chiefMate']);
+assert.deepEqual(rolesAt('handover', 'bridge'), ['captain', 'chiefMate', 'ratedSeafarer']);
+for (const id of ['chiefEngineer', 'bosun']) assert.equal(CREW_SCHEDULE.handover[id].status, 'resting');
+assert.equal(CREW_SCHEDULE.meal.bosun.status, 'resting');
+assert.equal(CREW_SCHEDULE.meal.ratedSeafarer.status, 'resting');
+assert.deepEqual(rolesAt('meal', 'bridge'), ['captain', 'chiefMate']);
+assert.equal(CREW_SCHEDULE.meal.chiefEngineer.place, 'engine');
+assert.deepEqual(rolesAt('shift3', 'bridge'), ['captain', 'chiefEngineer', 'chiefMate']);
+assert.equal(CREW_SCHEDULE.shift3.bosun.status, 'resting');
+assert.equal(CREW_SCHEDULE.shift3.ratedSeafarer.place, 'deck');
+assert.deepEqual(rolesAt('night4', 'corridor'), ['ratedSeafarer']);
+assert.equal(CREW_SCHEDULE.night4.bosun.status, 'resting');
+assert.deepEqual(rolesAt('night4', 'bridge'), ['captain', 'chiefMate']);
+assert.equal(CREW_SCHEDULE.night4.chiefEngineer.place, 'engine');
+assert.deepEqual(rolesAt('dawn', 'corridor'), ['bosun', 'ratedSeafarer']);
+assert.deepEqual(rolesAt('dawn', 'bridge'), ['captain', 'chiefMate']);
+assert.equal(CREW_SCHEDULE.dawn.chiefEngineer.place, 'engine');
+assert.deepEqual(rolesAt('port', 'rest'), []);
+assert.equal(CREW_SCHEDULE.port.captain.place, 'bridge');
+assert.equal(CREW_SCHEDULE.port.chiefMate.place, 'deck');
+assert.equal(CREW_SCHEDULE.port.chiefEngineer.place, 'engine');
+assert.ok(NPC_ROLES.every((id) => ['working', 'onWatch'].includes(CREW_SCHEDULE.port[id].status)), 'port departure: everyone on duty');
+
 console.log('game tests passed:', {
   beats: BEATS.length, tasks: Object.keys(TASKS).length,
   gestureEngines: 5,
+  scheduleEntries: Object.keys(CREW_SCHEDULE).length * NPC_ROLES.length,
   goodAssessment: good.summary.assessment, goodSalary: good.summary.salary,
   roughAssessment: rough.summary.assessment, roughSalary: rough.summary.salary,
   mixedAssessment: mixed.summary.assessment,

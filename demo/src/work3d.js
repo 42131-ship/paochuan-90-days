@@ -5,6 +5,8 @@
 // See docs/RESEARCH_LOG.md (2026-12-22 late night) for the reference survey.
 import * as THREE from '../vendor/three.module.min.js';
 import { createModel } from './assets.js';
+import { CrewActor, ROLE_TAGS } from './crew.js';
+import { ROLES, CREW_SCHEDULE } from './game.js';
 
 const W = 960;
 const H = 540;
@@ -86,6 +88,22 @@ export class Work3DStation {
     this._buildCargo();
     this._buildMaintenance();
     this._buildWheels();
+    // On-deck crew for the lashing job, straight from the work/rest roster:
+    // bosun (带班) and 阿岚 (搭手) stand on the cargo deck behind the working
+    // area, behind the 3D crate rather than inside the touch target.
+    this.workCrew = [];
+    for (const cfg of [
+      { roleId: 'bosun', x: -3.72, y: 1.16, yaw: Math.PI + 0.20, scale: 0.70 },
+      { roleId: 'ratedSeafarer', x: 2.02, y: 1.12, yaw: Math.PI - 0.18, scale: 0.66 },
+    ]) {
+      const actor = new CrewActor(lib, materials, cfg.roleId);
+      actor.root.position.set(cfg.x, cfg.y, 0);
+      actor.root.rotation.set(0, 0, cfg.yaw);
+      actor.root.scale.setScalar(cfg.scale);
+      actor.setVisible(false);
+      this.cargoRoot.add(actor.root);
+      this.workCrew.push({ actor, ...cfg });
+    }
     this._bind();
     this.renderer.render(this.scene, this.camera);
   }
@@ -370,12 +388,34 @@ export class Work3DStation {
 
   close() { this.open = false; this._releasePointer(); }
 
+  // Project the on-site deck crew head anchors into the workstation canvas.
+  // Returns [] for wheels/maintenance (their close-ups stay tool-focused).
+  getCrewLabelData() {
+    if (!this.open || !this.state || this.state.kind !== 'lashing') return [];
+    const out = [];
+    for (const { actor } of this.workCrew) {
+      if (!actor.root.visible) continue;
+      const world = new THREE.Vector3();
+      actor.labelAnchor.getWorldPosition(world);
+      const ndc = world.clone().project(this.camera);
+      const role = ROLES[actor.roleId];
+      const dutyTag = actor.roleId === 'bosun' ? '水手长 · 带班' : '值班水手 · 搭手';
+      out.push({
+        roleId: actor.roleId, name: role.name, tag: dutyTag || ROLE_TAGS[actor.roleId],
+        nx: ndc.x * 0.5 + 0.5, ny: -ndc.y * 0.5 + 0.5,
+        visible: ndc.z > -1 && ndc.z < 1 && Math.abs(ndc.x) < 1.08 && Math.abs(ndc.y) < 1.16,
+      });
+    }
+    return out;
+  }
+
   reset() {
     this.open = false; this._releasePointer();
     this.task = null; this.state = null; this.completed = false; this.quality = 'good';
     this.clock = 0; this.doneAt = 0;
     this.cargoRoot.visible = false; this.maintRoot.visible = false;
     this.steerRoot.visible = false; this.sepRoot.visible = false;
+    for (const { actor } of this.workCrew) actor.setVisible(false);
   }
 
   _setup(task) {
@@ -383,6 +423,11 @@ export class Work3DStation {
     this._releasePointer();
     if (task.action === 'lashing') {
       this.cargoRoot.visible = true; this.maintRoot.visible = false; this.steerRoot.visible = false; this.sepRoot.visible = false;
+      for (const { actor, roleId } of this.workCrew) {
+        const scheduled = CREW_SCHEDULE.shift1[roleId];
+        actor.setVisible(!!scheduled && scheduled.station === 'cargo');
+        actor.rig.reset('idle'); actor.rig.setMode('idle');
+      }
       this.camera.fov = 34; this.camera.position.set(1.55, 3.05, 8.9); this.camera.lookAt(-0.05, 1.25, 0.05);
       this.sun.position.set(-4.2, 8.2, 7.5); this.fill.position.set(6, 3.5, 4);
       this.state = {
@@ -844,6 +889,7 @@ export class Work3DStation {
       this.wireTool.rotation.z += wob;
       this.paintTool.rotation.z += wob;
     }
+    for (const { actor } of this.workCrew) if (actor.root.visible) actor.update(dt, 'idle');
     this.renderer.render(this.scene, this.camera);
   }
 
