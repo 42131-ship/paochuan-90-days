@@ -100,12 +100,27 @@ export class Work3DStation {
     const deck = this._model('work_cargo_deck', { castShadow: false, receiveShadow: true }); stage.add(deck);
     stage.add(this._model('work_bg_containers_teal', { receiveShadow: true }));
     stage.add(this._model('work_bg_containers_coral', { receiveShadow: true }));
+    stage.add(this._model('work_bg_teal_ribs', { receiveShadow: true }));
+    stage.add(this._model('work_bg_teal_bars'));
+    stage.add(this._model('work_bg_coral_ribs', { receiveShadow: true }));
+    stage.add(this._model('work_bg_coral_bars'));
     const spool = this._model('work_rig_spool'); spool.position.set(-3.25, -1.16, 0); stage.add(spool);
     stage.add(this._model('work_rig_ratchet_body'));
     this.cargoRig = new THREE.Group(); root.add(this.cargoRig);
     this.cargoRig.add(this._model('work_cargo_crate', { receiveShadow: true }));
     this.cargoRig.add(this._model('work_cargo_guards'));
     this.cargoRig.add(this._model('work_cargo_label'));
+    this.cargoRig.add(this._model('work_cargo_ribs'));       // corrugated side/roof ribs
+    this.cargoRig.add(this._model('work_cargo_hazard'));     // reflective stripe + corner reflectors
+    // Realistic deck furniture: lashing eyes along the front edge, double bitts
+    // at the corners, and a fire box on the lee container.
+    for (const [x, y, z] of [[-4.05, -2.28, 0], [-2.35, -2.28, 0], [1.95, -2.28, 0], [4.05, -2.28, 0]]) {
+      const eye = this._model('work_cargo_eye'); eye.position.set(x, y, z); stage.add(eye);
+    }
+    for (const [x, y, z] of [[-4.18, 1.22, 0], [4.18, 1.18, 0]]) {
+      const bitt = this._model('work_cargo_bollard', { receiveShadow: true }); bitt.position.set(x, y, z); stage.add(bitt);
+    }
+    const firebox = this._model('work_cargo_firebox'); firebox.position.set(3.55, 1.34, 1.45); stage.add(firebox);
     // Two physical Sculta guide rings.
     this.guideRings = [];
     for (const p of [{ x: -1.58, z: 2.12 }, { x: 1.58, z: 2.10 }]) {
@@ -159,6 +174,17 @@ export class Work3DStation {
     this.panelMesh = new THREE.Mesh(baseGeo, this.panelMat);
     this.panelMesh.castShadow = true; this.panelMesh.receiveShadow = true;
     root.add(this.panelMesh);
+    // v0.9 maintenance bay dressing: grounded floor, support stand, hazard mat,
+    // wall pipes with valve, tool cart, open paint can on the tray.
+    root.add(this._model('work_maint_floor', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_maint_stand', { receiveShadow: true }));
+    root.add(this._model('work_maint_mat', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_maint_pipes', { receiveShadow: true }));
+    const mvalve = this._model('work_maint_valve'); mvalve.position.set(-4.16, 0.73, 1.62); root.add(mvalve);
+    root.add(this._model('work_maint_toolcart', { receiveShadow: true }));
+    root.add(this._model('work_maint_cart_tray'));
+    const paintCan = this._model('work_maint_paint_can'); paintCan.position.set(3.26, -0.42, 0.92); root.add(paintCan);
+    const paintTop = this._model('work_maint_paint_top'); paintTop.position.copy(paintCan.position); root.add(paintTop);
     this.wireTool = new THREE.Group();
     this.wireTool.add(this._model('work_tool_wire_head'), this._model('work_tool_wire_handle'));
     root.add(this.wireTool);
@@ -173,6 +199,14 @@ export class Work3DStation {
     sr.add(this._model('work_steer_console', { castShadow: false, receiveShadow: true }));
     sr.add(this._model('work_steer_panel', { receiveShadow: true }));
     sr.add(this._model('work_steer_label'));
+    // v0.9 bridge console equipment: engine-order telegraph + brass lever,
+    // VHF radio with handset/display, six-switch bank, lower grab rail.
+    const telegraph = this._model('work_steer_telegraph'); telegraph.position.set(-2.02, -0.09, 0.92); sr.add(telegraph);
+    const tLever = this._model('work_steer_telegraph_lever'); tLever.position.set(-2.02, -0.20, 0.98); tLever.rotation.y = 0.38; sr.add(tLever);
+    const vhf = this._model('work_steer_vhf'); vhf.position.set(2.02, -0.06, 1.02); sr.add(vhf);
+    const vhfDisp = this._model('work_steer_vhf_display'); vhfDisp.position.copy(vhf.position); sr.add(vhfDisp);
+    sr.add(this._model('work_steer_switches'));
+    sr.add(this._model('work_steer_grabrail', { receiveShadow: true }));
     this.steerWheel = this._model('work_wheel_orange', { receiveShadow: true });
     this.steerWheel.position.set(0, -0.30, 1.82);
     sr.add(this.steerWheel);
@@ -195,6 +229,15 @@ export class Work3DStation {
 
     // ---- oil separator cabinet (work_sep_* + work_wheel_red + screen texture) ----
     const pr = this.sepRoot;
+    // v0.9 engine-room bay: backdrop wall + grate floor + connected pipework,
+    // bypass valve, vent louvres and a sludge bucket under the drain spout.
+    pr.add(this._model('work_sep_wall', { castShadow: false, receiveShadow: true }));
+    pr.add(this._model('work_sep_floor', { castShadow: false, receiveShadow: true }));
+    pr.add(this._model('work_sep_pipes', { receiveShadow: true }));
+    const sepValve = this._model('work_sep_valve'); sepValve.position.set(-2.72, 0.34, 2.36); pr.add(sepValve);
+    const sepVent = this._model('work_sep_vent'); sepVent.position.set(-1.48, -0.155, 1.40); pr.add(sepVent);
+    const sepBucket = this._model('work_sep_bucket', { receiveShadow: true }); sepBucket.position.set(1.28, -0.84, 0); pr.add(sepBucket);
+    const sepOil = this._model('work_sep_oil'); sepOil.position.copy(sepBucket.position); pr.add(sepOil);
     pr.add(this._model('work_sep_cabinet', { castShadow: false, receiveShadow: true }));
     pr.add(this._model('work_sep_panel', { receiveShadow: true }));
     pr.add(this._model('work_sep_stripe'));

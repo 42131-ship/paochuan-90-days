@@ -796,7 +796,186 @@ NPC = [
     ), note="轮机长腰侧工具袋，挂到躯干组"),
 ]
 
-ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC
+# v0.9 environment detail & realistic equipment placement (all Sculta geometry).
+DETAIL = [
+    # ---- cargo deck: corrugated crate ribs, hazard marks, lashing eyes, bitts, fire box ----
+    asset("work_cargo_ribs", "work3d", "hull_orange", chain(
+        C("box", [0.06, 0.10, 1.76], (-1.33, -0.72, 1.02), n=5, pitch=[0, 0.36, 0]),
+        C("box", [0.06, 0.10, 1.76], (1.33, -0.72, 1.02), n=5, pitch=[0, 0.36, 0]),
+        C("box", [2.30, 0.09, 0.045], (0, -0.55, 2.135), n=3, pitch=[0, 0.55, 0]),
+    ), note="货箱侧面/顶面波纹加强筋，让橙色箱体不再是光滑砖块"),
+    asset("work_cargo_hazard", "work3d", "container_yellow", chain(
+        S("round_box", [1.05, 0.055, 0.13, 0.025], (0, -1.035, 0.255), seg=16),
+        S("round_box", [0.20, 0.04, 0.055, 0.015], (-1.16, -1.105, 1.72), seg=16),
+        S("round_box", [0.20, 0.04, 0.055, 0.015], (1.16, -1.105, 1.72), seg=16),
+    ), note="主货箱底部警示反光条+护角上两枚反光片"),
+    asset("work_cargo_eye", "work3d", "container_yellow", chain(
+        S("torus", [0.14, 0.035], (0, 0, 0.16), rot=(90, 0, 0), seg=24),
+        S("round_box", [0.30, 0.22, 0.05, 0.02], (0, 0, 0.025), seg=16),
+        S("round_box", [0.10, 0.07, 0.11, 0.025], (0, 0, 0.09), seg=16),
+    ), note="甲板 D 形系固环（实例 4 个沿甲板前沿）"),
+    asset("work_cargo_bollard", "work3d", "floor_slate", chain(
+        S("round_box", [0.78, 0.50, 0.12, 0.05], (0, 0, 0.06), seg=20),
+        S("cylinder", [0.13, 0.42], (-0.20, 0, 0.28), seg=24),
+        S("cylinder", [0.13, 0.42], (0.20, 0, 0.28), seg=24),
+        S("sphere", [0.16], (-0.20, 0, 0.50), seg=20),
+        S("sphere", [0.16], (0.20, 0, 0.50), seg=20),
+        S("box", [0.48, 0.14, 0.10], (0, 0, 0.36)),
+    ), note="甲板双柱系缆桩/系固柱（实例 2 个在两侧）"),
+    asset("work_cargo_firebox", "work3d", "container_coral", chain(
+        S("round_box", [0.48, 0.17, 0.64, 0.06], (0, 0, 0), seg=20),
+        S("cylinder", [0.085, 0.46], (0, -0.11, 0), seg=20),
+        S("box", [0.05, 0.08, 0.12], (0, -0.11, 0.27)),
+        S("torus", [0.10, 0.025], (0, -0.11, 0.33), rot=(90, 0, 0), seg=16),
+    ), note="背景集装箱上的红色消防箱+灭火器轮廓"),
+
+    # ---- maintenance bay: floor, stand, mat, cart, paint can, wall pipes, valve ----
+    asset("work_maint_floor", "work3d", "floor_slate", chain(
+        S("round_box", [10.5, 3.6, 0.12, 0.05], (0, 1.0, -0.06), seg=20),
+        C("box", [8.6, 0.045, 0.022], (0, -0.55, 0.012), n=10, pitch=[0, 0.32, 0]),
+    ), note="护栏保养工位地面+防滑格栅条"),
+    asset("work_maint_stand", "work3d", "dash_navy", chain(
+        S("round_box", [7.20, 0.58, 0.32, 0.10], (0, 0.85, 0.18), seg=24),
+        S("round_box", [0.34, 0.44, 1.35, 0.08], (-3.18, 0.80, 0.78), seg=16),
+        S("round_box", [0.34, 0.44, 1.35, 0.08], (3.18, 0.80, 0.78), seg=16),
+    ), note="底板框架下方检修底座柜+左右支撑立柱"),
+    asset("work_maint_mat", "work3d", "container_yellow", chain(
+        S("round_box", [2.6, 0.07, 0.025, 0.010], (-1.80, -0.60, 0.026), seg=12),
+        S("round_box", [2.6, 0.07, 0.025, 0.010], (-1.80, 0.25, 0.026), seg=12),
+        S("round_box", [0.07, 0.85, 0.025, 0.010], (-3.10, -0.175, 0.026), seg=12),
+        S("round_box", [0.07, 0.85, 0.025, 0.010], (-0.50, -0.175, 0.026), seg=12),
+    ), note="左前工具区地面黄色警示胶带边框（四条细带，不是实心大色块）"),
+    asset("work_maint_toolcart", "work3d", "trim_teal", chain(
+        S("round_box", [1.0, 0.68, 0.68, 0.08], (3.55, -0.35, 0.47), seg=20),
+        S("cylinder", [0.11, 0.09], (3.17, -0.59, 0.11), rot=(0, 90, 0), seg=20),
+        S("cylinder", [0.11, 0.09], (3.93, -0.59, 0.11), rot=(0, 90, 0), seg=20),
+        S("cylinder", [0.11, 0.09], (3.17, -0.11, 0.11), rot=(0, 90, 0), seg=20),
+        S("cylinder", [0.11, 0.09], (3.93, -0.11, 0.11), rot=(0, 90, 0), seg=20),
+        S("box", [0.055, 0.055, 0.58], (3.17, 0.0, 0.82)),
+        S("box", [0.055, 0.055, 0.58], (3.93, 0.0, 0.82)),
+        S("cylinder", [0.04, 0.82], (3.55, 0.0, 1.10), rot=(0, 90, 0), seg=20),
+    ), note="右前青色移动工具车（箱体/四轮/推把）"),
+    asset("work_maint_cart_tray", "work3d", "hull_orange", chain(
+        S("round_box", [1.08, 0.76, 0.08, 0.035], (3.55, -0.35, 0.86), seg=20),
+    ), note="工具车橙色顶托盘"),
+    asset("work_maint_paint_can", "work3d", "floor_slate", chain(
+        S("cylinder", [0.17, 0.36], (0, 0, 0.18), seg=24),
+        S("torus", [0.17, 0.025], (0, 0, 0.36), seg=24),
+    ), note="开盖漆桶桶身（实例放工具车托盘上）"),
+    asset("work_maint_paint_top", "work3d", "trim_teal", chain(
+        S("cylinder", [0.145, 0.03], (0, 0, 0.358), seg=24),
+    ), note="漆桶里的青绿新漆液面"),
+    asset("work_maint_pipes", "work3d", "container_blue", chain(
+        S("cylinder", [0.11, 4.05], (-4.16, 0.92, 2.12), seg=24),
+        S("cylinder", [0.11, 4.05], (4.16, 0.92, 2.12), seg=24),
+        S("cylinder", [0.10, 9.0], (0, 0.92, 4.16), rot=(0, 90, 0), seg=24),
+        S("sphere", [0.145], (-4.16, 0.92, 4.16), seg=20),
+        S("sphere", [0.145], (4.16, 0.92, 4.16), seg=20),
+        S("cylinder", [0.17, 0.075], (-4.16, 0.92, 1.35), seg=24),
+        S("cylinder", [0.17, 0.075], (-4.16, 0.92, 2.90), seg=24),
+        S("cylinder", [0.17, 0.075], (4.16, 0.92, 1.35), seg=24),
+        S("cylinder", [0.17, 0.075], (4.16, 0.92, 2.90), seg=24),
+    ), note="保养工位两侧墙管+顶部横管+弯头/法兰，包围底板机位"),
+    asset("work_maint_valve", "work3d", "container_coral", chain(
+        S("torus", [0.19, 0.045], (0, 0, 0), rot=(90, 0, 0), seg=24),
+        S("cylinder", [0.06, 0.10], (0, 0, 0), rot=(90, 0, 0), seg=20),
+        S("box", [0.34, 0.045, 0.045], (0, 0, 0)),
+        S("box", [0.045, 0.045, 0.34], (0, 0, 0)),
+    ), note="左侧墙管上的珊瑚红手轮阀门"),
+
+    # ---- emergency steering console: telegraph, VHF radio, switch bank, grab rail ----
+    asset("work_steer_telegraph", "work3d", "dash_navy", chain(
+        S("round_box", [0.50, 0.22, 0.26, 0.06], (0, 0, 0), seg=20),
+        S("round_box", [0.42, 0.10, 0.34, 0.045], (0, -0.105, 0.11), seg=20),
+    ), note="左下车钟 telegraph 底座（车钟手柄另件）"),
+    asset("work_steer_telegraph_lever", "work3d", "accent", chain(
+        S("box", [0.075, 0.075, 0.46], (0, 0, 0.20)),
+        S("sphere", [0.085], (0, 0, 0.45), seg=20),
+        S("sphere", [0.06], (0, 0, 0), seg=16),
+    ), note="车钟黄铜手柄（原点枢轴；运行时固定右倾）"),
+    asset("work_steer_vhf", "work3d", "floor_slate", chain(
+        S("round_box", [0.72, 0.24, 0.44, 0.06], (0, 0, 0), seg=20),
+        S("round_box", [0.16, 0.11, 0.42, 0.05], (0.47, -0.09, -0.02), seg=16),
+        S("torus", [0.10, 0.025], (0.34, -0.10, -0.12), rot=(90, 0, 0), seg=20),
+    ), note="右下 VHF 电台主机+手麦+盘线"),
+    asset("work_steer_vhf_display", "work3d", "mint", chain(
+        S("round_box", [0.35, 0.045, 0.14, 0.020], (-0.12, -0.13, 0.09), seg=16),
+        S("box", [0.05, 0.04, 0.04], (0.20, -0.13, -0.06)),
+        S("box", [0.05, 0.04, 0.04], (0.10, -0.13, -0.06)),
+    ), note="VHF 频道显示屏+两枚按键"),
+    asset("work_steer_switches", "work3d", "console_gold", chain(
+        S("round_box", [1.35, 0.07, 0.24, 0.03], (1.78, 0.00, 2.08), seg=20),
+        C("sphere", [0.045], (1.30, -0.055, 2.08), n=6, pitch=[0.19, 0, 0], seg=16),
+    ), note="右仪表盘下方六键开关阵列（固定位置绝对坐标）"),
+    asset("work_steer_grabrail", "work3d", "trim_teal", chain(
+        S("cylinder", [0.045, 4.4], (0, -0.16, 0.56), rot=(0, 90, 0), seg=20),
+        S("cylinder", [0.04, 0.22], (-2.0, 0.0, 0.56), rot=(90, 0, 0), seg=16),
+        S("cylinder", [0.04, 0.22], (2.0, 0.0, 0.56), rot=(90, 0, 0), seg=16),
+    ), note="控制台下沿青色扶手横杆+两支架，打破大片空白前台"),
+
+    # ---- oil separator: engine-room wall/floor, pipes, valve, drip bucket, vent ----
+    asset("work_sep_wall", "work3d", "engine_teal", chain(
+        S("round_box", [11.5, 0.30, 6.20, 0.12], (0, 1.45, 2.90), seg=24),
+        S("round_box", [11.5, 0.18, 0.55, 0.07], (0, 1.22, 1.22), seg=20),
+    ), note="油水分离器机舱背景墙+下部踢脚/护墙沿"),
+    asset("work_sep_floor", "work3d", "floor_slate", chain(
+        S("round_box", [10.5, 3.8, 0.12, 0.05], (0, 1.05, -0.06), seg=20),
+        C("box", [8.8, 0.05, 0.022], (0, -0.55, 0.012), n=10, pitch=[0, 0.32, 0]),
+    ), note="机舱地面+防滑格栅条"),
+    asset("work_sep_pipes", "work3d", "container_blue", chain(
+        S("cylinder", [0.11, 3.30], (2.74, 0.45, 2.05), seg=24),
+        S("sphere", [0.135], (2.74, 0.45, 3.72), seg=20),
+        S("cylinder", [0.105, 1.10], (2.25, 0.45, 3.82), rot=(0, 90, 0), seg=24),
+        S("cylinder", [0.09, 3.50], (-2.72, 0.55, 2.05), seg=24),
+        S("sphere", [0.12], (-2.72, 0.55, 3.80), seg=20),
+        S("cylinder", [0.09, 0.62], (-2.43, 0.55, 3.80), rot=(0, 90, 0), seg=24),
+        S("cylinder", [0.07, 0.72], (1.28, -0.48, 0.62), rot=(90, 0, 0), seg=20),
+        S("sphere", [0.095], (1.28, -0.15, 0.62), seg=16),
+    ), note="顶部/左右进出管+弯头+下方排油短管"),
+    asset("work_sep_valve", "work3d", "container_coral", chain(
+        S("torus", [0.17, 0.04], (0, 0, 0), rot=(90, 0, 0), seg=24),
+        S("cylinder", [0.055, 0.10], (0, 0, 0), rot=(90, 0, 0), seg=20),
+        S("box", [0.28, 0.04, 0.04], (0, 0, 0)),
+        S("box", [0.04, 0.04, 0.28], (0, 0, 0)),
+    ), note="左侧管路旁通阀手轮"),
+    asset("work_sep_bucket", "work3d", "floor_slate", chain(
+        S("cylinder", [0.30, 0.44], (0, 0, 0.24), seg=24),
+        S("cylinder", [0.325, 0.045], (0, 0, 0.03), seg=24),
+        S("torus", [0.30, 0.035], (0, 0, 0.46), seg=24),
+    ), note="排油口下的油污泥收集桶"),
+    asset("work_sep_oil", "work3d", "ink", chain(
+        S("cylinder", [0.265, 0.025], (0, 0, 0.44), seg=24),
+    ), note="收集桶里的深色废油液面"),
+    asset("work_sep_vent", "work3d", "container_blue", chain(
+        C("box", [1.16, 0.06, 0.045], (0, -0.055, -0.18), n=5, pitch=[0, 0, 0.09]),
+        S("cylinder", [0.035, 0.06], (-0.56, -0.055, -0.18), rot=(90, 0, 0), seg=12),
+        S("cylinder", [0.035, 0.06], (0.56, -0.055, -0.18), rot=(90, 0, 0), seg=12),
+        S("cylinder", [0.035, 0.06], (-0.56, -0.055, 0.18), rot=(90, 0, 0), seg=12),
+        S("cylinder", [0.035, 0.06], (0.56, -0.055, 0.18), rot=(90, 0, 0), seg=12),
+    ), note="左嵌板下部五片钢蓝百叶+四角螺钉（无背板，深色嵌板从缝隙透出）"),
+    asset("work_bg_teal_ribs", "work3d", "container_teal", chain(
+        C("box", [0.10, 0.055, 2.00], (-4.25, 1.385, 1.28), n=6, pitch=[0.40, 0, 0]),
+        C("box", [0.09, 0.055, 1.28], (-5.15, 1.585, 3.32), n=4, pitch=[0.35, 0, 0]),
+    ), note="背景青色叠箱正面的竖向波纹板，避免大色块"),
+    asset("work_bg_teal_bars", "work3d", "floor_slate", chain(
+        S("cylinder", [0.032, 1.80], (-2.78, 1.36, 1.24), seg=16),
+        S("cylinder", [0.032, 1.80], (-2.42, 1.36, 1.24), seg=16),
+        S("round_box", [0.32, 0.07, 0.07, 0.025], (-2.60, 1.33, 1.40), seg=12),
+        S("round_box", [0.32, 0.07, 0.07, 0.025], (-2.60, 1.33, 0.98), seg=12),
+    ), note="青色背景箱右侧双门锁杆+把手"),
+    asset("work_bg_coral_ribs", "work3d", "container_coral", chain(
+        C("box", [0.10, 0.055, 1.84], (2.55, 1.435, 1.10), n=6, pitch=[0.40, 0, 0]),
+        C("box", [0.09, 0.055, 1.22], (2.50, 1.635, 2.90), n=5, pitch=[0.35, 0, 0]),
+    ), note="背景珊瑚色叠箱正面的竖向波纹板"),
+    asset("work_bg_coral_bars", "work3d", "floor_slate", chain(
+        S("cylinder", [0.032, 1.72], (4.02, 1.41, 1.05), seg=16),
+        S("cylinder", [0.032, 1.72], (4.32, 1.41, 1.05), seg=16),
+        S("round_box", [0.34, 0.07, 0.07, 0.025], (4.17, 1.38, 1.25), seg=12),
+        S("round_box", [0.34, 0.07, 0.07, 0.025], (4.17, 1.38, 0.86), seg=12),
+    ), note="珊瑚色背景箱右侧双门锁杆+把手"),
+]
+
+ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL
 
 
 def spec_hash(a):

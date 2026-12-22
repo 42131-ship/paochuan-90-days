@@ -1808,6 +1808,440 @@
       "vertices": 128,
       "triangles": 248,
       "bytes": 9291
+    },
+    {
+      "id": "work_cargo_ribs",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_cargo_ribs.obj",
+      "dims": [
+        2.72,
+        1.54,
+        2.0175
+      ],
+      "vertices": 104,
+      "triangles": 156,
+      "bytes": 4634
+    },
+    {
+      "id": "work_cargo_hazard",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_cargo_hazard.obj",
+      "dims": [
+        2.52,
+        0.1175,
+        1.5575
+      ],
+      "vertices": 360,
+      "triangles": 708,
+      "bytes": 26857
+    },
+    {
+      "id": "work_cargo_eye",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_cargo_eye.obj",
+      "dims": [
+        0.35,
+        0.22,
+        0.35
+      ],
+      "vertices": 525,
+      "triangles": 1050,
+      "bytes": 41552
+    },
+    {
+      "id": "work_cargo_bollard",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_cargo_bollard.obj",
+      "dims": [
+        0.78,
+        0.5,
+        0.66
+      ],
+      "vertices": 636,
+      "triangles": 1272,
+      "bytes": 51252
+    },
+    {
+      "id": "work_cargo_firebox",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_cargo_firebox.obj",
+      "dims": [
+        0.48,
+        0.28,
+        0.775
+      ],
+      "vertices": 356,
+      "triangles": 712,
+      "bytes": 27221
+    },
+    {
+      "id": "work_maint_floor",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_maint_floor.obj",
+      "dims": [
+        10.5,
+        3.6,
+        0.143
+      ],
+      "vertices": 248,
+      "triangles": 452,
+      "bytes": 16608
+    },
+    {
+      "id": "work_maint_stand",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_maint_stand.obj",
+      "dims": [
+        7.2,
+        0.58,
+        1.435
+      ],
+      "vertices": 396,
+      "triangles": 788,
+      "bytes": 29282
+    },
+    {
+      "id": "work_maint_mat",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_maint_mat.obj",
+      "dims": [
+        2.67,
+        0.92,
+        0.025
+      ],
+      "vertices": 228,
+      "triangles": 456,
+      "bytes": 14197
+    },
+    {
+      "id": "work_maint_toolcart",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_maint_toolcart.obj",
+      "dims": [
+        1.0,
+        0.74,
+        1.14
+      ],
+      "vertices": 408,
+      "triangles": 816,
+      "bytes": 30862
+    },
+    {
+      "id": "work_maint_cart_tray",
+      "group": "work3d",
+      "color": "hull_orange",
+      "file": "work_maint_cart_tray.obj",
+      "dims": [
+        1.08,
+        0.76,
+        0.08
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12295
+    },
+    {
+      "id": "work_maint_paint_can",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_maint_paint_can.obj",
+      "dims": [
+        0.39,
+        0.39,
+        0.385
+      ],
+      "vertices": 264,
+      "triangles": 524,
+      "bytes": 20369
+    },
+    {
+      "id": "work_maint_paint_top",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_maint_paint_top.obj",
+      "dims": [
+        0.29,
+        0.29,
+        0.03
+      ],
+      "vertices": 50,
+      "triangles": 96,
+      "bytes": 3595
+    },
+    {
+      "id": "work_maint_pipes",
+      "group": "work3d",
+      "color": "container_blue",
+      "file": "work_maint_pipes.obj",
+      "dims": [
+        9.0,
+        0.34,
+        4.21
+      ],
+      "vertices": 906,
+      "triangles": 1808,
+      "bytes": 67786
+    },
+    {
+      "id": "work_maint_valve",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_maint_valve.obj",
+      "dims": [
+        0.47,
+        0.1,
+        0.47
+      ],
+      "vertices": 388,
+      "triangles": 788,
+      "bytes": 31545
+    },
+    {
+      "id": "work_steer_telegraph",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_steer_telegraph.obj",
+      "dims": [
+        0.5,
+        0.265,
+        0.41
+      ],
+      "vertices": 326,
+      "triangles": 648,
+      "bytes": 26454
+    },
+    {
+      "id": "work_steer_telegraph_lever",
+      "group": "work3d",
+      "color": "accent",
+      "file": "work_steer_telegraph_lever.obj",
+      "dims": [
+        0.17,
+        0.17,
+        0.595
+      ],
+      "vertices": 330,
+      "triangles": 656,
+      "bytes": 27463
+    },
+    {
+      "id": "work_steer_vhf",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_steer_vhf.obj",
+      "dims": [
+        0.91,
+        0.265,
+        0.465
+      ],
+      "vertices": 455,
+      "triangles": 910,
+      "bytes": 37497
+    },
+    {
+      "id": "work_steer_vhf_display",
+      "group": "work3d",
+      "color": "mint",
+      "file": "work_steer_vhf_display.obj",
+      "dims": [
+        0.52,
+        0.045,
+        0.24
+      ],
+      "vertices": 136,
+      "triangles": 260,
+      "bytes": 9662
+    },
+    {
+      "id": "work_steer_switches",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_steer_switches.obj",
+      "dims": [
+        1.35,
+        0.135,
+        0.24
+      ],
+      "vertices": 822,
+      "triangles": 1640,
+      "bytes": 64628
+    },
+    {
+      "id": "work_steer_grabrail",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_steer_grabrail.obj",
+      "dims": [
+        4.4,
+        0.315,
+        0.09
+      ],
+      "vertices": 104,
+      "triangles": 196,
+      "bytes": 6319
+    },
+    {
+      "id": "work_sep_wall",
+      "group": "work3d",
+      "color": "engine_teal",
+      "file": "work_sep_wall.obj",
+      "dims": [
+        11.5,
+        0.47,
+        6.2
+      ],
+      "vertices": 408,
+      "triangles": 812,
+      "bytes": 29973
+    },
+    {
+      "id": "work_sep_floor",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_sep_floor.obj",
+      "dims": [
+        10.5,
+        3.8,
+        0.143
+      ],
+      "vertices": 248,
+      "triangles": 452,
+      "bytes": 17088
+    },
+    {
+      "id": "work_sep_pipes",
+      "group": "work3d",
+      "color": "container_blue",
+      "file": "work_sep_pipes.obj",
+      "dims": [
+        5.715,
+        1.51,
+        3.625
+      ],
+      "vertices": 643,
+      "triangles": 1274,
+      "bytes": 50532
+    },
+    {
+      "id": "work_sep_valve",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_sep_valve.obj",
+      "dims": [
+        0.42,
+        0.1,
+        0.42
+      ],
+      "vertices": 388,
+      "triangles": 788,
+      "bytes": 31407
+    },
+    {
+      "id": "work_sep_bucket",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_sep_bucket.obj",
+      "dims": [
+        0.67,
+        0.67,
+        0.4875
+      ],
+      "vertices": 312,
+      "triangles": 620,
+      "bytes": 24486
+    },
+    {
+      "id": "work_sep_oil",
+      "group": "work3d",
+      "color": "ink",
+      "file": "work_sep_oil.obj",
+      "dims": [
+        0.53,
+        0.53,
+        0.025
+      ],
+      "vertices": 50,
+      "triangles": 96,
+      "bytes": 3283
+    },
+    {
+      "id": "work_sep_vent",
+      "group": "work3d",
+      "color": "container_blue",
+      "file": "work_sep_vent.obj",
+      "dims": [
+        1.19,
+        0.06,
+        0.43
+      ],
+      "vertices": 120,
+      "triangles": 220,
+      "bytes": 7634
+    },
+    {
+      "id": "work_bg_teal_ribs",
+      "group": "work3d",
+      "color": "container_teal",
+      "file": "work_bg_teal_ribs.obj",
+      "dims": [
+        2.995,
+        0.255,
+        3.68
+      ],
+      "vertices": 80,
+      "triangles": 120,
+      "bytes": 4051
+    },
+    {
+      "id": "work_bg_teal_bars",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_bg_teal_bars.obj",
+      "dims": [
+        0.424,
+        0.097,
+        1.8
+      ],
+      "vertices": 280,
+      "triangles": 560,
+      "bytes": 19475
+    },
+    {
+      "id": "work_bg_coral_ribs",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_bg_coral_ribs.obj",
+      "dims": [
+        2.145,
+        0.255,
+        3.33
+      ],
+      "vertices": 88,
+      "triangles": 132,
+      "bytes": 4063
+    },
+    {
+      "id": "work_bg_coral_bars",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_bg_coral_bars.obj",
+      "dims": [
+        0.364,
+        0.097,
+        1.72
+      ],
+      "vertices": 256,
+      "triangles": 512,
+      "bytes": 17822
     }
   ]
 }

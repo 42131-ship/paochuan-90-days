@@ -14,9 +14,12 @@ const toWorld = (x, y, z) => new THREE.Vector3(x, z, -y);
 // Names + roles are projected to DOM tags by main.js: name first, then role.
 const CREW_LAYOUTS = {
   bridge: [
-    { role: 'chiefEngineer', x: -2.18, y: 0.62, z: 0, yaw: Math.PI + 0.32, scale: 0.80 },
-    { role: 'chiefMate', x: 1.05, y: 1.75, z: 0, yaw: Math.PI - 0.22, scale: 0.78 },
-    { role: 'captain', x: 0.0, y: 2.18, z: 0, yaw: Math.PI, scale: 0.78 },
+    // All three stand on the bridge floor in front/beside the helm console —
+    // no waist-deep clipping through the desk. Port watch: engineer + mate;
+    // master stands to starboard of the wheel, turned toward the watch team.
+    { role: 'chiefEngineer', x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.45, scale: 0.68 },
+    { role: 'chiefMate', x: -1.85, y: 0.65, z: 0, yaw: Math.PI + 0.50, scale: 0.68 },
+    { role: 'captain', x: 0.69, y: 0.35, z: 0, yaw: Math.PI - 0.40, scale: 0.70 },
   ],
   corridor: [
     { role: 'bosun', x: -0.42, y: 0.15, z: 0, yaw: Math.PI + 0.16, scale: 0.72 },

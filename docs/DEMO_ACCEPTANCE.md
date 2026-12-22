@@ -1,7 +1,7 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v0.8（手机横屏 + 现场警报 + 真实手势 + 4 项 Sculta 3D 工位 + 零资源 WebAudio + 六岗位职责链 + 六名同画风 3D 船员与头顶名字/职位名牌）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
+范围：`demo/` 静态 H5 原型 **v0.9（手机横屏 + 现场警报 + 真实手势 + 四工位写实设备密度/摆放 + 零资源 WebAudio + 六岗位职责链 + 六名同画风 3D 船员与头顶名字/职位名牌）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
 ## 1. 本轮用户纠偏与硬规则
 
@@ -32,6 +32,8 @@
 **v0.7 追加调研（先于改岗位职责）**：`Space-Wizards/space-station-14`（Captain/ChiefEngineer 岗位 YAML：description、supervisors、accessGroups、startingGear、职责描述本地化）、`tgstation/tgstation`（`job_types/captain.dm` 的职责描述/supervisors/departments/job_flags）、`goonstation/goonstation`（`job_parent.dm` 的 requires_supervisor_job/ID卡权限、`jobs_command.dm` 的 Captain access_string/slot_card）。结论：岗位是数据实体，职责/上级/权限边界必须显式；任务带派工→执行→带班旁站→验收链；实习生只在授权旁站下协助，不代盖船长章；个人休息不派工不占考核。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.7 条目。
 
 **v0.8 追加调研（先于写船员模型/名牌）**：`mrdoob/three.js` `examples/jsm/renderers/CSS2DRenderer.js`（raw 7,971B：世界矩阵→相机投影→NDC→DOM，`visible = z in [-1,1]`，translate(-center%)；自写轻量投影，不引库）、`pmndrs/drei` README（屏幕空间/HTML overlay 是角色名牌常规方式；不引 React）、`mozilla/hubs` README（在线 3D 协作客户端，avatar/身份跨端统一）。取舍：六人共用 Sculta 刚体身体+岗位装备/配色；头顶 DOM 胶囊「名字+职位」；`CrewActor`+`getCrewLabelData()` 留作联机远端玩家复用。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.8 条目。
+
+**v0.9 追加调研（先于设备细节/重摆）**：`MrHakan/bridge3d` README（浏览器船桥模拟器：ECDIS 按型式认可海图系统排布、X-band radar PPI、驾驶台 3D 窗景同一模拟）→ 真实驾驶台是围绕操舵位的多工位/多仪表组织，给舵机控制台补车钟、VHF 电台/手麦/屏、六键开关阵列、下沿扶手；`jonghyun0000/project-poseidon` README（浏览器探索 12 艘船，从外部剪影到机舱内部机械，带航程照明）→ 机舱设备须有相邻管路/阀门/收集桶/地台，保养区须有地台/底座/工具车/耗材。取舍记录于 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.9 条目；细节多而有功能，不随机堆箱，不改变任何交互手势与评分逻辑。
 
 ## 2. 资产口径（延续）
 
@@ -84,7 +86,7 @@
 - **环境底噪**：`startAmbient` 在 `startRun` 调用；棕噪声过 340Hz 低通 + 55Hz 正弦 + 82.41Hz 三角波，极低音量；进入工作台 `setDuck(true)` 目标电平降为 32%；关闭工作台恢复；结算/标题/图鉴停；HUD 静音时拆除环境节点，取消静音后在 play 中重建。
 - **HUD 静音开关**：`#btnSound` 位于 HUD 右上（与 🎥、☰ 同区，不压警报栏）。点击 `toggleSound()`：`audio.toggleMuted()` → `master.gain.value=0`、停所有活动循环并拆环境节点，写 `localStorage['pc90-muted-v1']='1'`，按钮变 🔇、`aria-pressed='true'`、`aria-label='开启音效'`；再点恢复 `master=0.82`/重建环境/写 `'0'`/按钮 🔊/`aria-pressed='false'`。静音期间 `sfx()` 只累加 `mutedEvents` 并返回 false，**不创建任何 WebAudio 声部**。
 - **动作声部映射（17 类短音 + 2 类循环）**：见 [`demo/README.md`](../demo/README.md) 的 v0.6 音效节；`ActionStation` 与 `Work3DStation` 均接收 `onSound` 回调，由 `main.js:handleActionSound` 分派短音与 `water/horn` 循环。所有音频异常被隔离（audio 失败不影响手势/结算）。
-- **自动化实测（`actions-smoke.mjs`，v0.6 时 39/39、v0.7 时 41/41、v0.8 现 43/43，Edge headless + Swiftshader，真实 CDP 触摸）**：
+- **自动化实测（`actions-smoke.mjs`，v0.6 时 39/39、v0.7 时 41/41、v0.9 现 43/43，Edge headless + Swiftshader，真实 CDP 触摸）**：
   - 首次点击开始后：`{supported:true, unlocked:true, running:true, ambient:true, total:1, aria:'false', text:'🔊', ui:1}`。
   - 点击 HUD 静音后：`{muted:true, gain:0, aria:'true', text:'🔇', before:3, after:3, mutedEvents:1, ambient:false, loops:0, stored:'1'}`。
   - 再点取消静音：`{muted:false, gain:0.81999999, aria:'false', text:'🔊', ambient:true, stored:'0'}`。
@@ -166,6 +168,32 @@
   - 夜班洗脸拍进入走廊前：`view='corridor'`，visible=[bosun,ratedSeafarer]，名牌 `{老周,水手长}`、`{阿岚,值班水手}`，其余 3 人隐藏。
 - `game.test.mjs`（规则/六岗）与 `rig.test.mjs`（38,262 断言）继续通过。
 
+## 2g. v0.9 四工位设备细节、真实摆放与驾驶台地板站位验收
+
+**资产与总量**
+
+- Sculta `DETAIL` 新增 31 件（全部 `sculta_compose` 以真实基元/布尔组合，`solid_check_passed=True`）：`work_cargo_ribs/hazard/eye/bollard/firebox`、`work_bg_teal_ribs/bars`、`work_bg_coral_ribs/bars`、`work_maint_floor/stand/mat/toolcart/cart_tray/paint_can/paint_top/pipes/valve`、`work_steer_telegraph/telegraph_lever/vhf/vhf_display/switches/grabrail`、`work_sep_wall/floor/pipes/valve/bucket/oil/vent`。
+- 全库 **160 OBJ / 121,154 三角面 / 4,800,476 B（约 4.58 MiB）**；`work3d` 32→63，`character` 仍 30，`ship/engine/bridge/corridor/cabin` 不变。
+- 3D 构建全部在 `demo/src/work3d.js` 的 `_buildCargo/_buildMaintenance/_buildWheels` 实例/刚性挂接（不是运行时手搓几何）。旧交互对象（导环、绑带链节、棘轮手柄、手轮、表盘、指针、状态灯、电子屏、钢丝刷/漆刷、锈/漆 CanvasTexture）保持不变，未新增任何选项按钮或评分分支。
+
+**逐工位验收（v0.9 实拍目视 + 结构与尺寸）**
+
+| 工位 | 新放置细节 | 实拍结果 |
+| --- | --- | --- |
+| 货箱绑扎 `_buildCargo` | `work_cargo_ribs`（主箱左右各 5 条竖筋+顶 3 条横筋，挂 `cargoRig` 随箱体一起摇动）、`work_cargo_hazard`（前下缘反光条+两枚护角反光片，挂 `cargoRig`）；`stage`：背景青/珊瑚叠箱波纹板（各 10/9 条）、右下双门锁杆+把手、甲板前沿 4 只 D 形系固环 `x=-4.05,-2.35,1.95,4.05,y=-2.28`、左右双柱系缆桩、珊瑚箱前消防箱+灭火器轮廓 `(3.55,1.34,1.45)` | 截图 `p0-work-lash-initial.jpg`：背景叠箱不再是光滑大色块，前景甲板有系固点/系缆桩/消防箱；主箱黄色反光条与波纹可见，绑带轴/棘轮/导环仍清楚可操作。 |
+| 护栏保养 `_buildMaintenance` | `work_maint_floor`（防滑格栅地台+10 条凸筋）、`work_maint_stand`（深青检修底座柜+两根支撑立柱）、`work_maint_mat`（左前黄色警示胶带四条细边，不是整块大黄色楔形）、`work_maint_pipes`（左右立管+顶横管+弯头+法兰）、`work_maint_valve`（左立管珊瑚红手轮 `(-4.16,.73,1.62)`）、`work_maint_toolcart`（右前青色四轮工具车+推把）、`work_maint_cart_tray`（橙色托盘）、`work_maint_paint_can`（深色开盖桶）、`work_maint_paint_top`（青绿漆液面）均放工具车托盘 `(3.26,-.42,.92)` | 截图 `p0-work-rust-before.jpg`：掉漆底板不再孤悬黑墙；下缘有底座/地台，左管+红阀、上横管、右下工具车与开盖漆桶可见，黄色胶带边框只在底部露出细线，不抢底板主体。 |
+| 应急舵机 `_buildWheels` steerRoot | `work_steer_telegraph` 车钟底座 `(-2.02,-.09,.92)`、`work_steer_telegraph_lever` 黄铜手柄 `(-2.02,-.20,.98)` 绕 Y 倾 0.38rad；`work_steer_vhf` 深青电台+手麦+螺旋线 `(2.02,-.06,1.02)`、`work_steer_vhf_display` 薄荷绿频道屏+两键同位置；`work_steer_switches` 六键奶油/黄铜板 `(1.78,0,2.08)`；`work_steer_grabrail` 青色扶手 `z=.56` | 截图 `p0-work-steering-initial.jpg`：左下黄铜车钟、右下 VHF/手麦/绿屏、右盘六键开关、下沿青色横扶手填满原本空白的台面/前脸；橙手轮、表盘、状态灯仍居中可辨。 |
+| 油水分离器 `_buildWheels` sepRoot | `work_sep_wall`（青绿机舱墙+踢脚）、`work_sep_floor`（格栅地台）、`work_sep_pipes`（右立管+左立管+顶横管+弯头+底部排油短管）、`work_sep_valve` 左侧红手轮 `(-2.72,.34,2.36)`、`work_sep_vent` 左嵌板下部 5 片钢蓝百叶+四角螺钉（无背板，深色嵌板从缝中透出）、`work_sep_bucket` 油污收集桶 `(1.28,-.84,0)`、`work_sep_oil` 深色废油液面 | 截图 `p0-work-separator-initial.jpg`：顶部左右蓝管/弯头包住机柜、左侧红阀、屏幕下方蓝百叶清晰、底部排油短管对准收集桶，机舱墙/地台不再空荡；电子屏 15ppm、红手轮、压力表保持可读。 |
+
+**主场景船员写实站位（`demo/src/stage.js:CREW_LAYOUTS.bridge`）**
+
+- 三人全部站在驾驶台地板（z=0），不再放到控制台后面（旧版会出现只露头，或腿从台底穿出像被腰斩）。`老轨`：x=-3.05,y=1.05,scale .68,yaw π+.45（左舷靠窗机舱联络位，略朝当班中心）；`大副`：x=-1.85,y=.65,scale .68,yaw π+.50（左舷靠舵轮当班位，略朝右）；`船长`：x=.69,y=.35,scale .70,yaw π-.40（右舷舵轮旁，略朝左面对两人）。均位于 `worldRoot` 地板、面向当班中心，名牌不重叠且都在警报栏左侧完整可见。实拍 `p0-alert-rail.jpg`：老轨/大副/船长全身及名牌均可见，舵轮主体与中央仪表可辨，警报卡不被遮挡；走廊老周/阿岚与舞台图鉴排布保持 v0.8。
+
+**回归证据**
+
+- `actions-smoke.mjs` **43/43 通过**：在新增 31 件几何后，8 项真实触摸动作仍全 good（绑扎 3 导环+棘轮 100%、除锈 184/184→刷漆 702/702、舵机 2.0 圈、排污阀 1.5 圈、2D 交接章/泡面/洗脸/汽笛），考核 6 / ¥7,280；岗位/船员名牌/音频生命周期/重置全部保持通过，无 console error（本次日志音频短声部 268，因岗位板打开早于警报音时序少收 1 个 alert 声，17 类音效全部命中、循环零残留）。
+- `browser-smoke.mjs` 最终结果见 5.2；`game.test`（六岗/8任务/评分）与 `rig.test`（38,262 关节限位断言）不受模型数量影响，继续通过。
+
 ## 3. 新交互流程与防绕过
 
 1. **现场警报**：班次走到 `alertAt` 时 `session.taskActive=true`、班次计时冻结；`syncAlert()` 在右上角显示卡片（现场警报标签 / 标题 / 现场情况 / 需要动作 / 点按开工·亲手处理）。不弹居中模态，不出现 A/B 选项。
@@ -238,25 +266,26 @@
 - 每项都检查：工作台 2 个步骤、0 个 `.option-btn`、开始前 actions=0；完成后 percent=100%、quality=good，**但收工前 session.actions 仍为 i**；收工后才变 i+1 且统计精确等于上表；skip 仅在该项完成后推进到下一拍。
 - 3D 手轮实测（`actions-smoke` 走真实触摸+相机投影）：舵机与排污阀由 `workEngine===work3d`、`state.kind==='wheel'` 驱动，分别顺时针 2.0 / 1.5 圈，真实手势均一次 quality=good、percent=100%，收工前无奖励，收工后统计精确；`actions-smoke` 日志摘要 43/43 通过（含 v0.6 音效四项 + v0.7 岗位两项 + v0.8 3D 船员/名牌两项）。驱动端细测 waste=0、rotation 精确到 12.56637 / 9.42478。
 - v0.6 音效实测：4 项——首次手势解锁 AudioContext/环境启动/HUD🔊、HUD 静音（gain=0、阻断声部、停 ambient/loops、localStorage=1、aria 更新）、再次点击恢复（gain≈0.82、ambient=true、stored=0）、整局声部统计（270 次短声部、17 种均命中、water 循环2/horn循环1、结束 openLoops=0、结算 ambient=false）。详见 2d。
-- v0.7/v0.8 实测：`actions-smoke` 现为 **43/43**；岗位板六卡无滚动 + 8 拍职责链（41/41 基础），再加驾驶台 3 名 3D 船员/头顶名牌/装备与走廊老周/阿岚实拍视野（43/43）；`browser-smoke` 44/44 新增第三人称玩家 `你/实习水手` 名牌与 intern 独立外观。`game.test.mjs` 岗位断言通过；具体见 2e/2f。
+- v0.7/v0.8/v0.9 实测：`actions-smoke` 现为 **43/43**；岗位板六卡无滚动 + 8 拍职责链（41/41 基础），再加驾驶台 3 名 3D 船员/头顶名牌/装备与走廊老周/阿岚实拍视野（43/43）；`browser-smoke` 44/44 新增第三人称玩家 `你/实习水手` 名牌与 intern 独立外观，v0.9 加 31 件细节/改地板站位后复跑 44/44（单独运行；与 actions-smoke 并行时软件渲染曾使 rig carry 的 4s 等待超时一次）。`game.test.mjs` 岗位断言通过；具体见 2e/2f/2g。
 - 3D 维护扫刷实测（`actions-smoke` 走真实触摸+相机投影）：钢丝刷一趟横扫 6 行 → 3D 面板锈点 184/184 全部清除，自动进 paint 阶段并换成 Sculta 漆刷，`wastedScrub=3588`；漆刷 7 行 → 702/702 点全覆盖、`overspray=0`、quality=good、Three 面板变湿亮高光。
 - 最终：8/8 good、考核 6、薪津 ¥7,280、通过、结算可见、日志卡 1080×1920、8 条动手记录全部 `:good`、PNG blob 有效；点「再跑一条船期」后工作台复位为全新未完成的绑扎任务（`completed=false, next=0, tension=0, actions=0, assessment=0`，防重玩沿用上一局完成态）；无 console error。
 - 说明：SwiftShader 软件渲染下 2D/3D 动作全流程耗时数分钟，属于测试环境性能特征；工作台打开时已冻结主 Stage 的 Three 渲染，仅 `Work3DStation` 按当前动作渲染，仍待真机 GPU 性能验收与进一步按需重绘优化。
 
 ## 6. 实拍证据（34 张，均位于 `docs/assets/demo/`）
 
-- **v0.8 3D 船员现场（驾驶台）**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v0.8 更新：老轨左前橙帽、大副中右白帽金肩章、船长相隔控制台中后白顶帽金徽；头顶胶囊名牌分别显示名字+职位；警报压力仍清楚）。
+- **v0.9 四工位设备细节实拍（本次更新）**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（波纹箱体/背景叠箱筋与门锁杆/D 形系固环/双柱系缆桩/消防箱）、[`p0-work-steering-initial.jpg`](assets/demo/p0-work-steering-initial.jpg)（左下黄铜车钟、右下 VHF/手麦/绿屏、右盘六键开关、下沿扶手），已同步重拍 `p0-work-steering-mid/done.jpg`；[`p0-work-separator-initial.jpg`](assets/demo/p0-work-separator-initial.jpg)（机舱墙/地台/蓝管路/旁通阀/钢蓝百叶/排油桶与废油），已同步重拍 `p0-work-separator-mid/done.jpg`；[`p0-work-rust-before.jpg`](assets/demo/p0-work-rust-before.jpg)（防滑地台/警示胶带边框/检修底座/双墙管+红阀/工具车/开盖漆桶），已同步重拍 `p0-work-rust-cleaned.jpg`、`p0-work-paint-done.jpg`。
+- **v0.9 3D 船员现场（驾驶台）**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v0.9 更新：老轨在左舷靠窗当班位、大副在左舷舵轮旁、船长在右舷舵轮旁；三人均站地板全身，略朝当班中心，名牌不重叠且全在警报卡左侧；舵轮/主仪表/警报清楚）。
 - **v0.8 3D 船员现场（走廊）**：[`p0-crew-corridor.jpg`](assets/demo/p0-crew-corridor.jpg)（老周前左黄帽橙背心+「老周｜水手长」，阿岚后右奶油帽橙衫+「阿岚｜值班水手」；不再穿墙/悬浮）。
 - **v0.8 六名船员图鉴**：[`p0-crew-gallery.jpg`](assets/demo/p0-crew-gallery.jpg)（角色图鉴：你橙帽奶白衫前景 + 老轨橙帽、大副白帽、船长白帽金扣、老周黄帽橙背心、阿岚奶油帽橙衫后排；同一套 Sculta 刚体骨架/画风）。
 - **六岗位职责板**：[`p0-role-board.jpg`](assets/demo/p0-role-board.jpg)（v0.7 新增：你/老轨/大副/老周/阿岚/船长六张卡，每岗职责+权限边界+上级，844×390 无滚动；页脚区分岗位工作与个人休息）。
 - **现场警报**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v0.7 更新：HUD 右上 📋/🔊/🎥/☰ 四按钮；警报含「老周」喊话与岗位职责链「派工 大副→执行 你·实习水手→带班/旁站 老周·水手长→验收 大副」；底栏禁用跳过）。
-- **Sculta 3D 绑扎**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（v0.7 更新：3D 货箱/导环/缠带轴/棘轮 + 工作站职责芯片栏）→ [`p0-work-lashing-route.jpg`](assets/demo/p0-work-lashing-route.jpg)（绑带链节铺过两个 3D 导环、棘轮手柄待命、32%）→ [`p0-work-lashing-done.jpg`](assets/demo/p0-work-lashing-done.jpg)（手柄拉满、货箱停稳、100%、绿色横幅）。
-- **Sculta 3D 应急舵机（v0.5）**：[`p0-work-steering-initial.jpg`](assets/demo/p0-work-steering-initial.jpg)（3D 台体+表盘+橙手轮，指针 0%、灯未转绿）→ [`p0-work-steering-mid.jpg`](assets/demo/p0-work-steering-mid.jpg)（手轮已实际旋转、指针抬起）→ [`p0-work-steering-done.jpg`](assets/demo/p0-work-steering-done.jpg)（指针回稳、绿灯、100%、绿色横幅）。
+- **Sculta 3D 绑扎**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（v0.9 更新：3D 波纹货箱/反光条/导环/缠带轴/棘轮 + 系固环/系缆桩/背景箱锁杆 + 工作站职责芯片栏）→ [`p0-work-lashing-route.jpg`](assets/demo/p0-work-lashing-route.jpg)（绑带链节铺过两个 3D 导环、棘轮手柄待命、32%）→ [`p0-work-lashing-done.jpg`](assets/demo/p0-work-lashing-done.jpg)（手柄拉满、货箱停稳、100%、绿色横幅）。
+- **Sculta 3D 应急舵机（v0.9）**：[`p0-work-steering-initial.jpg`](assets/demo/p0-work-steering-initial.jpg)（车钟/VHF/开关/扶手 + 3D 台体+表盘+橙手轮，指针 0%、灯未转绿）→ [`p0-work-steering-mid.jpg`](assets/demo/p0-work-steering-mid.jpg)（手轮已实际旋转、指针抬起）→ [`p0-work-steering-done.jpg`](assets/demo/p0-work-steering-done.jpg)（指针回稳、绿灯、100%、绿色横幅）。
 - **值班交接章**：[`p0-work-stamp-initial.jpg`](assets/demo/p0-work-stamp-initial.jpg) → [`p0-work-stamp-done.jpg`](assets/demo/p0-work-stamp-done.jpg)（v0.7 更新：交班人阿岚·值班水手、接班人与复核人明确，红章「交接确认」，教练明确值班交接章而非船长章）。
 - **注水泡面**：[`p0-work-pour-mid.jpg`](assets/demo/p0-work-pour-mid.jpg)（壶身倾斜、水柱/蒸汽、60%）→ [`p0-work-pour-done.jpg`](assets/demo/p0-work-pour-done.jpg)（「泡面好了！」满杯）。
 - **夜班冲脸**：[`p0-work-wash-done.jpg`](assets/demo/p0-work-wash-done.jpg)（水花、睁眼、成功徽章）。
-- **Sculta 3D 油水分离器（v0.5）**：[`p0-work-separator-initial.jpg`](assets/demo/p0-work-separator-initial.jpg)（3D 机柜/电子屏 15 ppm/红手轮）→ [`p0-work-separator-mid.jpg`](assets/demo/p0-work-separator-mid.jpg)（手轮转动中、电子屏 12 ppm、旁通 75%、进度 34%）→ [`p0-work-separator-done.jpg`](assets/demo/p0-work-separator-done.jpg)（屏幕 5 ppm「排油正常」、绿灯、100%）。
-- **Sculta 3D 除锈→刷漆**：[`p0-work-rust-before.jpg`](assets/demo/p0-work-rust-before.jpg)（3D 框体+底板、满板锈斑、钢丝刷就位）→ [`p0-work-rust-cleaned.jpg`](assets/demo/p0-work-rust-cleaned.jpg)（锈层擦净露出拉丝钢，自动换成漆刷，② 刷漆覆盖 50%）→ [`p0-work-paint-done.jpg`](assets/demo/p0-work-paint-done.jpg)（湿亮青漆、Three 高光、100%、绿色横幅）。
+- **Sculta 3D 油水分离器（v0.9）**：[`p0-work-separator-initial.jpg`](assets/demo/p0-work-separator-initial.jpg)（机舱墙/地面/管束/旁通阀/百叶/排油桶 + 机柜/电子屏 15 ppm/红手轮）→ [`p0-work-separator-mid.jpg`](assets/demo/p0-work-separator-mid.jpg)（手轮转动中、电子屏 12 ppm、旁通 75%、进度 34%）→ [`p0-work-separator-done.jpg`](assets/demo/p0-work-separator-done.jpg)（屏幕 5 ppm「排油正常」、绿灯、100%）。
+- **Sculta 3D 除锈→刷漆（v0.9）**：[`p0-work-rust-before.jpg`](assets/demo/p0-work-rust-before.jpg)（地台/底座/警示胶带/墙管红阀/工具车/开盖漆桶 + 底板满板锈斑、钢丝刷就位）→ [`p0-work-rust-cleaned.jpg`](assets/demo/p0-work-rust-cleaned.jpg)（锈层擦净露出拉丝钢，自动换成漆刷，② 刷漆覆盖 50%）→ [`p0-work-paint-done.jpg`](assets/demo/p0-work-paint-done.jpg)（湿亮青漆、Three 高光、100%、绿色横幅）。
 - **汽笛离泊**：[`p0-work-horn-mid.jpg`](assets/demo/p0-work-horn-mid.jpg)（拉环吃劲、蒸汽/声波、71%）→ [`p0-work-horn-done.jpg`](assets/demo/p0-work-horn-done.jpg)。
 - **结算与日志卡**：[`p0-work-settlement.jpg`](assets/demo/p0-work-settlement.jpg)、[`p0-log-card.png`](assets/demo/p0-log-card.png)（1080×1920；「动手记录」8 条 ✓；结余 ¥7,280）。
 - **横屏标题/模型验收回归**：[`p0-title.jpg`](assets/demo/p0-title.jpg)、`p0-gallery-ship/engine/bridge/corridor/cabin/character-walk/character-carry.jpg`、[`p0-rotate-gate.jpg`](assets/demo/p0-rotate-gate.jpg)。旧 v0.2 选择题截图（`p0-event-card.jpg`、`p0-after-choice.jpg`）已从截图库删除，避免与现玩法混淆。
