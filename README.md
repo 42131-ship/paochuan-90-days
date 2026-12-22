@@ -34,7 +34,7 @@ python -m http.server 8765 --bind 127.0.0.1
 # 打开 http://127.0.0.1:8765/
 ```
 
-详细操作、功能与边界见 [Demo 说明](demo/README.md)；资产/动作/规则验收证据见 [P0 Demo 验收记录](docs/DEMO_ACCEPTANCE.md)。
+详细操作、功能与边界见 [Demo 说明](demo/README.md)；资产/动作/规则验收证据见 [P0 Demo 验收记录](docs/DEMO_ACCEPTANCE.md)；接手/续作请看 [项目交接文档](docs/HANDOFF.md)。
 
 ## 这是什么
 
@@ -111,6 +111,7 @@ python -m http.server 8765 --bind 127.0.0.1
 
 | 文档 | 内容 |
 | --- | --- |
+| [项目交接文档](docs/HANDOFF.md) | 一页摘要、运行/测试命令、架构与数据契约、八拍作息表、资产管线、已知边界与下一步优先级。 |
 | [设计基线速览](docs/spec/DESIGN_BASELINE.md) | 统一口径、术语表、不可动摇的红线与常见误读。 |
 | [完整概念规格](docs/spec/CONCEPT_SPEC.md) | 原 HTML 全部 35 节正文、卡片、表格与引用的可检索 Markdown。 |
 | [P0 实施简报](docs/spec/P0_IMPLEMENTATION_BRIEF.md) | 把 15 分钟切片拆成范围、时间轴、数据对象与验收清单。 |
