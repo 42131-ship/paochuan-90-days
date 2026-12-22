@@ -48,6 +48,19 @@ const MEAL = {
   duration: 2.1,
 };
 
+// v1.4 cold-water wash bay (night corridor, personal state): hold the red cold
+// water valve for 1.6 s; releasing early stops the stream and counts a break.
+const WASH = {
+  wheel: { x: 1.55, y: 1.48, z: 1.42 },        // valve handwheel centre on the wall
+  wheelSpan: 0.26,                             // wheel ring radius (for projected hit radius)
+  spout: { x: -0.35, y: 1.16, z: 1.345 },      // faucet aerator mouth
+  streamBase: { x: -0.35, y: 1.16, z: 1.00 },   // bottom of the falling stream
+  ripple: { x: -0.35, y: 1.16, z: 1.012 },
+  water: { x: -0.35, y: 1.28, z: 1.005 },
+  mirror: { x: -0.35, y: 1.60, z: 2.62, w: 1.76, h: 0.94, pw: 640, ph: 342 },
+  duration: 1.6,
+};
+
 function rr(ctx, x, y, w, h, r) {
   const q = Math.min(r, w / 2, h / 2);
   ctx.beginPath(); ctx.moveTo(x + q, y);
@@ -109,18 +122,21 @@ export class Work3DStation {
     this.sepRoot = new THREE.Group();
     this.handRoot = new THREE.Group();
     this.mealRoot = new THREE.Group();
-    this.world.add(this.cargoRoot, this.maintRoot, this.steerRoot, this.sepRoot, this.handRoot, this.mealRoot);
+    this.washRoot = new THREE.Group();
+    this.world.add(this.cargoRoot, this.maintRoot, this.steerRoot, this.sepRoot, this.handRoot, this.mealRoot, this.washRoot);
     this.cargoRoot.visible = false;
     this.maintRoot.visible = false;
     this.steerRoot.visible = false;
     this.sepRoot.visible = false;
     this.handRoot.visible = false;
     this.mealRoot.visible = false;
+    this.washRoot.visible = false;
     this._buildCargo();
     this._buildMaintenance();
     this._buildWheels();
     this._buildHandover();
     this._buildMeal();
+    this._buildWash();
     // On-site crew for every 3D job, straight from the work/rest roster.
     // Each actor is parented to its own scenery root and shown only when that
     // task is open AND the beat schedule assigns the role to this station:
@@ -137,13 +153,15 @@ export class Work3DStation {
       // v1.2 handover desk: 阿岚 fills the log, 大副 reviews; both stay clear of the page/stamp hot zone.
       { roleId: 'ratedSeafarer', rootName: 'hand', station: 'handover', tag: '值班水手 · 填写交接', x: 2.62, y: -0.28, yaw: Math.PI - 0.30, scale: 0.72 },
       { roleId: 'chiefMate', rootName: 'hand', station: 'handover', tag: '甲板部 · 复核', x: -3.05, y: -0.18, yaw: Math.PI + 0.34, scale: 0.72 },
+      // v1.4 wash bay: night-watch 阿岚 patrols past the basin while the intern washes up.
+      { roleId: 'ratedSeafarer', rootName: 'wash', station: 'wash', tag: '值班水手 · 巡夜', x: 2.46, y: 0.96, yaw: Math.PI - 0.30, scale: 0.66 },
     ]) {
       const actor = new CrewActor(lib, materials, cfg.roleId);
       actor.root.position.set(cfg.x, cfg.y, 0);
       actor.root.rotation.set(0, 0, cfg.yaw);
       actor.root.scale.setScalar(cfg.scale);
       actor.setVisible(false);
-      ({ cargo: this.cargoRoot, maint: this.maintRoot, steer: this.steerRoot, sep: this.sepRoot, hand: this.handRoot })[cfg.rootName].add(actor.root);
+      ({ cargo: this.cargoRoot, maint: this.maintRoot, steer: this.steerRoot, sep: this.sepRoot, hand: this.handRoot, wash: this.washRoot })[cfg.rootName].add(actor.root);
       this.workCrew.push({ actor, ...cfg });
     }
     this._bind();
@@ -648,6 +666,168 @@ export class Work3DStation {
     }
   }
 
+  // -------------------------------------------- cold-water wash bay (v1.4)
+  _buildWash() {
+    const root = this.washRoot;
+    root.add(this._model('work_wash_wall', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_wash_wall_trim', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_wash_tile', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_wash_tile_accent', { castShadow: false }));
+    root.add(this._model('work_wash_floor', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_wash_mat', { castShadow: false, receiveShadow: true }));
+    root.add(this._model('work_wash_drain', { receiveShadow: true }));
+    root.add(this._model('work_wash_mirror_frame', { receiveShadow: true }));
+    root.add(this._model('work_wash_shelf', { receiveShadow: true }));
+    root.add(this._model('work_wash_cup', { receiveShadow: true }));
+    root.add(this._model('work_wash_soap', { receiveShadow: true }));
+    root.add(this._model('work_wash_towel_rail', { receiveShadow: true }));
+    root.add(this._model('work_wash_towel', { receiveShadow: true }));
+    root.add(this._model('work_wash_towel_stripe'));
+    root.add(this._model('work_wash_basin', { receiveShadow: true }));
+    root.add(this._model('work_wash_basin_brackets', { receiveShadow: true }));
+    root.add(this._model('work_wash_faucet', { receiveShadow: true }));
+    root.add(this._model('work_wash_faucet_band'));
+    root.add(this._model('work_wash_valve_body', { receiveShadow: true }));
+    root.add(this._model('work_wash_pipes', { receiveShadow: true }));
+    root.add(this._model('work_wash_lamp'));
+    // Mirror plate: static gold frame + CanvasTexture "reflection + condensation"
+    // plane facing the camera (no planar reflector pass: see RESEARCH_LOG v1.4).
+    this.washMirrorCanvas = document.createElement('canvas');
+    this.washMirrorCanvas.width = WASH.mirror.pw; this.washMirrorCanvas.height = WASH.mirror.ph;
+    this.washMirrorCtx = this.washMirrorCanvas.getContext('2d');
+    this.washMirrorTexture = new THREE.CanvasTexture(this.washMirrorCanvas);
+    this.washMirrorTexture.colorSpace = THREE.SRGBColorSpace;
+    this.washMirrorTexture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    const mirrorMat = new THREE.MeshStandardMaterial({ map: this.washMirrorTexture, roughness: 0.16, metalness: 0.25 });
+    const mirror = new THREE.Mesh(new THREE.PlaneGeometry(WASH.mirror.w, WASH.mirror.h), mirrorMat);
+    mirror.rotation.x = Math.PI / 2; // Sculta XZ plane, normal toward -Y (camera side)
+    mirror.position.set(WASH.mirror.x, WASH.mirror.y, WASH.mirror.z);
+    root.add(mirror);
+    this.washMirror = mirror;
+    // Valve handwheel group: spins around the wall normal (Sculta Y).
+    this.washWheel = new THREE.Group();
+    this.washWheel.position.set(WASH.wheel.x, WASH.wheel.y, WASH.wheel.z);
+    this.washWheel.add(
+      this._model('work_wash_valve_wheel', { castShadow: true, receiveShadow: true }),
+      this._model('work_wash_valve_cap'),
+    );
+    root.add(this.washWheel);
+    // Dynamic water: basin surface plate, falling stream, ripple rings.
+    this.washWater = this._model('work_wash_water', { castShadow: false, receiveShadow: true });
+    this.washWater.position.set(WASH.water.x, WASH.water.y, WASH.water.z);
+    this.washWater.visible = false;
+    root.add(this.washWater);
+    this.washStream = this._model('work_wash_stream', { castShadow: false });
+    this.washStream.material = this.washStream.material.clone();
+    Object.assign(this.washStream.material, { transparent: true, opacity: 0.72, depthWrite: false });
+    this.washStream.renderOrder = 4;
+    this.washStream.position.set(WASH.streamBase.x, WASH.streamBase.y, WASH.streamBase.z);
+    this.washStream.visible = false;
+    root.add(this.washStream);
+    this.washRipple = this._model('work_wash_ripple', { castShadow: false });
+    this.washRipple.material = this.washRipple.material.clone();
+    Object.assign(this.washRipple.material, { transparent: true, opacity: 0.55, depthWrite: false });
+    this.washRipple.renderOrder = 5;
+    this.washRipple.position.set(WASH.ripple.x, WASH.ripple.y, WASH.ripple.z);
+    this.washRipple.visible = false;
+    root.add(this.washRipple);
+  }
+
+  _projectWash() {
+    const s = this.state;
+    if (!s || s.kind !== 'wash') return;
+    this.camera.updateMatrixWorld(true); this.camera.updateProjectionMatrix();
+    s.wheelScreen = this._projectLocal(WASH.wheel.x, WASH.wheel.y, WASH.wheel.z);
+    const pL = this._projectLocal(WASH.wheel.x - WASH.wheelSpan, WASH.wheel.y, WASH.wheel.z);
+    const pR = this._projectLocal(WASH.wheel.x + WASH.wheelSpan, WASH.wheel.y, WASH.wheel.z);
+    const pT = this._projectLocal(WASH.wheel.x, WASH.wheel.y, WASH.wheel.z + WASH.wheelSpan);
+    const pB = this._projectLocal(WASH.wheel.x, WASH.wheel.y, WASH.wheel.z - WASH.wheelSpan);
+    s.wheelRadiusPx = Math.max(28, (dist2(pL.sx, pL.sy, pR.sx, pR.sy) + dist2(pT.sx, pT.sy, pB.sx, pB.sy)) / 4);
+  }
+
+  _drawWashMirror(clear) {
+    const c = this.washMirrorCtx, w = WASH.mirror.pw, h = WASH.mirror.ph;
+    if (!c) return;
+    const p = clamp(clear, 0, 1);
+    // Shiny metal mirror backing: cool teal reflection with window-light streaks.
+    const g = c.createLinearGradient(0, 0, w * 0.35, h);
+    g.addColorStop(0, '#5c95a4'); g.addColorStop(0.46, '#3a707f'); g.addColorStop(1, '#1e4655');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const gl = c.createLinearGradient(w * 0.50, 0, w * 0.88, h);
+    gl.addColorStop(0, 'rgba(230,252,255,0)'); gl.addColorStop(0.45, 'rgba(220,248,255,.24)'); gl.addColorStop(1, 'rgba(230,252,255,0)');
+    c.fillStyle = gl; c.fillRect(w * 0.44, 0, w * 0.46, h);
+    // Faint reflected porthole glow on the right.
+    const px = w * 0.71, py = h * 0.34, pr = h * 0.26;
+    const pg = c.createRadialGradient(px, py, pr * 0.2, px, py, pr);
+    pg.addColorStop(0, 'rgba(255,238,186,.35)'); pg.addColorStop(1, 'rgba(255,238,186,0)');
+    c.fillStyle = pg; c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fill();
+    // Reflection of the basin + faucet silhouette (keeps the plate readable).
+    c.fillStyle = 'rgba(8,34,44,.40)';
+    rr(c, w * 0.10, h * 0.74, w * 0.60, h * 0.09, 12); c.fill();
+    c.strokeStyle = 'rgba(255,220,150,.42)'; c.lineWidth = 9; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(w * 0.38, h * 0.74); c.lineTo(w * 0.38, h * 0.60); c.quadraticCurveTo(w * 0.38, h * 0.53, w * 0.47, h * 0.53); c.stroke();
+    // Condensation: thick steam fog outside the growing clear spot around the stream.
+    const cx = w * 0.53, cy = h * 0.58;
+    if (p <= 0.004) {
+      c.fillStyle = 'rgba(224,244,248,.72)'; c.fillRect(0, 0, w, h);
+    } else {
+      const R = 26 + p * w * 0.60;
+      const fogA = 0.72 * (1 - p * 0.62);
+      const fg = c.createRadialGradient(cx, cy, R * 0.42, cx, cy, R);
+      fg.addColorStop(0, 'rgba(224,244,248,0)');
+      fg.addColorStop(0.62, `rgba(224,244,248,${fogA * 0.55})`);
+      fg.addColorStop(1, `rgba(228,247,250,${fogA})`);
+      c.fillStyle = fg; c.fillRect(0, 0, w, h);
+    }
+    if (p < 0.97) {
+      const R0 = 26 + p * w * 0.60;
+      const rng = rnd(90210);
+      for (let i = 0; i < 170; i++) {
+        const dx = rng() * w, dy = rng() * h;
+        if (dist2(dx, dy, cx, cy) < R0 * 0.9) continue;
+        const r = 1.2 + rng() * 3.2;
+        c.fillStyle = `rgba(236,252,255,${0.10 + rng() * 0.16})`;
+        c.beginPath(); c.ellipse(dx, dy, r, r * (1.3 + rng() * 1.2), 0, 0, TAU); c.fill();
+      }
+    }
+    if (p >= 0.985) {
+      c.strokeStyle = 'rgba(255,255,255,.62)'; c.lineWidth = 5; c.lineCap = 'round';
+      for (const [sx, sy, dx, dy] of [[0.30, 0.24, 26, -18], [0.74, 0.30, -22, 20], [0.80, 0.76, -26, -16], [0.24, 0.80, 22, 14]]) {
+        c.beginPath(); c.moveTo(w * sx, h * sy); c.lineTo(w * sx + dx, h * sy + dy); c.stroke();
+      }
+    }
+    if (this.washMirrorTexture) this.washMirrorTexture.needsUpdate = true;
+  }
+
+  _updateWashVisuals(dt) {
+    const s = this.state; if (!s || s.kind !== 'wash') return;
+    const p = clamp(s.progress, 0, 1);
+    const flowing = s.holding && s.progress < 1;
+    s.spinK = damp(s.spinK || 0, flowing ? 1 : 0, 10, dt);
+    s.wheelAngle = (s.wheelAngle || 0) + dt * 5.4 * s.spinK;
+    this.washWheel.rotation.y = s.wheelAngle;
+    this.washStream.visible = flowing;
+    if (flowing) {
+      this.washStream.material.opacity = 0.62 + 0.16 * Math.sin(this.clock * 27);
+      this.washStream.scale.set(1 + 0.18 * Math.sin(this.clock * 31), 1, 1 + 0.10 * Math.cos(this.clock * 24));
+    }
+    this.washWater.visible = p > 0.012;
+    if (p > 0.012) {
+      const k = 0.74 + 0.26 * p;
+      this.washWater.scale.set(k, k, 1);
+    }
+    const showRipple = flowing || p > 0.012;
+    this.washRipple.visible = showRipple;
+    if (showRipple) {
+      const ph = (this.clock * 1.9) % 1;
+      const rs = lerp(0.62, 1.5, ph);
+      this.washRipple.scale.set(rs, rs, 1);
+      this.washRipple.material.opacity = (1 - ph) * (flowing ? 0.66 : 0.28);
+    }
+    const mKey = Math.round(p * 250);
+    if (mKey !== s.mirrorKey) { s.mirrorKey = mKey; this._drawWashMirror(p); }
+  }
+
   _setLamp(mats, done, clock) {
     for (const m of mats) {
       if (done) { m.color.set(0x46d9a0); m.emissive.set(0x2fca8f); m.emissiveIntensity = 1.7; }
@@ -752,6 +932,7 @@ export class Work3DStation {
     this.steerRoot.visible = false; this.sepRoot.visible = false;
     this.handRoot.visible = false;
     this.mealRoot.visible = false;
+    this.washRoot.visible = false;
     for (const { actor } of this.workCrew) actor.setVisible(false);
   }
 
@@ -760,6 +941,7 @@ export class Work3DStation {
     this._releasePointer();
     this.handRoot.visible = false;
     this.mealRoot.visible = false;
+    this.washRoot.visible = false;
     for (const { actor } of this.workCrew) actor.setVisible(false);
     if (task.action === 'lashing') {
       this.cargoRoot.visible = true; this.maintRoot.visible = false; this.steerRoot.visible = false; this.sepRoot.visible = false;
@@ -785,6 +967,8 @@ export class Work3DStation {
       this._setupHandover();
     } else if (task.action === 'hold' && task.variant === 'pour') {
       this._setupMeal();
+    } else if (task.action === 'hold' && task.variant === 'wash') {
+      this._setupWash();
     } else {
       // maintenance / rust→paint
       this.cargoRoot.visible = false; this.maintRoot.visible = true; this.steerRoot.visible = false; this.sepRoot.visible = false;
@@ -843,6 +1027,7 @@ export class Work3DStation {
     this._projectWheel();
     this._projectHandover();
     this._projectMeal();
+    this._projectWash();
   }
 
   _setupMeal() {
@@ -863,6 +1048,28 @@ export class Work3DStation {
     };
     this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
     this._projectMeal();
+  }
+
+  _setupWash() {
+    this.cargoRoot.visible = false; this.maintRoot.visible = false;
+    this.steerRoot.visible = false; this.sepRoot.visible = false;
+    this.handRoot.visible = false; this.mealRoot.visible = false;
+    this.washRoot.visible = true;
+    this._showCrewFor('wash', 'night4');
+    this.camera.fov = 37; this.camera.position.set(0.48, 2.88, 4.05); this.camera.lookAt(0.48, 2.10, 0.0);
+    this.sun.position.set(-3.6, 7.4, 8.2); this.fill.position.set(5.6, 3.4, 6.0);
+    this.washWheel.rotation.set(0, 0, 0);
+    this.washWater.position.set(WASH.water.x, WASH.water.y, WASH.water.z);
+    this.washWater.scale.set(0.74, 0.74, 1); this.washWater.visible = false;
+    this.washStream.position.set(WASH.streamBase.x, WASH.streamBase.y, WASH.streamBase.z); this.washStream.visible = false;
+    this.washRipple.position.set(WASH.ripple.x, WASH.ripple.y, WASH.ripple.z); this.washRipple.visible = false;
+    this._drawWashMirror(0);
+    this.state = {
+      kind: 'wash', variant: 'wash', progress: 0, holding: false, breaks: 0, misses: 0,
+      duration: WASH.duration, rippleT: 0, wheelAngle: 0, spinK: 0, mirrorKey: 0, wheelScreen: null, wheelRadiusPx: 0,
+    };
+    this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(true);
+    this._projectWash();
   }
 
   _setupHandover() {
@@ -1054,6 +1261,14 @@ export class Work3DStation {
       } else {
         s.misses++; this._sound('stampMiss');
       }
+    } else if (s.kind === 'wash') {
+      if (s.progress >= 1) return;
+      if (s.wheelScreen && dist2(lx, ly, s.wheelScreen.sx, s.wheelScreen.sy) <= s.wheelRadiusPx * 1.45) {
+        s.holding = true;
+        this._sound('waterStart', { variant: 'wash' });
+      } else {
+        s.misses++; this._sound('stampMiss');
+      }
     }
   }
 
@@ -1166,6 +1381,10 @@ export class Work3DStation {
         }
       }
     } else if (s.kind === 'pour') {
+      if (s.holding && s.progress > 0.01 && s.progress < 1 && !cancelled) s.breaks++;
+      if (s.holding) this._sound('waterStop');
+      s.holding = false;
+    } else if (s.kind === 'wash') {
       if (s.holding && s.progress > 0.01 && s.progress < 1 && !cancelled) s.breaks++;
       if (s.holding) this._sound('waterStop');
       s.holding = false;
@@ -1348,6 +1567,19 @@ export class Work3DStation {
         }
       }
       this._updateMealVisuals(dt);
+    } else if (s.kind === 'wash') {
+      if (s.holding && s.progress < 1) {
+        s.progress = Math.min(1, s.progress + dt / s.duration);
+        s.rippleT += dt;
+        if (s.rippleT >= 0.18) { s.rippleT = 0; this._sound('ripple'); }
+        if (s.progress >= 1) {
+          const quality = s.breaks <= 2 ? 'good' : 'rough';
+          if (s.holding) this._sound('waterStop');
+          s.holding = false;
+          this._finish(quality);
+        }
+      }
+      this._updateWashVisuals(dt);
     }
     for (const { actor } of this.workCrew) if (actor.root.visible) actor.update(dt, 'idle');
     this.renderer.render(this.scene, this.camera);
@@ -1415,6 +1647,12 @@ export class Work3DStation {
       if (this.completed) hint = '一碗热汤面，泡开了。';
       else if (s.holding) hint = `热水正在注入泡面杯 · ${Math.round(p * 100)}%`;
       else hint = `按住水壶提手别松，等热水注到刻度线${s.breaks ? ` · 已中途松手 ${s.breaks} 次` : (s.misses ? ` · 已失手 ${s.misses} 次` : '')}`;
+    } else if (s.kind === 'wash') {
+      const p = clamp(s.progress, 0, 1);
+      progress = p; step = this.completed ? 2 : (s.holding ? 1 : 0);
+      if (this.completed) hint = '洗完脸，人清醒了。';
+      else if (s.holding) hint = `冷水正在冲走困意 · ${Math.round(p * 100)}%`;
+      else hint = `按住墙上红色冷水阀别松，冲 ${s.duration.toFixed(1)} 秒${s.breaks ? ` · 已中途松手 ${s.breaks} 次` : (s.misses ? ` · 已失手 ${s.misses} 次` : '')}`;
     }
     return { progress: clamp(progress, 0, 1), step, hint, done: this.completed, quality: this.quality, action: this.task.action, stage: s.stage || '' };
   }

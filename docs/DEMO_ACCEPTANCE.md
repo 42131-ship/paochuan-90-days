@@ -1,9 +1,23 @@
 # P0 手机横屏 H5 Demo 验收记录
 
-日期：2026-12-22 晚（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v1.1（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 四工位写实设备 + 四工位全部有现场旁站/带班/搭手 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
+日期：2026-12-22 晚 — 2026-12-23 凌晨（Asia/Shanghai）  
+范围：`demo/` 静态 H5 原型 **v1.4（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 七工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
-## v1.3 验收（2026-12-23 04:05，最新）
+## v1.4 验收（2026-12-23 04:55，最新）
+
+范围：`demo/` 静态 H5 原型 **v1.4**（手机横屏 + 真实手势 + 7 个 3D 工位 + 1 个 2D 手势 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。下方 v0.x–v1.3 各节保留为历史验收记录。
+
+- **本轮改动**：`wash_face`（夜班冷水洗脸、个人状态）由 Canvas2D 升级为 Sculta 3D 走廊盥洗区工位，`renderer:'3d'`。`tools/build_sculta_assets.py` 新增 `WASH` 26 件 `work_wash_*`：走廊舱壁+奶油腰线/踢脚、奶油釉面墙砖+珊瑚腰花砖、地面+防滑筋、深青防滑垫、黄铜地漏、黄铜镜框+四角铆钉、镜下水木架、漱口杯+牙刷、按压洗手液瓶、黄铜毛巾杆、奶油毛巾+珊瑚条纹、`difference` 真中空陶瓷盥洗槽+前缘挡水条、黄铜托架+排水口、加粗黄铜鹅颈水龙头+红色冷水环、红色阀体+可旋转红色手轮+奶油轮帽、青绿冷水管路+管卡、镜上壁灯，以及槽内水面、落水柱、双圈涟漪 3 件动态件。全部 `sculta_compose` + `sculta_inspect` 闭合通过；全库 **223 OBJ / 163,802 三角面 / 6,447,533 B（约 6,296 KiB / 6.15 MiB）**（work3d 126）。
+- **3D 工位与按住手势**：`work3d.js` 新增 `washRoot`、`_buildWash`、`_setupWash`、`_projectWash`、`_drawWashMirror`、`_updateWashVisuals`；相机 fov37 pos(0.48,2.88,4.05) lookAt(0.48,2.10,0)。按住墙上红色冷水阀手轮（实时投影 `wheelScreen/wheelRadiusPx`）→ `holding=true`、`progress += dt/1.6`，松手即停并 `breaks++`（与 2D 同口径），`breaks<=2` 为 good 否则 rough；未完成不 `_finish`、未收工不回写数值。视觉：手轮绕 Y 轴旋转、水柱闪烁落下、双圈涟漪扩散、槽内水面铺开、镜面水汽从落水点向外散开露出倒影底图（`CanvasTexture` 640×342，仅 `round(p*250)` 变化时重绘并 `needsUpdate`，不引入 `Reflector` 整场景 pass）；完成后镜面清明带高光、显示 `✓ 动作到位 · 个人状态调整`。
+- **职责/作息**：`wash_face` 为个人状态、非岗位；`CREW_SCHEDULE.night4.ratedSeafarer.station='wash'`（`place` 仍 `corridor`、`status` 仍 `onWatch`），3D 盥洗区右侧站 **阿岚（值班水手·巡夜）** 及 `#workCrewLabels` 名牌；主场景走廊仍只阿岚一人。`main.js` 仪表标签 `action==='hold' && variant==='wash'` 显示「冲脸进度」。
+- **测试实测**：`game.test.mjs` 通过（3D 7 / 2D 1、`wash_face.renderer` 与 `night4.ratedSeafarer.station='wash'` 断言）；`rig.test.mjs` 38,262 断言通过；`actions-smoke.mjs` **46/46**（`hold()` 兼容 3D `wheelScreen`；3D 冷水阀按住满 100% 评 good、收工后统计正确；`stationExpect.wash_face` 断言现场仅阿岚·巡夜名牌；水声/ripple 音效与循环零残留、无 console error）；`browser-smoke.mjs` 单独运行 **44/44**。用 `.work/with-server.mjs` 托管本地 8765 服务运行。
+- **实拍**：新增 `docs/assets/demo/p0-work-wash3d-initial.jpg`、`p0-work-wash3d-mid.jpg`、`p0-work-wash3d-done.jpg`（1266×585，由 `.work/wash-shot.mjs` 截 `.work/action-shots/v14-wash-*.png` 转 JPEG；旧 2D 洗漱图 `p0-work-wash-done.jpg` 保留作历史证据），`docs/assets/demo/` 现共 42 张。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第七轮：`mrdoob/three.js` `examples/jsm/objects/Reflector.js`（读后拒绝：额外整场景渲染 pass / WebGLRenderTarget / 斜裁剪投影，移动端不划算）、`src/textures/CanvasTexture.js`（采用按需 `needsUpdate`）、`examples/webgl_mirror.html`（仅取到页面标题/导航壳，未作实现依据）。
+- **边界（更新）**：仅剩 1 个 Canvas2D 手势（离泊鸣笛）待 3D 化；NPC 仍只有 Idle、无岗位微动作/跨拍过渡；真机打包/联机未实现；资产/数值/职责/作息其余口径不变。
+
+---
+
+## v1.3 验收（2026-12-23 04:05（历史））
 
 范围：`demo/` 静态 H5 原型 **v1.3**（手机横屏 + 真实手势 + 6 个 3D 工位 + 2 个 2D 手势 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。下方 v0.x–v1.2 各节保留为历史验收记录。
 

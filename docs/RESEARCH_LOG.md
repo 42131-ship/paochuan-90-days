@@ -399,3 +399,25 @@
 - 交互：`meal_pour.renderer='3d'`；按住 3D 水壶提手（投影命中，半径由投影两侧点动态算出），`progress += dt/2.1`，松手即停并计 `breaks`（与 2D 同口径）；`breaks<=2` 为 good，否则 rough；先完成后才 `_finish`，未完成/未收工不回写数值。
 - 视觉：按住时水壶抬起并朝泡面杯倾斜（`damp` 平滑），杯中水位从杯底升到杯口、水柱显示、蒸汽上升；完成时水位满、蒸汽持续；不显示现场 NPC（`CREW_SCHEDULE.meal` 中老周/阿岚为 resting，个人休息不硬塞同事，遵守 v1.0 休班不站岗规则）。
 - 测试：`game.test` 3D 任务 6 / 2D 2；`actions-smoke` 用 `state.handleScreen` 真实按住完成 3D 注水并断言 `meal_pour` 3D 工位无现场 NPC 名牌；`browser-smoke` 回归。
+
+---
+
+## 2026-12-23 凌晨第七轮 · 冷水洗脸 3D 化的镜面/水柱/热雾调研（v1.4）
+
+**本次任务**：继续 HANDOFF §9 剩余 2D 动作 3D 化，本轮做 `wash_face`（夜班冷水洗脸，个人状态）：走廊盥洗区 3D 陶瓷盥洗槽 / 黄铜鹅颈水龙头 / 红色冷水阀手轮 / 镜面，按住红色冷水阀持续 1.6 秒冲脸，松手即停；夜间巡夜的值班水手阿岚在旁站可见。动手前按约定先做 GitHub 调研并留痕。
+
+### 参考核对（实际读取源码/页面）
+
+| 仓库 / 文件 | 读到的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `mrdoob/three.js` 路 `examples/jsm/objects/Reflector.js` | `Reflector` 继承 `Mesh`，用 `WebGLRenderTarget` + `ShaderMaterial`；在 `onBeforeRender` 里按镜面法线求反射相机位置/朝向并翻转投影矩阵 x 偏移，用 `Plane`+斜裁剪投影矩阵（Lengyel oblique clipping）裁掉镜面下方，再把 `textureMatrix` 与投影纹理 `texture2DProj` 采样叠加；默认 `multisample:4`、`HalfFloatType`，每次渲染都要再画一遍场景，且 `textureWidth/Height` 越大越贵；注释说明仅支持 `WebGLRenderer`。 | **不引入真实平面反射**：需要额外整场景渲染 pass + RenderTarget + 自定义深度/裁剪处理，SwiftShader/移动端横屏成本不划算，也和当前 `MeshStandardMaterial` + CanvasTexture 的工位画风不一致；**只借鉴“镜面要显得可信需要投影对齐与柔化”这一观感结论**。 |
+| `mrdoob/three.js` 路 `examples/webgl_mirror.html`（dev 分支，Web 页面只取到标题/导航壳） | 仅确认官方示例存在，未能取到正文代码，不作为实现依据。 | 不采用，仅记录抓取受限。 |
+| `mrdoob/three.js` 路 `src/textures/CanvasTexture.js` | 构造即 `needsUpdate = true`；默认 `ClampToEdgeWrapping`、`LinearFilter`/`LinearMipmapLinearFilter`；修改 canvas 后必须手动置 `needsUpdate = true` 才会重传 GPU 纹理。 | **采用**：镜面用离屏 Canvas 画「模糊倒影底图 + 热雾/水汽层」，只在进度变化 >0.004 或完成态变化时重绘并置 `needsUpdate`，不每帧重传；沿用交接记录簿 `CanvasTexture` 的做法。 |
+
+### 本轮决定（wash_face）
+
+- 新增 26 件 `WASH`（`work_wash_*`）Sculta 资产：走廊舱壁/腰线踢脚/奶油墙砖+珊瑚腰花/地面与防滑筋/防滑垫/黄铜地漏/黄铜镜框+铆钉/木置物架/漱口杯+牙刷/洗手液瓶/毛巾杆/毛巾+条纹/陶瓷盥洗槽（difference 真中空）/黄铜托架+排水口/鹅颈水龙头/红色冷水标识环/红色阀体/红色手轮/奶油轮帽/青绿冷水管路/镜上壁灯，以及 3 件动态件（槽内水面、落水柱、双圈涟漪）。
+- 交互：`wash_face.renderer='3d'`；按住 3D 红色冷水阀手轮（投影圆心 + 动态半径），`progress += dt/1.6`，松手即停并记 `breaks`；`breaks<=2` 评 good，否则 rough；未完成/未收工不回写数值，口径与 2D 版及泡面注水一致。
+- 视觉：按住时手轮旋转、水柱闪烁落下、涟漪扩散淡出、槽内水面铺开、镜面热雾从落水点向外散开并露出倒影底图；完成后镜面完全清明。松手水柱与涟漪立刻停，进度保留。
+- 现场 NPC：`CREW_SCHEDULE.night4.ratedSeafarer.station='wash'`（原为 null，仍在 corridor 巡夜），3D 盥洗区右侧显示阿岚（值班水手 · 巡夜）及头顶名牌；主场景走廊仍只出现阿岚一人。
+- 测试：`game.test` 3D 任务 7 / 2D 1 并断言 night4 ratedSeafarer.station='wash'；`actions-smoke` 用 `state.wheelScreen` 真实触摸按住 1.6 秒完成，并新增 `wash_face` 工位现场只有阿岚（值班水手 · 巡夜）及名牌断言；`browser-smoke` 保持 44/44。

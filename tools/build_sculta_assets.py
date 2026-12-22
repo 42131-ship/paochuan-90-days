@@ -1156,7 +1156,149 @@ MEAL = [
     ), note="杯口上升蒸汽团（原点中心，运行时透明飘动）"),
 ]
 
-ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL + HANDOVER + MEAL
+# v1.4 cold-water wash bay (冷水洗脸, night corridor). Sculta Z-up metres.
+# Corridor wash bay: wall front y=1.70; basin rim z=1.08; faucet spout mouth at
+# (-0.35,1.19,1.30); red cold-water valve wheel centre (1.55,1.48,1.42).
+# Dynamic pieces (water surface, stream, ripple) are authored around their own
+# origins and placed/animated by Work3DStation at runtime.
+WASH = [
+    asset("work_wash_wall", "work3d", "engine_teal", chain(
+        S("round_box", [12.2, 0.30, 6.20, 0.12], (0, 1.85, 3.05), seg=24),
+    ), note="走廊盥洗区背景舱壁（青绿）"),
+    asset("work_wash_wall_trim", "work3d", "cream", chain(
+        S("round_box", [12.2, 0.16, 0.10, 0.04], (0, 1.66, 1.99), seg=20),
+        S("round_box", [12.2, 0.20, 0.42, 0.06], (0, 1.68, 0.21), seg=20),
+    ), note="奶油色腰线压条+踢脚"),
+    asset("work_wash_tile", "work3d", "container_cream", chain(
+        S("round_box", [3.90, 0.055, 1.60, 0.025], (-0.35, 1.69, 1.16), seg=20),
+        S("box", [3.96, 0.065, 0.055], (-0.35, 1.69, 1.935)),
+        S("box", [0.055, 0.065, 1.60], (-2.30, 1.69, 1.16)),
+        S("box", [0.055, 0.065, 1.60], (1.60, 1.69, 1.16)),
+    ), note="奶油釉面墙砖+边框线（防溅背墙）"),
+    asset("work_wash_tile_accent", "work3d", "container_coral", chain(
+        C("box", [0.20, 0.065, 0.075], (-2.03, 1.69, 1.86), n=11, pitch=[0.34, 0, 0]),
+    ), note="墙砖上沿的珊瑚红腰花砖一排"),
+    asset("work_wash_floor", "work3d", "floor_slate", chain(
+        S("round_box", [12.0, 4.2, 0.12, 0.05], (0, 1.25, -0.06), seg=20),
+        C("box", [9.6, 0.05, 0.022], (0, -0.55, 0.012), n=10, pitch=[0, 0.34, 0]),
+    ), note="走廊地面+防滑筋"),
+    asset("work_wash_mat", "work3d", "dash_navy", chain(
+        S("round_box", [1.90, 0.95, 0.022, 0.009], (-0.35, 0.62, 0.012), seg=16),
+        C("box", [0.04, 0.86, 0.018], (-1.15, 0.62, 0.026), n=8, pitch=[0.22, 0, 0]),
+    ), note="盥洗台前深青防滑垫+防滑棱"),
+    asset("work_wash_drain", "work3d", "console_gold", chain(
+        S("round_box", [0.46, 0.28, 0.028, 0.008], (0.98, 0.64, 0.014), seg=12),
+        C("box", [0.055, 0.225, 0.03], (0.80, 0.64, 0.026), n=5, pitch=[0.09, 0, 0]),
+    ), note="甲板面黄铜地漏格栅"),
+    asset("work_wash_mirror_frame", "work3d", "console_gold", chain(
+        S("round_box", [1.96, 0.10, 0.10, 0.035], (-0.35, 1.62, 3.14), seg=16),
+        S("round_box", [1.96, 0.10, 0.10, 0.035], (-0.35, 1.62, 2.10), seg=16),
+        S("round_box", [0.10, 0.10, 0.94, 0.035], (-1.28, 1.62, 2.62), seg=16),
+        S("round_box", [0.10, 0.10, 0.94, 0.035], (0.58, 1.62, 2.62), seg=16),
+        S("sphere", [0.055], (-1.22, 1.59, 2.14), seg=16),
+        S("sphere", [0.055], (0.52, 1.59, 2.14), seg=16),
+        S("sphere", [0.055], (-1.22, 1.59, 3.10), seg=16),
+        S("sphere", [0.055], (0.52, 1.59, 3.10), seg=16),
+    ), note="黄铜镜框+四角铆钉（内嵌 1.76×0.94 镜面反馈板）"),
+    asset("work_wash_shelf", "work3d", "wood_warm", chain(
+        S("round_box", [1.86, 0.30, 0.07, 0.03], (-0.35, 1.55, 2.005), seg=20),
+        S("round_box", [0.08, 0.26, 0.16, 0.02], (-1.15, 1.59, 1.90), seg=12),
+        S("round_box", [0.08, 0.26, 0.16, 0.02], (0.45, 1.59, 1.90), seg=12),
+    ), note="镜下水木置物架+两个托架"),
+    asset("work_wash_cup", "work3d", "container_yellow", chain(
+        S("cylinder", [0.10, 0.22], (-0.95, 1.52, 2.15), seg=24),
+        S("torus", [0.105, 0.022], (-0.95, 1.52, 2.255), seg=24),
+        S("cylinder", [0.02, 0.32], (-0.93, 1.50, 2.38), rot=(14, 0, 0), seg=12),
+        S("round_box", [0.06, 0.035, 0.10, 0.015], (-0.93, 1.42, 2.515), seg=12),
+    ), note="置物架上的漱口杯+插着的牙刷"),
+    asset("work_wash_soap", "work3d", "container_coral", chain(
+        S("cylinder", [0.10, 0.18], (0.22, 1.52, 2.135), seg=24),
+        S("cylinder", [0.035, 0.06], (0.22, 1.52, 2.25), seg=16),
+        S("sphere", [0.055], (0.22, 1.52, 2.295), seg=16),
+        S("round_box", [0.11, 0.04, 0.035, 0.012], (0.175, 1.52, 2.31), seg=12),
+    ), note="珊瑚红按压洗手液瓶（泵头+出液嘴）"),
+    asset("work_wash_towel_rail", "work3d", "console_gold", chain(
+        S("cylinder", [0.035, 0.86], (-2.64, 1.60, 1.62), rot=(0, 90, 0), seg=20),
+        S("cylinder", [0.05, 0.10], (-3.02, 1.65, 1.62), rot=(90, 0, 0), seg=16),
+        S("cylinder", [0.05, 0.10], (-2.26, 1.65, 1.62), rot=(90, 0, 0), seg=16),
+        S("sphere", [0.045], (-2.94, 1.60, 1.62), seg=16),
+        S("sphere", [0.045], (-2.34, 1.60, 1.62), seg=16),
+    ), note="左侧黄铜毛巾杆+两端墙座与圆头"),
+    asset("work_wash_towel", "work3d", "cream", chain(
+        S("round_box", [0.55, 0.075, 0.50, 0.03], (-2.64, 1.545, 1.36), seg=16),
+        S("cylinder", [0.07, 0.55], (-2.64, 1.57, 1.615), rot=(0, 90, 0), seg=20),
+        S("round_box", [0.55, 0.08, 0.08, 0.03], (-2.64, 1.545, 1.11), seg=16),
+    ), note="搭在毛巾杆上的奶油色毛巾（含折叠顶边）"),
+    asset("work_wash_towel_stripe", "work3d", "container_coral", chain(
+        S("round_box", [0.56, 0.082, 0.075, 0.02], (-2.64, 1.545, 1.47), seg=16),
+        S("round_box", [0.56, 0.082, 0.05, 0.02], (-2.64, 1.545, 1.22), seg=16),
+    ), note="毛巾上的两条珊瑚红条纹"),
+    asset("work_wash_basin", "work3d", "cream", chain(
+        S("round_box", [2.06, 0.82, 0.44, 0.10], (-0.35, 1.29, 0.86), seg=24),
+        S("round_box", [1.80, 0.60, 0.36, 0.07], (-0.35, 1.28, 0.995), op="difference", seg=24),
+        S("round_box", [2.12, 0.09, 0.10, 0.03], (-0.35, 0.905, 0.99), seg=16),
+    ), note="陶瓷盥洗槽：外壁+真实中空内腔（difference）+前缘挡水条"),
+    asset("work_wash_basin_brackets", "work3d", "console_gold", chain(
+        S("round_box", [0.09, 0.50, 0.28, 0.025], (-1.15, 1.29, 0.50), seg=16),
+        S("round_box", [0.09, 0.50, 0.28, 0.025], (0.45, 1.29, 0.50), seg=16),
+        S("cylinder", [0.055, 0.03], (-0.35, 1.30, 0.828), seg=16),
+        S("torus", [0.075, 0.02], (-0.35, 1.30, 0.836), seg=20),
+    ), note="盥洗槽黄铜托架+槽底排水口"),
+    asset("work_wash_faucet", "work3d", "console_gold", chain(
+        S("cylinder", [0.17, 0.05], (-0.35, 1.55, 1.105), seg=24),
+        S("cylinder", [0.085, 0.40], (-0.35, 1.55, 1.33), seg=24),
+        S("sphere", [0.095], (-0.35, 1.55, 1.53), seg=16),
+        S("cylinder", [0.078, 0.40], (-0.35, 1.36, 1.53), rot=(90, 0, 0), seg=20),
+        S("sphere", [0.085], (-0.35, 1.16, 1.53), seg=16),
+        S("cylinder", [0.075, 0.18], (-0.35, 1.16, 1.44), seg=20),
+        S("torus", [0.082, 0.025], (-0.35, 1.16, 1.365), seg=20),
+    ), note="黄铜鹅颈水龙头：底座+立管+横臂+弯头+出水嘴与起泡器（出水口 z=1.35）"),
+    asset("work_wash_faucet_band", "work3d", "hull_red", chain(
+        S("cylinder", [0.09, 0.04], (-0.35, 1.55, 1.19), seg=20),
+    ), note="水龙头立管上的红色冷水标识环"),
+    asset("work_wash_valve_body", "work3d", "hull_red", chain(
+        S("cylinder", [0.15, 0.05], (1.55, 1.67, 1.42), rot=(90, 0, 0), seg=24),
+        S("cylinder", [0.10, 0.10], (1.55, 1.60, 1.42), rot=(90, 0, 0), seg=24),
+        S("cylinder", [0.075, 0.06], (1.55, 1.535, 1.42), rot=(90, 0, 0), seg=20),
+    ), note="墙面红色冷水阀阀体：墙法兰+阀身+阀盖"),
+    asset("work_wash_valve_wheel", "work3d", "hull_red", chain(
+        S("torus", [0.26, 0.045], (0, 0, 0), rot=(90, 0, 0), seg=32),
+        S("box", [0.46, 0.045, 0.055], (0, 0, 0)),
+        S("box", [0.055, 0.045, 0.46], (0, 0, 0)),
+        S("cylinder", [0.085, 0.09], (0, 0, 0), rot=(90, 0, 0), seg=24),
+    ), note="红色冷水阀手轮（原点=轮心、轮面朝向相机，运行时按住旋转）"),
+    asset("work_wash_valve_cap", "work3d", "cream", chain(
+        S("cylinder", [0.075, 0.035], (0, -0.055, 0), rot=(90, 0, 0), seg=20),
+        S("sphere", [0.05], (0, -0.085, 0), seg=16),
+    ), note="手轮中央奶油色轮帽（随手轮同转）"),
+    asset("work_wash_pipes", "work3d", "trim_teal", chain(
+        S("cylinder", [0.10, 0.04], (1.55, 1.66, 0.04), seg=20),
+        S("cylinder", [0.05, 1.36], (1.55, 1.66, 0.74), seg=20),
+        S("sphere", [0.062], (1.55, 1.66, 1.24), seg=16),
+        S("cylinder", [0.045, 1.90], (0.60, 1.66, 1.24), rot=(0, 90, 0), seg=20),
+        S("cylinder", [0.045, 0.13], (-0.35, 1.66, 1.175), seg=20),
+        S("round_box", [0.12, 0.075, 0.06, 0.02], (0.10, 1.655, 1.24), seg=12),
+        S("round_box", [0.12, 0.075, 0.06, 0.02], (0.98, 1.655, 1.24), seg=12),
+    ), note="青绿冷水管路：地面法兰立管+横向给水管+落水短接+两处管卡"),
+    asset("work_wash_lamp", "work3d", "warm_light", chain(
+        S("cylinder", [0.23, 0.06], (-0.35, 1.66, 3.42), rot=(90, 0, 0), seg=24),
+        S("sphere", [0.17], (-0.35, 1.53, 3.42), seg=20),
+        S("torus", [0.19, 0.022], (-0.35, 1.60, 3.42), rot=(90, 0, 0), seg=24),
+    ), note="镜上壁灯：底座+奶油灯罩+护圈"),
+    # ---- dynamic runtime pieces around their own origins ----
+    asset("work_wash_water", "work3d", "trim_teal", chain(
+        S("round_box", [1.80, 0.50, 0.03, 0.014], (0, 0, 0), seg=16),
+    ), note="槽内水面（原点中心，运行时随进度铺开）"),
+    asset("work_wash_stream", "work3d", "glass_clear", chain(
+        S("cylinder", [0.028, 0.36], (0, 0, 0.18), seg=16),
+    ), note="龙嘴落下的冷水流（原点底端，按住时显隐+抖动）"),
+    asset("work_wash_ripple", "work3d", "mint", chain(
+        S("torus", [0.16, 0.022], (0, 0, 0), seg=24),
+        S("torus", [0.08, 0.016], (0, 0, 0), seg=20),
+    ), note="落水点双圈涟漪（原点中心，运行时扩散淡出）"),
+]
+
+ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL + HANDOVER + MEAL + WASH
 
 
 def spec_hash(a):

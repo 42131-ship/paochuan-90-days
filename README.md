@@ -4,7 +4,7 @@
 
 ![第一人称驾驶台正式 UI 定调](docs/assets/08-first-person-bridge-ui.jpg)
 
-> **设计状态**：概念规格已收束为 v35 节基线；**P0 手机横屏 H5 可玩 Demo v1.3 已落地（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；六岗位 3D 船员按工作作息值守/作业/休息出现在该待的岗位，六个 3D 工位全有 3D 真实动作（其中五工位有现场旁站/带班/搭手 NPC，泡面为个人休息无 NPC） + 头顶名字/职位 + 职责链 + 零资源 WebAudio 音效；v1.2 值班交接章、v1.3 泡面注水升级为 3D 工位）**。  
+> **设计状态**：概念规格已收束为 v35 节基线；**P0 手机横屏 H5 可玩 Demo v1.4 已落地（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；六岗位 3D 船员按工作作息值守/作业/休息出现在该待的岗位，七个 3D 工位全有 3D 真实动作（其中六工位有现场旁站/带班/搭手/巡夜 NPC，泡面为个人休息无 NPC） + 头顶名字/职位 + 职责链 + 零资源 WebAudio 音效；v1.2 值班交接章、v1.3 泡面注水、v1.4 冷水洗脸升级为 3D 工位）**。  
 > **首战目标**：不做大而全的航海模拟，先做能跑完、能截图、能让人主动再跑一条船期的 **风暴夜值班垂直切片**。
 
 ## 现在可玩：P0 H5 Demo
@@ -20,13 +20,14 @@
 - **v1.1：继续纯 HTML/H5、同画风——四个 3D 工位全有现场 NPC 旁站/带班/搭手**：不转原生/不引新引擎/不换素材，继续单入口 `demo/index.html` + 相对路径 ES Modules + vendored Three.js + Sculta Rattle OBJ，沿用现有圆润 Q 版 PBR 色板与 `CrewActor`。`CREW_SCHEDULE` 新增现场字段：`storm.chiefEngineer.station='steering'`、`shift3.chiefEngineer.station='separator'`、`dawn.bosun.station='maintenance'`（连同 shift1 的 cargo 共四处）。**应急舵机**：控制台右侧地板站 **老轨（轮机长·授权旁站）**，头顶职责名牌，不挡橙手轮/表盘/开关；**油水分离器**：机柜右侧站 **老轨（轮机长·授权旁站）**，不挡红手轮/电子屏/压力表；**护栏保养**：工具车右侧地板站 **老周（水手长·带班）**，全身可见不被推车/漆桶遮挡；**货箱绑扎**：老周（带班）+阿岚（搭手）保持现场。为承托老轨与控制台，Sculta 新增 `work_steer_floor`（驾驶台防滑地台）与 `work_steer_wall`（背景舱壁+腰线/踢脚）两件细节模型，全库现 **162 OBJ / 122,810 三角面 / 4,862,831 B（约 4.64 MiB）**，work3d 65 个。应急舵机/分离器/保养相机同步拉宽并重排构图（fov 36/36/39，面板与手轮仍居中可操作、老轨/老周在右侧地面完整可见），全部手势仍靠实时光学投影命中。`#workCrewLabels` 同一投影层按任务只显示该工位现场人员，切换/关闭即隐藏。
 - **v1.2：值班交接章升级为 Sculta 3D 值班桌 + 记录簿 + 真实落章手势**：按 HANDOFF §9 先推进 `handover_stamp`（`renderer:'3d'`）。新增 16 件 `work_hand_*` Sculta 模型（背景舱壁/地面/驾驶台侧窗与金框、木质值班桌+双抽屉柜、青绿桌面、书写垫、记录簿硬封+纸页、印泥盒+朱红印泥、铜章体+木柄、签字笔、铜台灯+奶油灯罩），全库 **178 OBJ / 134,904 三角面 / 5,332,243 B**（work3d 81）。打开的记录簿斜放在 35° 阅读板上：CanvasTexture 当帧绘制阿岚填写记录/大副复核/虚线“值班交接章·盖印处”，落章后按 `ink` 显现朱红印章（不烘进模型）。真实手势：**按住右侧桌上铜章拿起 → 沿纸面拖动 → 拖到签名线中央松手**，0.26s 压实完成；松手偏了记失手并回位；`misses<=1` 评 good 否则 rough，未落章/未收工不回写数值。现场 NPC：阿岚（值班水手·填写交接）站桌右、大副（甲板部·复核）站桌左，头顶名牌走 `#workCrewLabels` 不挡纸页/铜章；船长仍留主场景驾驶台。调研：three.js `DragControls`/`DecalGeometry`（采拖动状态机、弃 Decal 改用运行时 CanvasTexture）、`pmndrs/use-gesture`（只借状态语义、不引依赖），留痕 `RESEARCH_LOG.md` 第五轮。`game.test` 3D 任务断言改 5 项；`actions-smoke` 用实时相机投影的真实触摸通过 3D 盖章并断言交接现场只有阿岚+大副名牌（仍 46/46）；`browser-smoke` 44/44。其余 2D 动作（泡面注水/冷水脸/离泊鸣笛）暂留 Canvas2D。
 - **v1.3：泡面注水升级为 Sculta 3D 生活区茶水桌工位**：继续 HANDOFF §9 把 `meal_pour`（个人休息）从 Canvas2D 升级为 3D（`renderer:'3d'`）。新增 19 件 `work_meal_*`：舱壁+护墙腰线/踢脚、地面、右墙圆舷窗+金框、木质茶水桌+奶油台面、深青餐垫、墙置物架+瓷碗叠+保温壶、电热水壶（青绿壶体/壶嘴+底座，深青盖/盖钮/提手）、`difference` 挖空的开口泡面纸杯+珊瑚空心标签环、干面饼、汤面水位盘、水柱、蒸汽团；全库 **197 OBJ / 147,938 三角面 / 5,841,282 B**（work3d 100）。相机 fov37 pos(0.45,3.00,5.90) lookAt(0.45,1.55,0)：按住水壶提手（实时投影 `handleScreen/handleRadiusPx`）持续注水 2.1s → 水壶抬起并向杯口倾斜（`damp` 帧率无关平滑）、水柱显隐、水位 1.59→1.695 随进度抬升、干面饼 `p<0.5` 隐藏、蒸汽渐显；松手即停并 `breaks++`，`breaks<=2` 为 good 否则 rough；未完成不 `_finish`、未收工不回写数值。泡面是个人休息不派工，`CREW_SCHEDULE.meal` 未改（老周/阿岚 resting），3D 工位不布置现场同事、无名牌；完成显示「个人状态调整」。调研：three.js `MathUtils` 的 `damp/lerp/clamp` + `tweenjs/tween.js`（借缓动/外驱语义、不引依赖），留痕 `RESEARCH_LOG.md` 第六轮。`game.test` 3D 6 / 2D 2；`actions-smoke` 46/46（3D 按住注水真实触摸完成、`meal_pour` 现场 crew 为空）；`browser-smoke` 44/44；新增实拍 `p0-work-meal-initial/mid/done.jpg`。剩余 2 个 2D（冷水洗脸、离泊鸣笛）。
+- **v1.4：冷水洗脸升级为 Sculta 3D 走廊盥洗区工位**：继续 HANDOFF §9 把 `wash_face`（夜班个人状态）从 Canvas2D 升级为 3D（`renderer:'3d'`）。新增 26 件 `work_wash_*`：走廊舱壁+奶油腰线/踢脚、奶油釉面墙砖+珊瑚腰花砖、地面防滑筋+深青防滑垫+黄铜地漏、黄铜镜框铆钉（内嵌 1.76×0.94 镜面反馈板）、木置物架+漱口杯牙刷+按压洗手液瓶、黄铜毛巾杆+条纹奶油毛巾、`difference` 真中空陶瓷盥洗槽+黄铜托架/排水口、加粗黄铜鹅颈水龙头+红色冷水环、红色冷水阀体+可旋转红色手轮/奶油轮帽、青绿冷水管路+管卡、镜上壁灯；全库 **223 OBJ / 163,802 三角面 / 6,447,533 B（约 6.15 MiB）**（work3d 126）。按住墙上红色冷水阀手轮（实时投影 `wheelScreen/wheelRadiusPx`）持续 1.6s：手轮旋转、水柱闪烁落下、双圈涟漪扩散、槽内水面铺开、镜面热雾从落水点向外散开并露出倒影底图（`CanvasTexture` 仅进度变化 >0.004 时重绘，不引入 Reflector 整场景 pass）；松手即停并 `breaks++`，`breaks<=2` 为 good 否则 rough；未完成不 `_finish`、未收工不回写数值。现场 NPC：`CREW_SCHEDULE.night4.ratedSeafarer.station='wash'`（仍在 corridor 巡夜），3D 盥洗区右侧站 **阿岚（值班水手·巡夜）** 及头顶名牌；主场景走廊仍只有阿岚。调研：three.js `Reflector`（理解后拒绝：额外整场景渲染/裁剪/渲染目标成本高）、`CanvasTexture`（采用按需 `needsUpdate`）、`webgl_mirror` 示例页面仅取到标题未作依据，留痕 `RESEARCH_LOG.md` 第七轮。`game.test` 3D 7 / 2D 1；`actions-smoke` 46/46（3D 冷水阀真实触摸按住完成 + 盥洗区现场只有阿岚名牌）；`browser-smoke` 44/44；新增实拍 `p0-work-wash3d-initial/mid/done.jpg`。剩余 1 个 2D（离泊鸣笛）。
 - **手机横屏优先的静态 H5**：无构建、无外网请求，面向 bilibilitoy 与 TapTap；`844×390 / 896×414 / 915×412` 等横屏全屏设计；工作台为左侧 16:9 Canvas 动作特写 + 右侧 232px 要领栏；竖屏只给可绕过的旋转提示与降级预览。
 - **8 节拍 / 8 项真实工作**：`04:00–08:00 绑扎货箱 → 风暴窗口应急舵机手轮 → 08:00 交接班盖值班交接章 → 个人休息注水泡面 → 20:00–24:00 排污阀手轮 → 00:00–04:00 夜班冷水冲脸 → 04:00 风暴余波除锈→刷漆 → 港口听船长令拉汽笛离泊 → 结算/竖版日志卡`。6 项岗位工作 + 2 项个人休息。全 good：考核 **+6**、结余 **¥7,280**；全 rough：考核 0、结余 **¥6,200**、软重来。日志卡 8 条记录带 [岗位]/[个人] 标记。
-- **197 个 3D 模型全部由 Sculta Rattle 建模**：整船外观、机舱剖面、驾驶台、走廊、宿舍、Q 版船员与岗位装备（character 组 30 个）、v0.4–v1.3 的 100 个 3D 工位/设备细节资产（work3d 组），合计 **147,938 三角面、约 5.57 MiB OBJ**；所有细节都有功能角色（设备细节、值班桌/记录簿/印泥盒/铜章/台灯、茶水桌/水壶/泡面杯/舷窗/置物架），不是随机堆箱子。
+- **223 个 3D 模型全部由 Sculta Rattle 建模**：整船外观、机舱剖面、驾驶台、走廊、宿舍、Q 版船员与岗位装备（character 组 30 个）、v0.4–v1.4 的 126 个 3D 工位/设备细节资产（work3d 组），合计 **163,802 三角面、约 6.15 MiB OBJ**；所有细节都有功能角色（设备细节、值班桌/记录簿/印泥盒/铜章/台灯、茶水桌/水壶/泡面杯/舷窗/置物架、盥洗槽/鹅颈水龙头/冷水阀/镜面/毛巾），不是随机堆箱子。
 
-- **美术主参考：《渔力全开》×《求救航空 Mayday Airways》**；角色采用刚性分段骨骼 + 显式关节限位，38,262 条动作断言通过；v1.3 浏览器自动点测 **44/44 布局/输入生命周期 + 46/46 八项真实手势/音效/岗位职责/3D 船员名牌与工作作息全流程**（其中绑扎/除锈刷漆/舵机/排污阀/值班交接章/泡面注水 6 项为 Three.js 3D 渲染 + 真实触摸，其余 2 项为 Canvas2D 真实手势；五工位现场 NPC 与泡面个人休息无同事名牌逐拍验证）。
+- **美术主参考：《渔力全开》×《求救航空 Mayday Airways》**；角色采用刚性分段骨骼 + 显式关节限位，38,262 条动作断言通过；v1.4 浏览器自动点测 **44/44 布局/输入生命周期 + 46/46 八项真实手势/音效/岗位职责/3D 船员名牌与工作作息全流程**（其中绑扎/除锈刷漆/舵机/排污阀/值班交接章/泡面注水/冷水洗脸 7 项为 Three.js 3D 渲染 + 真实触摸，其余 1 项为 Canvas2D 真实手势；六工位现场 NPC（含夜间盥洗区巡夜阿岚）与泡面个人休息无同事名牌逐拍验证）。
 
-- **每次开发前先对照 GitHub 开源项目**：v0.3 wash-game/ScratchCard/Powerwash-Simulator 复刻/TieTheRope；v0.4 TexturePaint/threejs-3d-paint/threejs-decals；v0.5 3d-knobs/webaudio-controls/revolve.js；v0.6 ZzFX/jsfxr/howler.js/Tone.js；v0.7 Space Station 14/TG/Goon job datum；v0.8 three.js CSS2DRenderer、pmndrs/drei、mozilla/hubs；v0.9 `MrHakan/bridge3d`、`jonghyun0000/project-poseidon`；v1.0 `OpenMW/openmw`、`CleverRaven/Cataclysm-DDA`；v1.1 `MrHakan/bridge3d`、`jonghyun0000/project-poseidon`（再核）；v1.2 three.js `DragControls`/`DecalGeometry`、`pmndrs/use-gesture`；v1.3 three.js `MathUtils`、`tweenjs/tween.js`；全部留痕于 [开源调研日志](docs/RESEARCH_LOG.md)。
+- **每次开发前先对照 GitHub 开源项目**：v0.3 wash-game/ScratchCard/Powerwash-Simulator 复刻/TieTheRope；v0.4 TexturePaint/threejs-3d-paint/threejs-decals；v0.5 3d-knobs/webaudio-controls/revolve.js；v0.6 ZzFX/jsfxr/howler.js/Tone.js；v0.7 Space Station 14/TG/Goon job datum；v0.8 three.js CSS2DRenderer、pmndrs/drei、mozilla/hubs；v0.9 `MrHakan/bridge3d`、`jonghyun0000/project-poseidon`；v1.0 `OpenMW/openmw`、`CleverRaven/Cataclysm-DDA`；v1.1 `MrHakan/bridge3d`、`jonghyun0000/project-poseidon`（再核）；v1.2 three.js `DragControls`/`DecalGeometry`、`pmndrs/use-gesture`；v1.3 three.js `MathUtils`、`tweenjs/tween.js`；v1.4 three.js `Reflector`/`CanvasTexture`；全部留痕于 [开源调研日志](docs/RESEARCH_LOG.md)。
 
 ![事件触发：右上角现场警报，而不是选择题](docs/assets/demo/p0-alert-rail.jpg)
 
@@ -100,7 +101,7 @@ python -m http.server 8765 --bind 127.0.0.1
 
 - **最终造型与主参考**：圆润 Q 版玩具船员 + 轻 PBR/柔和光照 + 奶油色圆角舱室 + 深青风暴夜 + 高饱和复古现代卡通；着重参考 **《渔力全开 How to Fish》** 的角色、配色与非伤害性物理喜剧，以及 **《求救航空 Mayday Airways》** 的第一人称工位、大圆表盘、粗把手与仪表可读性。不是低多边形积木风，也不搬枪械、互伤、灾难玩梗或真钱赌博。
 - **整船、机舱统一资产套系**：按用户最新要求，整船外观与机舱不是两套割裂美术，而是与驾驶台/走廊/宿舍共用同一组 **Sculta Rattle** 圆角造型、米制尺度、橙色/奶油/深青/薄荷/珊瑚色板。整船外观进入标题、验收与港口节拍；机舱剖面进入验收（可听见/可播报/可检查），**P0 可玩范围仍按原基线只做驾驶台/走廊/宿舍 + 压缩港口节拍**，不扩成首版全船自由行走。
-- **模型唯一来源**：全部 3D 几何资产在 **Sculta Rattle** 建模、导出、验收（`tools/build_sculta_assets.py` → 162 个 OBJ，含 65 个 3D 工位/设备细节模型与 30 个角色/装备模型）；所有船员（你/阿岚/老轨/大副/老周/船长）共用同一套刚性分段骨骼与画风，不给主角色接自由布娃娃；3D 工具/绑带链节/手轮/指针只做刚性排布、旋转或状态绑定，不做软蒙皮/自由绳物理。详见 [美术与动作红线](docs/ART_DIRECTION.md) 与 [资产管线](docs/ASSET_PIPELINE.md)。
+- **模型唯一来源**：全部 3D 几何资产在 **Sculta Rattle** 建模、导出、验收（`tools/build_sculta_assets.py` → 223 个 OBJ，含 126 个 3D 工位/设备细节模型与 30 个角色/装备模型）；所有船员（你/阿岚/老轨/大副/老周/船长）共用同一套刚性分段骨骼与画风，不给主角色接自由布娃娃；3D 工具/绑带链节/手轮/指针只做刚性排布、旋转或状态绑定，不做软蒙皮/自由绳物理。详见 [美术与动作红线](docs/ART_DIRECTION.md) 与 [资产管线](docs/ASSET_PIPELINE.md)。
 - **舞台尺度**：基准船取 4350TEU 外贸集装箱船（约 215 m × 37 m × 19.5 m，吃水 13 m，约 25 人编制）。Demo 整船外形包围盒 215.65 m；第一人称驾驶台约 6.8 × 6.0 × 2.95 m，走廊约 1.7 × 8.0 × 2.45 m，宿舍约 4.2 × 4.1 × 2.35 m。**200 米的船，不需要 200 米的可走 3D——但整船要有一套统一的好模型。**
 - **尺度硬约束**：起居舱净高 ≥2.03 m、床 ≥198×80 cm、走廊净宽 ≥700 mm（双向 900 mm）、机舱走道 ≥600 mm 且净高 ≥2.1 m。第一人称眼高 1.6~1.7 m。
 
@@ -123,17 +124,17 @@ python -m http.server 8765 --bind 127.0.0.1
 | [概念图库](docs/assets/README.md) | 10 张概念图索引与各自在设计演进中的职责。 |
 | [原始 HTML 快照](docs/source/concept-spec.html) | 26.6 MB 单文件原始规格，图片已内嵌，可离线打开。 |
 | [美术方向与角色动作红线](docs/ART_DIRECTION.md) | 渔力全开 × 求救航空的合成口径、色板、整船/机舱统一规范、刚性骨骼限位与验收。 |
-| [Sculta Rattle 资产管线](docs/ASSET_PIPELINE.md) | 162 个 OBJ（含六名船员岗位装备与 33 件工位设备细节）如何由 MCP 建模/校验/进入 Demo，以及为何没有别的 DCC。 |
+| [Sculta Rattle 资产管线](docs/ASSET_PIPELINE.md) | 223 个 OBJ（含六名船员岗位装备与 126 件工位设备细节）如何由 MCP 建模/校验/进入 Demo，以及为何没有别的 DCC。 |
 | [Demo 说明](demo/README.md) | P0 H5 的运行方式、操作、功能、目录与当前边界。 |
 | [P0 Demo 验收记录](docs/DEMO_ACCEPTANCE.md) | 资产/骨骼/规则/浏览器点测证据与尚未验证项。 |
 | [开源调研日志](docs/RESEARCH_LOG.md) | 每次开发前检索 GitHub 的留痕：查了谁、读到什么、本项目采用/拒绝了什么。 |
-| [P0 横屏真实动作截图库](docs/assets/demo/) | 34 张实拍：标题、**驾驶台三名 3D 船员与名字/职位名牌**、**走廊老周/阿岚 3D 现场模型**、**六人同画风角色图鉴**、带职责链的警报卡、六岗位职责板、Sculta 3D 四工位、交接章/泡面/冲脸/汽笛 + 旋转提示 + 1080×1920 日志卡样张。 |
+| [P0 横屏真实动作截图库](docs/assets/demo/) | 42 张实拍：标题、**驾驶台三名 3D 船员与名字/职位名牌**、**走廊老周/阿岚 3D 现场模型**、**六人同画风角色图鉴**、带职责链的警报卡、六岗位职责板、Sculta 3D 七工位（绑扎/舵机/分离器/保养/交接桌/泡面桌/洗漱台）、汽笛 + 旋转提示 + 1080×1920 日志卡样张。 |
 
 ## 当前状态
 
 - [x] 完整理解并沉淀原始概念规格；
 - [x] 建立 GitHub 仓库与设计文档基线；
-- [x] 完成美术参考合成、色板与 197 个 Sculta Rattle 资产（全部闭合校验通过）；
+- [x] 完成美术参考合成、色板与 223 个 Sculta Rattle 资产（全部闭合校验通过）；
 - [x] 完成 P0 可玩 Demo v0.1（5 节拍 / 5 事件 / 四镜头 / 日志卡 / 六页验收）；
 - [x] **v0.2 横屏重做**：全界面按手机横屏重排、Stage 横屏镜头、58px 拇指区、pointer capture 长按、切屏/旋转自动暂停与清输入、移动端 DPR/阴影降档；
 - [x] **v0.2 内容扩充**：8 节拍 / 8 事件（新增如实交接、夜班洗脸/咖啡、最后一把豆芽）；最优全 A 考核 +6 / 结余 ¥7,280；全 B 考核 −6 / ¥5,120；日志卡完整记录 8 条取舍；
@@ -149,8 +150,9 @@ python -m http.server 8765 --bind 127.0.0.1
 - [x] **v1.1 其余三工位现场 NPC（纯 HTML 延续）**：应急舵机/油水分离器右侧地板站 **老轨（轮机长·授权旁站）**、护栏保养工具车右侧站 **老周（水手长·带班）**，与主场景同 `CrewActor` 画风/调色/头顶职责名牌；货箱绑扎保持老周+阿岚；新增 `work_steer_floor`/`work_steer_wall` 两件 Sculta 背景模型（全库 162），相机拉宽构图让 NPC 完整可见且不挡手轮/面板；`game.test` station 断言、`actions-smoke` 46/46、`browser-smoke` 44/44 通过；截图初态已更新。
 - [x] **v1.2 值班交接章 3D 工位**：`handover_stamp` 升级 `renderer:'3d'`；新增 16 件 `work_hand_*` Sculta 资产（值班舱壁/地面/侧窗金框、木质值班桌+抽屉柜、青绿桌面、书写垫、记录簿硬封+纸页、印泥盒+朱红印泥、铜章体+木柄、签字笔、铜台灯+奶油灯罩；全库 178 OBJ / 134,904 tris / 5,332,243 B，work3d 81）；`work3d.js` 新增斜置阅读板（tilt 0.72 rad）、纸页 CanvasTexture（填写记录/大副复核/虚线盖印位/朱红值班交接章印迹）与「按住铜章→拖到签名线中央→松手压实 0.26s」真实手势，`misses<=1` 评 good；现场阿岚（桌右·填写交接）+ 大副（桌左·甲板部·复核）头顶名牌，船长留主场景；`game.test` 3D 任务 5 项与 station 断言通过，`actions-smoke` 46/46（新增交接桌现场 NPC 与真实投影触摸盖章）、`browser-smoke` 44/44 通过；实拍 3 张。
 - [x] **v1.3 泡面注水 3D 工位**：`meal_pour` 升级为 Sculta 3D 生活区茶水桌工位（`renderer:'3d'`，19 件 `work_meal_*`：舱壁/地面/舷窗金框/木桌台面/置物架/瓷碗/保温壶/电热水壶/开口泡面杯+标签环/干面饼/水位盘/水柱/蒸汽）；全库 197 OBJ / 147,938 tris / 5,841,282 B，work3d 100；按住水壶提手注水 2.1s、松手停并计 `breaks`（`<=2` good）；个人休息无现场 NPC；`game.test` 3D 6 / 2D 2 与 `actions-smoke` 46/46（3D 按住完成 + crew 为空）、`browser-smoke` 44/44 通过；实拍 `p0-work-meal-*` 三张。
+- [x] **v1.4 冷水洗脸 3D 工位**：`wash_face` 升级 `renderer:'3d'`；新增 26 件 `work_wash_*` Sculta 资产（走廊舱壁/墙砖腰花/地面垫与地漏/黄铜镜框+CanvasTexture 镜面/置物架漱口杯洗手液/毛巾杆+条纹毛巾/`difference` 真中空陶瓷盥洗槽+托架排水口/加粗黄铜鹅颈龙头/红色冷水阀体+可旋转手轮/青绿管路/壁灯 + 水面/水柱/涟漪三件动态件；全库 223 OBJ / 163,802 tris / 6,447,533 B，work3d 126）；按住红色冷水阀 1.6s、松手停并计 `breaks`（`<=2` good）；镜面热雾随进度散开；夜间巡夜阿岚（值班水手·巡夜）现场名牌且主场景走廊仍只阿岚；`game.test` 3D 7 / 2D 1 与 `actions-smoke` 46/46、`browser-smoke` 44/44 通过；实拍 `p0-work-wash3d-*` 三张。
 - [ ] 确认 bilibilitoy 底座能力与仓库许可证；
 - [ ] 用户提供 bilibilitoy / TapTap 打包 CLI，做真机/平台打包与性能验收；
-- [ ] 用试玩反馈校准动作手感、8 张任务数量、15 分钟完整节奏、数值、P1 岸上卡片流与音效音量平衡；下一步给五工位 NPC 加岗位指向/交底/复核微动作与跨房间行走过渡，并把其余 2 个 2D 动作（冷水脸/离泊鸣笛）升级为 Sculta 3D 工位、纳入现场 NPC；之后再实现真正联机同步/远端玩家名牌与 iOS Safari 真机验收。
+- [ ] 用试玩反馈校准动作手感、8 张任务数量、15 分钟完整节奏、数值、P1 岸上卡片流与音效音量平衡；下一步给六工位 NPC 加岗位指向/交底/复核微动作与跨房间行走过渡，并把最后 1 个 2D 动作（离泊鸣笛）升级为 Sculta 3D 工位、纳入现场 NPC；之后再实现真正联机同步/远端玩家名牌与 iOS Safari 真机验收。
 
 > 许可证尚未确定；在添加许可证文件之前，默认保留全部权利。

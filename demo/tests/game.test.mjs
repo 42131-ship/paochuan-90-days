@@ -52,8 +52,9 @@ assert.equal(TASKS.emergency_steer.renderer, '3d', 'emergency steering uses Scul
 assert.equal(TASKS.separator_valve.renderer, '3d', 'purifier valve uses Sculta 3D wheel cabinet');
 assert.equal(TASKS.handover_stamp.renderer, '3d', 'handover log stamp uses Sculta 3D desk workstation');
 assert.equal(TASKS.meal_pour.renderer, '3d', 'noodle pour uses Sculta 3D meal table');
-assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 6);
-assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 2);
+assert.equal(TASKS.wash_face.renderer, '3d', 'cold-water wash uses Sculta 3D wash bay');
+assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 7);
+assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 1);
 
 // v0.7 role/duty registry: every named person has explicit duties + authority;
 // every task has a valid responsibility chain or is explicitly personal rest.
@@ -234,6 +235,7 @@ assert.equal(CREW_SCHEDULE.shift3.bosun.status, 'resting');
 assert.equal(CREW_SCHEDULE.shift3.ratedSeafarer.place, 'deck');
 assert.equal(CREW_SCHEDULE.shift3.chiefEngineer.station, 'separator');
 assert.deepEqual(rolesAt('night4', 'corridor'), ['ratedSeafarer']);
+assert.equal(CREW_SCHEDULE.night4.ratedSeafarer.station, 'wash');
 assert.equal(CREW_SCHEDULE.night4.bosun.status, 'resting');
 assert.deepEqual(rolesAt('night4', 'bridge'), ['captain', 'chiefMate']);
 assert.equal(CREW_SCHEDULE.night4.chiefEngineer.place, 'engine');

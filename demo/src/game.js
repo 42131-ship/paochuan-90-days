@@ -108,7 +108,7 @@ export const CREW_SCHEDULE = Object.freeze({
     chiefEngineer: { status: 'onWatch', place: 'engine', station: null, location: '机舱 · 夜班集控位', brief: '机舱夜班值守', task: '夜班机舱值守' },
     chiefMate: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 夜航值班位', brief: '驾驶台当班', task: '夜航值班，监督甲板巡视' },
     bosun: { status: 'resting', place: 'rest', station: null, location: '生活区 · 船员休息舱', brief: '休班休息', task: '休班休息；不安排夜班巡视' },
-    ratedSeafarer: { status: 'onWatch', place: 'corridor', station: null, location: '走廊 · 夜班巡视线', brief: '走廊夜班巡视', task: '夜班巡视，提醒当班实习生保持清醒' },
+    ratedSeafarer: { status: 'onWatch', place: 'corridor', station: 'wash', location: '走廊 · 夜班巡视线', brief: '盥洗区旁站巡视', task: '夜班巡视，在盥洗区旁提醒当班实习生保持清醒' },
     captain: { status: 'onWatch', place: 'bridge', station: null, location: '驾驶台 · 夜航指挥位', brief: '驾驶台指挥', task: '夜航值守，保持航向' },
   },
   dawn: {
@@ -264,7 +264,7 @@ export const TASKS = {
     },
   },
   wash_face: {
-    id: 'wash_face', action: 'hold', variant: 'wash',
+    id: 'wash_face', action: 'hold', variant: 'wash', renderer: '3d',
     workType: 'personal', department: '个人状态 · 非岗位', dispatcher: null, executor: 'intern', onSite: null, verifier: null,
     authority: '个人提神与状态调整，不计入岗位派工，不占岗位考核加分。',
     tag: '个人状态 · 夜班', title: '眼皮比船还沉', need: '按住冷水阀，洗把脸', alertLine: '眼皮开始打架——这是你自己的身体信号，去走廊尽头用冷水洗把脸。',

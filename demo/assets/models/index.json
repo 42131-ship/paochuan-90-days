@@ -2760,6 +2760,370 @@
       "vertices": 478,
       "triangles": 952,
       "bytes": 40738
+    },
+    {
+      "id": "work_wash_wall",
+      "group": "work3d",
+      "color": "engine_teal",
+      "file": "work_wash_wall.obj",
+      "dims": [
+        12.2,
+        0.3,
+        6.2
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 18020
+    },
+    {
+      "id": "work_wash_wall_trim",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_wash_wall_trim.obj",
+      "dims": [
+        12.2,
+        0.2,
+        2.04
+      ],
+      "vertices": 336,
+      "triangles": 664,
+      "bytes": 24099
+    },
+    {
+      "id": "work_wash_tile",
+      "group": "work3d",
+      "color": "container_cream",
+      "file": "work_wash_tile.obj",
+      "dims": [
+        3.96,
+        0.065,
+        1.6025
+      ],
+      "vertices": 53,
+      "triangles": 102,
+      "bytes": 3093
+    },
+    {
+      "id": "work_wash_tile_accent",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_wash_tile_accent.obj",
+      "dims": [
+        3.6,
+        0.065,
+        0.075
+      ],
+      "vertices": 88,
+      "triangles": 132,
+      "bytes": 5027
+    },
+    {
+      "id": "work_wash_floor",
+      "group": "work3d",
+      "color": "floor_slate",
+      "file": "work_wash_floor.obj",
+      "dims": [
+        12.0,
+        4.2,
+        0.143
+      ],
+      "vertices": 248,
+      "triangles": 452,
+      "bytes": 17505
+    },
+    {
+      "id": "work_wash_mat",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_wash_mat.obj",
+      "dims": [
+        1.9,
+        0.95,
+        0.034
+      ],
+      "vertices": 184,
+      "triangles": 364,
+      "bytes": 12895
+    },
+    {
+      "id": "work_wash_drain",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_wash_drain.obj",
+      "dims": [
+        0.46,
+        0.28,
+        0.041
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 6880
+    },
+    {
+      "id": "work_wash_mirror_frame",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_wash_mirror_frame.obj",
+      "dims": [
+        1.96,
+        0.135,
+        1.14
+      ],
+      "vertices": 916,
+      "triangles": 1832,
+      "bytes": 69802
+    },
+    {
+      "id": "work_wash_shelf",
+      "group": "work3d",
+      "color": "wood_warm",
+      "file": "work_wash_shelf.obj",
+      "dims": [
+        1.86,
+        0.32,
+        0.22
+      ],
+      "vertices": 340,
+      "triangles": 676,
+      "bytes": 24253
+    },
+    {
+      "id": "work_wash_cup",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_wash_cup.obj",
+      "dims": [
+        0.254,
+        0.254,
+        0.525
+      ],
+      "vertices": 392,
+      "triangles": 776,
+      "bytes": 28337
+    },
+    {
+      "id": "work_wash_soap",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_wash_soap.obj",
+      "dims": [
+        0.2,
+        0.2,
+        0.305
+      ],
+      "vertices": 239,
+      "triangles": 474,
+      "bytes": 16826
+    },
+    {
+      "id": "work_wash_towel_rail",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_wash_towel_rail.obj",
+      "dims": [
+        0.86,
+        0.145,
+        0.1
+      ],
+      "vertices": 430,
+      "triangles": 856,
+      "bytes": 34056
+    },
+    {
+      "id": "work_wash_towel",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_wash_towel.obj",
+      "dims": [
+        0.55,
+        0.14,
+        0.615
+      ],
+      "vertices": 248,
+      "triangles": 492,
+      "bytes": 18354
+    },
+    {
+      "id": "work_wash_towel_stripe",
+      "group": "work3d",
+      "color": "container_coral",
+      "file": "work_wash_towel_stripe.obj",
+      "dims": [
+        0.56,
+        0.082,
+        0.3125
+      ],
+      "vertices": 240,
+      "triangles": 472,
+      "bytes": 18059
+    },
+    {
+      "id": "work_wash_basin",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_wash_basin.obj",
+      "dims": [
+        2.12,
+        0.84,
+        0.44
+      ],
+      "vertices": 512,
+      "triangles": 1020,
+      "bytes": 37810
+    },
+    {
+      "id": "work_wash_basin_brackets",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_wash_basin_brackets.obj",
+      "dims": [
+        1.69,
+        0.5,
+        0.495
+      ],
+      "vertices": 520,
+      "triangles": 1076,
+      "bytes": 40420
+    },
+    {
+      "id": "work_wash_faucet",
+      "group": "work3d",
+      "color": "console_gold",
+      "file": "work_wash_faucet.obj",
+      "dims": [
+        0.34,
+        0.667,
+        0.545
+      ],
+      "vertices": 484,
+      "triangles": 964,
+      "bytes": 38657
+    },
+    {
+      "id": "work_wash_faucet_band",
+      "group": "work3d",
+      "color": "hull_red",
+      "file": "work_wash_faucet_band.obj",
+      "dims": [
+        0.18,
+        0.18,
+        0.04
+      ],
+      "vertices": 42,
+      "triangles": 80,
+      "bytes": 2563
+    },
+    {
+      "id": "work_wash_valve_body",
+      "group": "work3d",
+      "color": "hull_red",
+      "file": "work_wash_valve_body.obj",
+      "dims": [
+        0.3,
+        0.19,
+        0.3
+      ],
+      "vertices": 136,
+      "triangles": 268,
+      "bytes": 8714
+    },
+    {
+      "id": "work_wash_valve_wheel",
+      "group": "work3d",
+      "color": "hull_red",
+      "file": "work_wash_valve_wheel.obj",
+      "dims": [
+        0.61,
+        0.09,
+        0.61
+      ],
+      "vertices": 636,
+      "triangles": 1284,
+      "bytes": 53548
+    },
+    {
+      "id": "work_wash_valve_cap",
+      "group": "work3d",
+      "color": "cream",
+      "file": "work_wash_valve_cap.obj",
+      "dims": [
+        0.15,
+        0.1,
+        0.15
+      ],
+      "vertices": 142,
+      "triangles": 280,
+      "bytes": 11728
+    },
+    {
+      "id": "work_wash_pipes",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_wash_pipes.obj",
+      "dims": [
+        2.045,
+        0.2,
+        1.4
+      ],
+      "vertices": 296,
+      "triangles": 588,
+      "bytes": 22097
+    },
+    {
+      "id": "work_wash_lamp",
+      "group": "work3d",
+      "color": "warm_light",
+      "file": "work_wash_lamp.obj",
+      "dims": [
+        0.46,
+        0.34,
+        0.46
+      ],
+      "vertices": 530,
+      "triangles": 1056,
+      "bytes": 40664
+    },
+    {
+      "id": "work_wash_water",
+      "group": "work3d",
+      "color": "trim_teal",
+      "file": "work_wash_water.obj",
+      "dims": [
+        1.8,
+        0.5,
+        0.03
+      ],
+      "vertices": 120,
+      "triangles": 236,
+      "bytes": 8532
+    },
+    {
+      "id": "work_wash_stream",
+      "group": "work3d",
+      "color": "glass_clear",
+      "file": "work_wash_stream.obj",
+      "dims": [
+        0.056,
+        0.056,
+        0.36
+      ],
+      "vertices": 34,
+      "triangles": 64,
+      "bytes": 2108
+    },
+    {
+      "id": "work_wash_ripple",
+      "group": "work3d",
+      "color": "mint",
+      "file": "work_wash_ripple.obj",
+      "dims": [
+        0.364,
+        0.364,
+        0.044
+      ],
+      "vertices": 488,
+      "triangles": 976,
+      "bytes": 42204
     }
   ]
 }
