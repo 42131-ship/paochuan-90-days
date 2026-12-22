@@ -4,8 +4,11 @@
 
 - 项目的概念与设计基线来自根目录之外的原始规格 HTML 快照：[`docs/source/concept-spec.html`](docs/source/concept-spec.html)，可检索全文为 [`docs/spec/CONCEPT_SPEC.md`](docs/spec/CONCEPT_SPEC.md)。
 - 先读 [`docs/spec/DESIGN_BASELINE.md`](docs/spec/DESIGN_BASELINE.md) 再动手。实现不得默默改写四张总表、红线、数值口径；发现冲突或缺口记录到 [`docs/spec/OPEN_QUESTIONS.md`](docs/spec/OPEN_QUESTIONS.md)，再给出建议。
-- 当前阶段是概念与规格基线仓库，尚未选定代码技术栈，不要把任何引擎或服务端方案写成既定事实。
+- 当前阶段已从概念基线进入 **P0 H5 可玩 Demo**（无构建 ES Modules + vendored Three.js）；未来 Steam 加厚层的引擎/服务端方案仍不写成既定事实。
 - 文档默认使用简体中文；新增设计决策要说明来源章节、是否属于新增设定、影响哪些配置表。
+- **2026-12-22 已确认**：美术/人物/建模主参考锁定《渔力全开 How to Fish》×《求救航空 Mayday Airways》；整船外观、机舱与 P0 三空间统一为同一套 Sculta 风格资产；首版是手机竖屏 H5（bilibilitoy + TapTap，等用户后续给打包 CLI），P0 可玩范围仍为驾驶台/走廊/宿舍 + 压缩港口节拍，不扩成全船可走。
+- **Demo 入口**：[`demo/README.md`](demo/README.md)；验收证据 [`docs/DEMO_ACCEPTANCE.md`](docs/DEMO_ACCEPTANCE.md)；风格与骨骼红线 [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md)。
+- 修改 Demo 后至少跑 `node demo/tests/rig.test.mjs`、`node demo/tests/game.test.mjs`；涉及 DOM/渲染/场景再跑 `node demo/tests/browser-smoke.mjs`（需先起本地 HTTP 服务）。角色动作不得放开关节限位或给主角接自由布娃娃；保持 H5 相对路径、无外网请求、移动端竖屏优先。
 
 ## 建模与构建：统一使用 Sculta Rattle
 

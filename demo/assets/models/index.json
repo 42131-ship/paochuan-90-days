@@ -1,0 +1,1281 @@
+{
+  "generator": "Sculta Rattle",
+  "units": "metres",
+  "up": "Z in Sculta OBJ, converted to Y-up by runtime",
+  "models": [
+    {
+      "id": "char_head_skin",
+      "group": "character",
+      "color": "skin",
+      "file": "char_head_skin.obj",
+      "dims": [
+        0.8674,
+        0.805,
+        0.741
+      ],
+      "vertices": 783,
+      "triangles": 1562,
+      "bytes": 67421
+    },
+    {
+      "id": "char_head_hair",
+      "group": "character",
+      "color": "hair",
+      "file": "char_head_hair.obj",
+      "dims": [
+        0.8262,
+        0.7533,
+        0.5211
+      ],
+      "vertices": 694,
+      "triangles": 1384,
+      "bytes": 59740
+    },
+    {
+      "id": "char_head_eye_white",
+      "group": "character",
+      "color": "eye_white",
+      "file": "char_head_eye_white.obj",
+      "dims": [
+        0.4953,
+        0.0882,
+        0.2562
+      ],
+      "vertices": 532,
+      "triangles": 1056,
+      "bytes": 43346
+    },
+    {
+      "id": "char_head_eye_ink",
+      "group": "character",
+      "color": "ink",
+      "file": "char_head_eye_ink.obj",
+      "dims": [
+        0.4327,
+        0.0827,
+        0.4227
+      ],
+      "vertices": 562,
+      "triangles": 1104,
+      "bytes": 46313
+    },
+    {
+      "id": "char_head_eye_glint",
+      "group": "character",
+      "color": "eye_white",
+      "file": "char_head_eye_glint.obj",
+      "dims": [
+        0.326,
+        0.0209,
+        0.038
+      ],
+      "vertices": 124,
+      "triangles": 240,
+      "bytes": 8178
+    },
+    {
+      "id": "char_head_blush",
+      "group": "character",
+      "color": "blush",
+      "file": "char_head_blush.obj",
+      "dims": [
+        0.7495,
+        0.0425,
+        0.1054
+      ],
+      "vertices": 364,
+      "triangles": 720,
+      "bytes": 29274
+    },
+    {
+      "id": "char_cap",
+      "group": "character",
+      "color": "cream",
+      "file": "char_cap.obj",
+      "dims": [
+        0.735,
+        0.864,
+        0.404
+      ],
+      "vertices": 862,
+      "triangles": 1720,
+      "bytes": 73497
+    },
+    {
+      "id": "char_cap_band",
+      "group": "character",
+      "color": "shirt",
+      "file": "char_cap_band.obj",
+      "dims": [
+        0.734,
+        0.767,
+        0.107
+      ],
+      "vertices": 626,
+      "triangles": 1252,
+      "bytes": 52673
+    },
+    {
+      "id": "char_neck",
+      "group": "character",
+      "color": "skin",
+      "file": "char_neck.obj",
+      "dims": [
+        0.3,
+        0.3,
+        0.18
+      ],
+      "vertices": 50,
+      "triangles": 96,
+      "bytes": 3547
+    },
+    {
+      "id": "char_torso",
+      "group": "character",
+      "color": "overalls",
+      "file": "char_torso.obj",
+      "dims": [
+        0.5742,
+        0.435,
+        0.6032
+      ],
+      "vertices": 482,
+      "triangles": 960,
+      "bytes": 42355
+    },
+    {
+      "id": "char_shirt",
+      "group": "character",
+      "color": "shirt",
+      "file": "char_shirt.obj",
+      "dims": [
+        0.6198,
+        0.4589,
+        0.3278
+      ],
+      "vertices": 482,
+      "triangles": 960,
+      "bytes": 41966
+    },
+    {
+      "id": "char_bib",
+      "group": "character",
+      "color": "overalls",
+      "file": "char_bib.obj",
+      "dims": [
+        0.32,
+        0.08,
+        0.27
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 16757
+    },
+    {
+      "id": "char_torso_detail",
+      "group": "character",
+      "color": "accent",
+      "file": "char_torso_detail.obj",
+      "dims": [
+        0.23,
+        0.054,
+        0.2208
+      ],
+      "vertices": 494,
+      "triangles": 976,
+      "bytes": 39989
+    },
+    {
+      "id": "char_collar",
+      "group": "character",
+      "color": "accent",
+      "file": "char_collar.obj",
+      "dims": [
+        0.486,
+        0.486,
+        0.076
+      ],
+      "vertices": 512,
+      "triangles": 1024,
+      "bytes": 43678
+    },
+    {
+      "id": "char_upperarm",
+      "group": "character",
+      "color": "shirt",
+      "file": "char_upperarm.obj",
+      "dims": [
+        0.2688,
+        0.256,
+        0.3732
+      ],
+      "vertices": 261,
+      "triangles": 518,
+      "bytes": 22493
+    },
+    {
+      "id": "char_forearm",
+      "group": "character",
+      "color": "skin",
+      "file": "char_forearm.obj",
+      "dims": [
+        0.2346,
+        0.23,
+        0.4878
+      ],
+      "vertices": 478,
+      "triangles": 952,
+      "bytes": 41156
+    },
+    {
+      "id": "char_thigh",
+      "group": "character",
+      "color": "overalls",
+      "file": "char_thigh.obj",
+      "dims": [
+        0.3,
+        0.3,
+        0.538
+      ],
+      "vertices": 362,
+      "triangles": 720,
+      "bytes": 30819
+    },
+    {
+      "id": "char_shin",
+      "group": "character",
+      "color": "overalls",
+      "file": "char_shin.obj",
+      "dims": [
+        0.25,
+        0.25,
+        0.478
+      ],
+      "vertices": 406,
+      "triangles": 808,
+      "bytes": 35318
+    },
+    {
+      "id": "char_boot",
+      "group": "character",
+      "color": "boots",
+      "file": "char_boot.obj",
+      "dims": [
+        0.215,
+        0.369,
+        0.18
+      ],
+      "vertices": 167,
+      "triangles": 330,
+      "bytes": 13035
+    },
+    {
+      "id": "char_boot_cuff",
+      "group": "character",
+      "color": "accent",
+      "file": "char_boot_cuff.obj",
+      "dims": [
+        0.32,
+        0.32,
+        0.056
+      ],
+      "vertices": 288,
+      "triangles": 576,
+      "bytes": 24436
+    },
+    {
+      "id": "prop_cargo_crate",
+      "group": "character",
+      "color": "coral",
+      "file": "prop_cargo_crate.obj",
+      "dims": [
+        0.58,
+        0.44,
+        0.38
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 17087
+    },
+    {
+      "id": "prop_cargo_tape",
+      "group": "character",
+      "color": "cream",
+      "file": "prop_cargo_tape.obj",
+      "dims": [
+        0.595,
+        0.455,
+        0.395
+      ],
+      "vertices": 24,
+      "triangles": 44,
+      "bytes": 957
+    },
+    {
+      "id": "char_stage_floor",
+      "group": "character",
+      "color": "stage_mint",
+      "file": "char_stage_floor.obj",
+      "dims": [
+        7.2,
+        2.8,
+        0.26
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 17138
+    },
+    {
+      "id": "char_stage_stripe",
+      "group": "character",
+      "color": "cream",
+      "file": "char_stage_stripe.obj",
+      "dims": [
+        3.22,
+        2.3,
+        0.018
+      ],
+      "vertices": 32,
+      "triangles": 48,
+      "bytes": 1176
+    },
+    {
+      "id": "ship_hull_orange",
+      "group": "ship",
+      "color": "hull_orange",
+      "file": "ship_hull_orange.obj",
+      "dims": [
+        36.63,
+        215.65,
+        20.08
+      ],
+      "vertices": 1019,
+      "triangles": 2034,
+      "bytes": 82895
+    },
+    {
+      "id": "ship_bottom_red",
+      "group": "ship",
+      "color": "hull_red",
+      "file": "ship_bottom_red.obj",
+      "dims": [
+        37.0,
+        209.675,
+        8.14
+      ],
+      "vertices": 490,
+      "triangles": 976,
+      "bytes": 38463
+    },
+    {
+      "id": "ship_deck_cream",
+      "group": "ship",
+      "color": "cream",
+      "file": "ship_deck_cream.obj",
+      "dims": [
+        34.2,
+        201.56,
+        2.45
+      ],
+      "vertices": 428,
+      "triangles": 852,
+      "bytes": 32092
+    },
+    {
+      "id": "ship_superstructure_cream",
+      "group": "ship",
+      "color": "cream",
+      "file": "ship_superstructure_cream.obj",
+      "dims": [
+        34.2,
+        27.7,
+        19.95
+      ],
+      "vertices": 1464,
+      "triangles": 2924,
+      "bytes": 112283
+    },
+    {
+      "id": "ship_windows_glass",
+      "group": "ship",
+      "color": "glass_navy",
+      "file": "ship_windows_glass.obj",
+      "dims": [
+        28.59,
+        18.0,
+        11.175
+      ],
+      "vertices": 176,
+      "triangles": 264,
+      "bytes": 9229
+    },
+    {
+      "id": "ship_orange_caps",
+      "group": "ship",
+      "color": "hull_orange",
+      "file": "ship_orange_caps.obj",
+      "dims": [
+        34.9908,
+        21.8395,
+        16.0284
+      ],
+      "vertices": 1288,
+      "triangles": 2556,
+      "bytes": 102744
+    },
+    {
+      "id": "ship_trim_teal",
+      "group": "ship",
+      "color": "trim_teal",
+      "file": "ship_trim_teal.obj",
+      "dims": [
+        36.62,
+        176.0,
+        24.095
+      ],
+      "vertices": 776,
+      "triangles": 1516,
+      "bytes": 47094
+    },
+    {
+      "id": "ship_details_cream",
+      "group": "ship",
+      "color": "cream",
+      "file": "ship_details_cream.obj",
+      "dims": [
+        5.2,
+        158.75,
+        22.56
+      ],
+      "vertices": 403,
+      "triangles": 790,
+      "bytes": 30854
+    },
+    {
+      "id": "ship_container_teal",
+      "group": "ship",
+      "color": "container_teal",
+      "file": "ship_container_teal.obj",
+      "dims": [
+        27.21,
+        103.3,
+        10.57
+      ],
+      "vertices": 472,
+      "triangles": 708,
+      "bytes": 23802
+    },
+    {
+      "id": "ship_container_coral",
+      "group": "ship",
+      "color": "container_coral",
+      "file": "ship_container_coral.obj",
+      "dims": [
+        13.46,
+        103.3,
+        10.57
+      ],
+      "vertices": 296,
+      "triangles": 444,
+      "bytes": 14658
+    },
+    {
+      "id": "ship_container_yellow",
+      "group": "ship",
+      "color": "container_yellow",
+      "file": "ship_container_yellow.obj",
+      "dims": [
+        16.21,
+        103.3,
+        7.92
+      ],
+      "vertices": 312,
+      "triangles": 468,
+      "bytes": 15214
+    },
+    {
+      "id": "ship_container_blue",
+      "group": "ship",
+      "color": "container_blue",
+      "file": "ship_container_blue.obj",
+      "dims": [
+        21.71,
+        103.3,
+        7.92
+      ],
+      "vertices": 280,
+      "triangles": 420,
+      "bytes": 13853
+    },
+    {
+      "id": "ship_container_cream",
+      "group": "ship",
+      "color": "container_cream",
+      "file": "ship_container_cream.obj",
+      "dims": [
+        16.21,
+        103.3,
+        10.57
+      ],
+      "vertices": 336,
+      "triangles": 504,
+      "bytes": 16787
+    },
+    {
+      "id": "engine_floor_slate",
+      "group": "engine",
+      "color": "floor_slate",
+      "file": "engine_floor_slate.obj",
+      "dims": [
+        14.2,
+        18.2,
+        0.35
+      ],
+      "vertices": 8,
+      "triangles": 12,
+      "bytes": 224
+    },
+    {
+      "id": "engine_walls_cream",
+      "group": "engine",
+      "color": "cream",
+      "file": "engine_walls_cream.obj",
+      "dims": [
+        14.4,
+        18.4,
+        5.9
+      ],
+      "vertices": 62,
+      "triangles": 124,
+      "bytes": 2630
+    },
+    {
+      "id": "engine_trim_teal",
+      "group": "engine",
+      "color": "trim_teal",
+      "file": "engine_trim_teal.obj",
+      "dims": [
+        14.395,
+        18.095,
+        3.9
+      ],
+      "vertices": 56,
+      "triangles": 88,
+      "bytes": 2596
+    },
+    {
+      "id": "engine_main_teal",
+      "group": "engine",
+      "color": "engine_teal",
+      "file": "engine_main_teal.obj",
+      "dims": [
+        4.6,
+        9.0,
+        2.9
+      ],
+      "vertices": 376,
+      "triangles": 748,
+      "bytes": 29657
+    },
+    {
+      "id": "engine_heads_orange",
+      "group": "engine",
+      "color": "hull_orange",
+      "file": "engine_heads_orange.obj",
+      "dims": [
+        2.7,
+        8.95,
+        3.835
+      ],
+      "vertices": 1246,
+      "triangles": 2464,
+      "bytes": 99661
+    },
+    {
+      "id": "engine_steel_cream",
+      "group": "engine",
+      "color": "cream",
+      "file": "engine_steel_cream.obj",
+      "dims": [
+        4.48,
+        7.8,
+        2.25
+      ],
+      "vertices": 248,
+      "triangles": 452,
+      "bytes": 16600
+    },
+    {
+      "id": "engine_aux_cream",
+      "group": "engine",
+      "color": "cream",
+      "file": "engine_aux_cream.obj",
+      "dims": [
+        10.71,
+        9.86,
+        4.032
+      ],
+      "vertices": 577,
+      "triangles": 1138,
+      "bytes": 43758
+    },
+    {
+      "id": "engine_aux_orange",
+      "group": "engine",
+      "color": "container_coral",
+      "file": "engine_aux_orange.obj",
+      "dims": [
+        10.47,
+        3.47,
+        2.01
+      ],
+      "vertices": 284,
+      "triangles": 556,
+      "bytes": 20580
+    },
+    {
+      "id": "engine_pipes_yellow",
+      "group": "engine",
+      "color": "accent",
+      "file": "engine_pipes_yellow.obj",
+      "dims": [
+        13.6,
+        10.0,
+        5.495
+      ],
+      "vertices": 272,
+      "triangles": 544,
+      "bytes": 17987
+    },
+    {
+      "id": "engine_pipes_mint",
+      "group": "engine",
+      "color": "mint",
+      "file": "engine_pipes_mint.obj",
+      "dims": [
+        13.2,
+        16.5,
+        5.22
+      ],
+      "vertices": 473,
+      "triangles": 930,
+      "bytes": 34963
+    },
+    {
+      "id": "engine_console_teal",
+      "group": "engine",
+      "color": "trim_teal",
+      "file": "engine_console_teal.obj",
+      "dims": [
+        2.4,
+        1.3,
+        1.1865
+      ],
+      "vertices": 376,
+      "triangles": 748,
+      "bytes": 29777
+    },
+    {
+      "id": "engine_console_cream",
+      "group": "engine",
+      "color": "cream",
+      "file": "engine_console_cream.obj",
+      "dims": [
+        10.125,
+        1.151,
+        1.4068
+      ],
+      "vertices": 499,
+      "triangles": 990,
+      "bytes": 38994
+    },
+    {
+      "id": "engine_lights",
+      "group": "engine",
+      "color": "warm_light",
+      "file": "engine_lights.obj",
+      "dims": [
+        7.4,
+        0.4,
+        0.4
+      ],
+      "vertices": 546,
+      "triangles": 1080,
+      "bytes": 44651
+    },
+    {
+      "id": "bridge_floor",
+      "group": "bridge",
+      "color": "floor_slate",
+      "file": "bridge_floor.obj",
+      "dims": [
+        6.8,
+        6.0,
+        0.22
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12252
+    },
+    {
+      "id": "bridge_walls_cream",
+      "group": "bridge",
+      "color": "cream",
+      "file": "bridge_walls_cream.obj",
+      "dims": [
+        7.05,
+        6.25,
+        3.17
+      ],
+      "vertices": 330,
+      "triangles": 692,
+      "bytes": 20389
+    },
+    {
+      "id": "bridge_trim_teal",
+      "group": "bridge",
+      "color": "trim_teal",
+      "file": "bridge_trim_teal.obj",
+      "dims": [
+        6.6,
+        5.79,
+        2.7395
+      ],
+      "vertices": 248,
+      "triangles": 464,
+      "bytes": 16232
+    },
+    {
+      "id": "bridge_console_body",
+      "group": "bridge",
+      "color": "console_gold",
+      "file": "bridge_console_body.obj",
+      "dims": [
+        5.35,
+        0.9471,
+        1.0622
+      ],
+      "vertices": 796,
+      "triangles": 1588,
+      "bytes": 63518
+    },
+    {
+      "id": "bridge_dash_navy",
+      "group": "bridge",
+      "color": "dash_navy",
+      "file": "bridge_dash_navy.obj",
+      "dims": [
+        3.285,
+        0.5564,
+        0.7345
+      ],
+      "vertices": 392,
+      "triangles": 776,
+      "bytes": 31733
+    },
+    {
+      "id": "bridge_gauge_rims",
+      "group": "bridge",
+      "color": "hull_orange",
+      "file": "bridge_gauge_rims.obj",
+      "dims": [
+        1.93,
+        0.075,
+        0.37
+      ],
+      "vertices": 264,
+      "triangles": 512,
+      "bytes": 18283
+    },
+    {
+      "id": "bridge_gauge_faces",
+      "group": "bridge",
+      "color": "gauge_cream",
+      "file": "bridge_gauge_faces.obj",
+      "dims": [
+        1.86,
+        0.035,
+        0.3
+      ],
+      "vertices": 264,
+      "triangles": 512,
+      "bytes": 18355
+    },
+    {
+      "id": "bridge_gauge_ticks",
+      "group": "bridge",
+      "color": "dash_navy",
+      "file": "bridge_gauge_ticks.obj",
+      "dims": [
+        1.7901,
+        0.03,
+        0.074
+      ],
+      "vertices": 160,
+      "triangles": 240,
+      "bytes": 10495
+    },
+    {
+      "id": "bridge_needle",
+      "group": "bridge",
+      "color": "needle_orange",
+      "file": "bridge_needle.obj",
+      "dims": [
+        0.06,
+        0.033,
+        0.1625
+      ],
+      "vertices": 121,
+      "triangles": 238,
+      "bytes": 9915
+    },
+    {
+      "id": "bridge_wheel",
+      "group": "bridge",
+      "color": "hull_orange",
+      "file": "bridge_wheel.obj",
+      "dims": [
+        0.92,
+        0.8242,
+        0.1
+      ],
+      "vertices": 752,
+      "triangles": 1524,
+      "bytes": 62921
+    },
+    {
+      "id": "bridge_levers_orange",
+      "group": "bridge",
+      "color": "hull_orange",
+      "file": "bridge_levers_orange.obj",
+      "dims": [
+        3.109,
+        0.44,
+        0.79
+      ],
+      "vertices": 940,
+      "triangles": 1860,
+      "bytes": 74191
+    },
+    {
+      "id": "bridge_warning_lamp",
+      "group": "bridge",
+      "color": "lamp_orange",
+      "file": "bridge_warning_lamp.obj",
+      "dims": [
+        0.15,
+        0.15,
+        0.15
+      ],
+      "vertices": 266,
+      "triangles": 528,
+      "bytes": 20018
+    },
+    {
+      "id": "bridge_glass",
+      "group": "bridge",
+      "color": "glass_clear",
+      "file": "bridge_glass.obj",
+      "dims": [
+        6.2,
+        0.035,
+        1.65
+      ],
+      "vertices": 8,
+      "triangles": 12,
+      "bytes": 244
+    },
+    {
+      "id": "bridge_lights",
+      "group": "bridge",
+      "color": "warm_light",
+      "file": "bridge_lights.obj",
+      "dims": [
+        4.65,
+        1.755,
+        0.07
+      ],
+      "vertices": 672,
+      "triangles": 1328,
+      "bytes": 50659
+    },
+    {
+      "id": "corridor_floor",
+      "group": "corridor",
+      "color": "floor_slate",
+      "file": "corridor_floor.obj",
+      "dims": [
+        1.75,
+        8.1,
+        0.16
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12641
+    },
+    {
+      "id": "corridor_walls_cream",
+      "group": "corridor",
+      "color": "cream",
+      "file": "corridor_walls_cream.obj",
+      "dims": [
+        1.84,
+        8.24,
+        2.46
+      ],
+      "vertices": 120,
+      "triangles": 244,
+      "bytes": 8228
+    },
+    {
+      "id": "corridor_upper_mint",
+      "group": "corridor",
+      "color": "mint",
+      "file": "corridor_upper_mint.obj",
+      "dims": [
+        1.84,
+        8.0,
+        1.3
+      ],
+      "vertices": 16,
+      "triangles": 24,
+      "bytes": 599
+    },
+    {
+      "id": "corridor_runner_coral",
+      "group": "corridor",
+      "color": "container_coral",
+      "file": "corridor_runner_coral.obj",
+      "dims": [
+        0.62,
+        6.6,
+        0.025
+      ],
+      "vertices": 8,
+      "triangles": 12,
+      "bytes": 364
+    },
+    {
+      "id": "corridor_doors_coral",
+      "group": "corridor",
+      "color": "container_coral",
+      "file": "corridor_doors_coral.obj",
+      "dims": [
+        1.58,
+        6.54,
+        1.95
+      ],
+      "vertices": 504,
+      "triangles": 996,
+      "bytes": 38477
+    },
+    {
+      "id": "corridor_door_portholes_teal",
+      "group": "corridor",
+      "color": "trim_teal",
+      "file": "corridor_door_portholes_teal.obj",
+      "dims": [
+        1.43,
+        6.1491,
+        0.45
+      ],
+      "vertices": 968,
+      "triangles": 1936,
+      "bytes": 76628
+    },
+    {
+      "id": "corridor_porthole_glass",
+      "group": "corridor",
+      "color": "glass_navy",
+      "file": "corridor_porthole_glass.obj",
+      "dims": [
+        1.41,
+        6.055,
+        0.3
+      ],
+      "vertices": 158,
+      "triangles": 304,
+      "bytes": 11030
+    },
+    {
+      "id": "corridor_trim_teal",
+      "group": "corridor",
+      "color": "trim_teal",
+      "file": "corridor_trim_teal.obj",
+      "dims": [
+        1.62,
+        7.925,
+        1.345
+      ],
+      "vertices": 222,
+      "triangles": 412,
+      "bytes": 14444
+    },
+    {
+      "id": "corridor_pipes_mint",
+      "group": "corridor",
+      "color": "mint",
+      "file": "corridor_pipes_mint.obj",
+      "dims": [
+        1.25,
+        7.7,
+        0.13
+      ],
+      "vertices": 68,
+      "triangles": 128,
+      "bytes": 3984
+    },
+    {
+      "id": "corridor_stripes_orange",
+      "group": "corridor",
+      "color": "hull_orange",
+      "file": "corridor_stripes_orange.obj",
+      "dims": [
+        1.535,
+        7.9,
+        0.11
+      ],
+      "vertices": 16,
+      "triangles": 24,
+      "bytes": 559
+    },
+    {
+      "id": "corridor_lights",
+      "group": "corridor",
+      "color": "warm_light",
+      "file": "corridor_lights.obj",
+      "dims": [
+        0.48,
+        6.12,
+        0.055
+      ],
+      "vertices": 840,
+      "triangles": 1660,
+      "bytes": 64808
+    },
+    {
+      "id": "cabin_floor_wood",
+      "group": "cabin",
+      "color": "wood_warm",
+      "file": "cabin_floor_wood.obj",
+      "dims": [
+        4.2,
+        4.1,
+        0.16
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12665
+    },
+    {
+      "id": "cabin_walls_cream",
+      "group": "cabin",
+      "color": "cream",
+      "file": "cabin_walls_cream.obj",
+      "dims": [
+        4.64,
+        4.54,
+        2.51
+      ],
+      "vertices": 200,
+      "triangles": 380,
+      "bytes": 13726
+    },
+    {
+      "id": "cabin_bed_teal",
+      "group": "cabin",
+      "color": "trim_teal",
+      "file": "cabin_bed_teal.obj",
+      "dims": [
+        0.98,
+        2.18,
+        1.165
+      ],
+      "vertices": 518,
+      "triangles": 1028,
+      "bytes": 39332
+    },
+    {
+      "id": "cabin_bedding_cream",
+      "group": "cabin",
+      "color": "cream",
+      "file": "cabin_bedding_cream.obj",
+      "dims": [
+        0.86,
+        1.98,
+        0.4052
+      ],
+      "vertices": 477,
+      "triangles": 950,
+      "bytes": 37199
+    },
+    {
+      "id": "cabin_blanket_coral",
+      "group": "cabin",
+      "color": "container_coral",
+      "file": "cabin_blanket_coral.obj",
+      "dims": [
+        0.88,
+        1.25,
+        0.16
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12807
+    },
+    {
+      "id": "cabin_desk_wood",
+      "group": "cabin",
+      "color": "wood_warm",
+      "file": "cabin_desk_wood.obj",
+      "dims": [
+        1.38,
+        0.68,
+        0.12
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12417
+    },
+    {
+      "id": "cabin_desk_teal",
+      "group": "cabin",
+      "color": "trim_teal",
+      "file": "cabin_desk_teal.obj",
+      "dims": [
+        1.275,
+        0.61,
+        0.78
+      ],
+      "vertices": 184,
+      "triangles": 356,
+      "bytes": 12979
+    },
+    {
+      "id": "cabin_porthole_glass",
+      "group": "cabin",
+      "color": "glass_navy",
+      "file": "cabin_porthole_glass.obj",
+      "dims": [
+        0.96,
+        0.04,
+        0.96
+      ],
+      "vertices": 66,
+      "triangles": 128,
+      "bytes": 4231
+    },
+    {
+      "id": "cabin_porthole_orange",
+      "group": "cabin",
+      "color": "hull_orange",
+      "file": "cabin_porthole_orange.obj",
+      "dims": [
+        1.315,
+        0.187,
+        1.19
+      ],
+      "vertices": 699,
+      "triangles": 1390,
+      "bytes": 55204
+    },
+    {
+      "id": "cabin_pot_coral",
+      "group": "cabin",
+      "color": "container_coral",
+      "file": "cabin_pot_coral.obj",
+      "dims": [
+        1.305,
+        0.4733,
+        0.4162
+      ],
+      "vertices": 314,
+      "triangles": 616,
+      "bytes": 23986
+    },
+    {
+      "id": "cabin_photo_cream",
+      "group": "cabin",
+      "color": "photo_gold",
+      "file": "cabin_photo_cream.obj",
+      "dims": [
+        0.913,
+        0.4126,
+        0.2907
+      ],
+      "vertices": 82,
+      "triangles": 156,
+      "bytes": 5127
+    },
+    {
+      "id": "cabin_sprouts_green",
+      "group": "cabin",
+      "color": "sprout_green",
+      "file": "cabin_sprouts_green.obj",
+      "dims": [
+        0.2,
+        0.16,
+        0.1557
+      ],
+      "vertices": 590,
+      "triangles": 1160,
+      "bytes": 44518
+    },
+    {
+      "id": "cabin_poster_yellow",
+      "group": "cabin",
+      "color": "accent",
+      "file": "cabin_poster_yellow.obj",
+      "dims": [
+        0.62,
+        0.0515,
+        0.72
+      ],
+      "vertices": 193,
+      "triangles": 382,
+      "bytes": 14604
+    },
+    {
+      "id": "cabin_poster_teal",
+      "group": "cabin",
+      "color": "trim_teal",
+      "file": "cabin_poster_teal.obj",
+      "dims": [
+        0.5304,
+        0.0312,
+        0.26
+      ],
+      "vertices": 266,
+      "triangles": 528,
+      "bytes": 19972
+    },
+    {
+      "id": "cabin_rug_mint",
+      "group": "cabin",
+      "color": "mint",
+      "file": "cabin_rug_mint.obj",
+      "dims": [
+        1.4,
+        1.1,
+        0.035
+      ],
+      "vertices": 8,
+      "triangles": 12,
+      "bytes": 552
+    },
+    {
+      "id": "cabin_light",
+      "group": "cabin",
+      "color": "warm_light",
+      "file": "cabin_light.obj",
+      "dims": [
+        0.7,
+        0.4,
+        0.06
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12948
+    }
+  ]
+}

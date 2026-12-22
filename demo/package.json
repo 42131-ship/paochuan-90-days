@@ -1,0 +1,11 @@
+{
+  "name": "paochuan-90-days-p0-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "跑船90天 P0 手机竖屏 H5 垂直切片（无构建依赖，Three.js + Sculta Rattle OBJ）",
+  "scripts": {
+    "test": "node tests/rig.test.mjs && node tests/game.test.mjs",
+    "serve": "python -m http.server 8765 --bind 127.0.0.1"
+  }
+}

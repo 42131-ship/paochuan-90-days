@@ -1,0 +1,707 @@
+#!/usr/bin/env python3
+"""Build every 3D game asset through the local Sculta Rattle MCP server.
+
+The only geometry producer in this pipeline is Sculta Rattle:
+  * `sculta_compose` performs every union/array/transform and writes OBJ.
+  * `sculta_inspect` validates each mesh before it is copied into the demo.
+
+Run with the Sculta virtual environment:
+  D:\\tools\\sculta-rattle\\.venv\\Scripts\\python.exe tools\\build_sculta_assets.py
+Optional:
+  --only char_,ship_      only rebuild assets whose id starts with one prefix
+  --force                 ignore cache and regenerate
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import math
+import os
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK_DIR = Path(os.environ.get("SCULTA_WORK", r"D:\tools\sculta-rattle\models"))
+DEST_DIR = ROOT / "demo" / "assets" / "models"
+CACHE_FILE = WORK_DIR / ".sculta_p0_demo_cache.json"
+SERVER = Path(os.environ.get("SCULTA_MCP", r"D:\tools\sculta-rattle\tools\sculta_mcp.py"))
+PYTHON = Path(os.environ.get("SCULTA_PYTHON", r"D:\tools\sculta-rattle\.venv\Scripts\python.exe"))
+SPEC_VERSION = 7
+
+
+def S(shape, dims, t=(0, 0, 0), *, scale=None, rot=None, seg=None, copies=None,
+      pitch=None, op="union"):
+    step = {
+        "op": op,
+        "shape": shape,
+        "dimensions": list(dims),
+        "translate": list(t),
+    }
+    if scale is not None:
+        step["scale"] = list(scale)
+    if rot is not None:
+        step["rotate_deg"] = list(rot)
+    if seg is not None:
+        step["segments"] = seg
+    if copies is not None:
+        step["copies"] = copies
+    if pitch is not None:
+        step["pitch"] = list(pitch)
+    return step
+
+
+def C(shape, dims, t=(0, 0, 0), *, n=1, pitch=None, **kw):
+    """Linear array helper: first copy at t, then (n-1) copies at pitch steps."""
+    if n == 1:
+        return S(shape, dims, t, **kw)
+    return S(shape, dims, t, copies=n, pitch=pitch, **kw)
+
+
+def chain(base, *others):
+    base = dict(base)
+    base["op"] = "base"
+    out = []
+    if base.get("copies", 1) > 1:
+        # Sculta requires the base to be a single solid. Split a linear-array
+        # base into one single base plus a union array for the remaining copies.
+        n = base.pop("copies")
+        pitch = base.pop("pitch", None)
+        if pitch is None:
+            raise ValueError("array base needs an explicit linear pitch")
+        first = dict(base)
+        out.append(first)
+        rest = dict(base)
+        rest["op"] = "union"
+        rest["copies"] = n - 1
+        rest["pitch"] = pitch
+        rest["translate"] = [base["translate"][i] + pitch[i] for i in range(3)]
+        out.append(rest)
+    else:
+        out.append(base)
+    for s in others:
+        x = dict(s)
+        x["op"] = x.get("op", "union")
+        out.append(x)
+    return out
+
+
+def asset(name, group, color, steps, *, expect=None, note=""):
+    return {"name": name, "group": group, "color": color, "steps": steps,
+            "expect": expect, "note": note}
+
+
+# ---------------------------------------------------------------------------
+# Character: rigid segmented chibi crew member ("阿岚", 2 heads+ body, Q style).
+# Each part is authored around its own joint pivot so the engine rig can use
+# explicit joint limits and rigid parenting instead of deformable skinning.
+# Sculta uses Z up, +Y forward, +X right. All values are metres.
+# ---------------------------------------------------------------------------
+CHAR = [
+    asset("char_head_skin", "character", "skin", chain(
+        S("sphere", [0.39], (0, 0, 0.33), scale=(1.04, 0.94, 0.95), seg=32),
+        S("sphere", [0.085], (-0.398, 0.0, 0.32), scale=(0.42, 0.75, 1.0), seg=16),
+        S("sphere", [0.085], (0.398, 0.0, 0.32), scale=(0.42, 0.75, 1.0), seg=16),
+        S("sphere", [0.058], (0, 0.37, 0.29), scale=(1.0, 1.18, 0.86), seg=16),
+    ), expect=([0.83, 0.77, 0.74], 0.08)),
+    asset("char_head_hair", "character", "hair", chain(
+        S("sphere", [0.405], (0, -0.03, 0.46), scale=(1.02, 0.93, 0.62), seg=32),
+        S("sphere", [0.08], (-0.35, 0.02, 0.29), scale=(0.72, 1.0, 1.25), seg=16),
+        S("sphere", [0.08], (0.35, 0.02, 0.29), scale=(0.72, 1.0, 1.25), seg=16),
+    )),
+    asset("char_head_eye_white", "character", "eye_white", chain(
+        S("sphere", [0.105], (-0.15, 0.338, 0.39), scale=(0.93, 0.42, 1.22), seg=24),
+        S("sphere", [0.105], (0.15, 0.338, 0.39), scale=(0.93, 0.42, 1.22), seg=24),
+    )),
+    asset("char_head_eye_ink", "character", "ink", chain(
+        S("sphere", [0.056], (-0.145, 0.375, 0.39), scale=(0.82, 0.45, 1.22), seg=20),
+        S("sphere", [0.056], (0.145, 0.375, 0.39), scale=(0.82, 0.45, 1.22), seg=20),
+        S("sphere", [0.05], (0, 0.36, 0.175), scale=(1.9, 0.35, 0.55), seg=20),
+        S("box", [0.12, 0.035, 0.028], (-0.155, 0.335, 0.548), rot=(0, -8, 0)),
+        S("box", [0.12, 0.035, 0.028], (0.155, 0.335, 0.548), rot=(0, 8, 0)),
+    )),
+    asset("char_head_eye_glint", "character", "eye_white", chain(
+        S("sphere", [0.019], (-0.128, 0.401, 0.415), scale=(1.0, 0.55, 1.0), seg=12),
+        S("sphere", [0.019], (0.160, 0.401, 0.415), scale=(1.0, 0.55, 1.0), seg=12),
+    )),
+    asset("char_head_blush", "character", "blush", chain(
+        S("sphere", [0.085], (-0.26, 0.299, 0.25), scale=(1.35, 0.25, 0.62), seg=20),
+        S("sphere", [0.085], (0.26, 0.299, 0.25), scale=(1.35, 0.25, 0.62), seg=20),
+    )),
+    asset("char_cap", "character", "cream", chain(
+        S("cylinder", [0.34, 0.14], (0, 0, 0.61), seg=32),
+        S("sphere", [0.35], (0, 0, 0.665), scale=(1.05, 0.97, 0.52), seg=32),
+        S("sphere", [0.30], (0, 0.29, 0.575), scale=(1.05, 0.78, 0.16), seg=24),
+        S("sphere", [0.045], (0, 0, 0.842), seg=16),
+    )),
+    asset("char_cap_band", "character", "shirt", chain(
+        S("torus", [0.335, 0.032], (0, 0, 0.605), seg=32),
+        S("sphere", [0.045], (0, 0.355, 0.635), seg=16),
+    )),
+    asset("char_neck", "character", "skin", chain(
+        S("cylinder", [0.15, 0.18], (0, 0, 0.55), seg=24),
+    )),
+    # All torso pieces are authored in torsoPivot space (hips + 0.02 m).
+    asset("char_torso", "character", "overalls", chain(
+        S("sphere", [0.29], (0, 0, 0.285), scale=(0.99, 0.75, 1.04), seg=32),
+    )),
+    asset("char_shirt", "character", "shirt", chain(
+        S("sphere", [0.298], (0, 0, 0.44), scale=(1.04, 0.77, 0.55), seg=32),
+    )),
+    asset("char_bib", "character", "overalls", chain(
+        S("round_box", [0.32, 0.08, 0.27, 0.035], (0, 0.228, 0.40), seg=24),
+    )),
+    asset("char_torso_detail", "character", "accent", chain(
+        S("sphere", [0.068], (0, 0.268, 0.34), scale=(1.2, 0.22, 0.82), seg=24),
+        S("sphere", [0.027], (-0.088, 0.266, 0.478), seg=16),
+        S("sphere", [0.027], (0.088, 0.266, 0.478), seg=16),
+    )),
+    asset("char_collar", "character", "accent", chain(
+        S("torus", [0.205, 0.038], (0, 0, 0.585), seg=32),
+    )),
+    asset("char_upperarm", "character", "shirt", chain(
+        S("sphere", [0.128], (0, 0, -0.012), scale=(1.05, 1.0, 0.9), seg=24),
+        S("cylinder", [0.11, 0.27], (0, 0, -0.135), seg=24),
+    )),
+    asset("char_forearm", "character", "skin", chain(
+        S("sphere", [0.112], (0, 0, -0.025), seg=24),
+        S("cylinder", [0.098, 0.25], (0, 0, -0.15), seg=24),
+        S("sphere", [0.115], (0, 0, -0.295), scale=(1.02, 1.0, 0.92), seg=24),
+        S("sphere", [0.045], (0.065, 0.055, -0.30), seg=16),
+    )),
+    asset("char_thigh", "character", "overalls", chain(
+        S("sphere", [0.15], (0, 0, -0.01), seg=24),
+        S("cylinder", [0.14, 0.27], (0, 0, -0.14), seg=24),
+        S("sphere", [0.128], (0, 0, -0.27), seg=24),
+    )),
+    asset("char_shin", "character", "overalls", chain(
+        S("sphere", [0.125], (0, 0, -0.01), seg=24),
+        S("cylinder", [0.115, 0.25], (0, 0, -0.135), seg=24),
+        S("sphere", [0.12], (0, 0, -0.255), scale=(1.02, 1.0, 0.9), seg=24),
+    )),
+    asset("char_boot", "character", "boots", chain(
+        S("box", [0.215, 0.30, 0.16], (0, 0.055, -0.11)),
+        S("sphere", [0.12], (0, 0.16, -0.10), scale=(0.88, 0.95, 0.75), seg=24),
+    )),
+    asset("char_boot_cuff", "character", "accent", chain(
+        S("torus", [0.132, 0.028], (0, 0, -0.02), seg=24),
+    )),
+    asset("prop_cargo_crate", "character", "coral", chain(
+        S("round_box", [0.58, 0.44, 0.38, 0.06], (0, 0, 0), seg=24),
+    )),
+    asset("prop_cargo_tape", "character", "cream", chain(
+        S("box", [0.14, 0.455, 0.395], (0, 0, 0)),
+        S("box", [0.595, 0.10, 0.395], (0, 0, 0)),
+    )),
+    asset("char_stage_floor", "character", "stage_mint", chain(
+        S("round_box", [7.2, 2.8, 0.26, 0.12], (0, 0, -0.13), seg=24),
+    )),
+    asset("char_stage_stripe", "character", "cream", chain(
+        C("box", [0.22, 2.3, 0.018], (-1.5, 0, 0.009), n=4, pitch=[1.0, 0, 0]),
+    )),
+]
+
+
+# ---------------------------------------------------------------------------
+# Whole ship exterior: stylised 215 m container ship, one coherent toy-like
+# design language (warm orange hull, cream house, teal trim, pastel containers).
+# +Y is bow, Z is up; x/y/z are metres.
+# ---------------------------------------------------------------------------
+def container_row(x, tier, start_bay, count):
+    z = 11.88 + 2.65 * tier
+    y = -34 + 13.0 * start_bay
+    return C("box", [2.46, 12.3, 2.62], (x, y, z), n=count, pitch=[0, 13.0, 0])
+
+
+SHIP = [
+    asset("ship_hull_orange", "ship", "hull_orange", chain(
+        S("round_box", [36.4, 186.0, 16.0, 4.2], (0, -10, 1.5), seg=24),
+        S("sphere", [18.5], (0, 80, 1.1), scale=(0.99, 1.55, 0.54), seg=32),
+        S("sphere", [18.5], (0, -96.8, 1.2), scale=(0.99, 0.55, 0.54), seg=32),
+    ), expect=([36.8, 216.0, 19.7], 2.0), note="215m-class stylised hull"),
+    asset("ship_bottom_red", "ship", "hull_red", chain(
+        S("round_box", [36.85, 182.0, 4.7, 2.0], (0, -10, -3.4), seg=24),
+        S("sphere", [18.5], (0, 80, -3.9), scale=(1.0, 1.55, 0.22), seg=24),
+    )),
+    asset("ship_deck_cream", "ship", "cream", chain(
+        S("round_box", [34.2, 176.0, 1.1, 0.5], (0, -8, 10.0), seg=20),
+        S("sphere", [18.0], (0, 80, 11.0), scale=(0.92, 1.42, 0.05), seg=24),
+    )),
+    asset("ship_superstructure_cream", "ship", "cream", chain(
+        S("round_box", [27.0, 25.0, 7.3, 2.1], (0, -55, 14.2), seg=24),
+        S("round_box", [24.0, 21.0, 4.8, 1.6], (0, -56.5, 20.2), seg=24),
+        S("round_box", [28.5, 12.5, 3.5, 1.4], (0, -54.5, 24.1), seg=24),
+        S("round_box", [26.5, 10.5, 0.9, 0.38], (0, -55, 26.15), seg=24),
+        S("round_box", [4.6, 9.5, 2.0, 0.9], (-14.8, -54.5, 23.85), seg=24),
+        S("round_box", [4.6, 9.5, 2.0, 0.9], (14.8, -54.5, 23.85), seg=24),
+        S("round_box", [7.2, 6.4, 8.0, 1.5], (0, -67, 26.5), seg=24),
+    )),
+    asset("ship_windows_glass", "ship", "glass_navy", chain(
+        C("box", [3.4, 0.35, 1.55], (-9, -48.15, 24.0), n=4, pitch=[6, 0, 0]),
+        C("box", [0.35, 3.3, 1.55], (14.12, -58.3, 24.0), n=2, pitch=[0, 5.2, 0]),
+        C("box", [0.35, 3.3, 1.55], (-14.12, -58.3, 24.0), n=2, pitch=[0, 5.2, 0]),
+        C("box", [0.3, 1.5, 1.2], (13.55, -64, 14.2), n=4, pitch=[0, 5.5, 0]),
+        C("box", [0.3, 1.5, 1.2], (-13.55, -64, 14.2), n=4, pitch=[0, 5.5, 0]),
+        C("box", [0.3, 1.3, 1.05], (12.12, -61.5, 20.4), n=3, pitch=[0, 6.0, 0]),
+        C("box", [0.3, 1.3, 1.05], (-12.12, -61.5, 20.4), n=3, pitch=[0, 6.0, 0]),
+    )),
+    asset("ship_orange_caps", "ship", "hull_orange", chain(
+        S("round_box", [7.85, 7.05, 2.3, 1.0], (0, -67, 31.0), seg=24),
+        S("sphere", [2.17], (16.15, -61.2, 17.25), scale=(0.62, 1.85, 0.52), seg=24),
+        S("sphere", [2.17], (16.15, -52.7, 17.25), scale=(0.62, 1.85, 0.52), seg=24),
+        S("sphere", [2.17], (-16.15, -61.2, 17.25), scale=(0.62, 1.85, 0.52), seg=24),
+        S("sphere", [2.17], (-16.15, -52.7, 17.25), scale=(0.62, 1.85, 0.52), seg=24),
+    )),
+    asset("ship_trim_teal", "ship", "trim_teal", chain(
+        S("box", [0.18, 176.0, 0.55], (18.22, -8, 8.4)),
+        S("box", [0.18, 176.0, 0.55], (-18.22, -8, 8.4)),
+        S("round_box", [7.38, 6.58, 1.1, 0.5], (0, -67, 28.9), seg=20),
+        S("box", [0.14, 170.0, 0.25], (17.15, -7, 11.85)),
+        S("box", [0.14, 170.0, 0.25], (-17.15, -7, 11.85)),
+        C("box", [0.16, 0.16, 1.45], (17.15, -94, 11.22), n=18, pitch=[0, 10, 0]),
+        C("box", [0.16, 0.16, 1.45], (-17.15, -94, 11.22), n=18, pitch=[0, 10, 0]),
+        S("box", [4.9, 0.28, 0.28], (0, -55, 31.3)),
+        S("box", [2.7, 0.55, 0.34], (0, -55, 32.05)),
+    )),
+    asset("ship_details_cream", "ship", "cream", chain(
+        S("cylinder", [0.22, 6.4], (0, -55, 29.75), seg=16),
+        S("box", [5.2, 0.24, 0.24], (0, -55, 31.25)),
+        S("sphere", [0.55], (0, -55, 33.8), scale=(1.0, 1.0, 0.7), seg=20),
+        S("cylinder", [1.05, 1.45], (0, 90, 12.35), seg=24),
+        S("cylinder", [0.16, 4.2], (0, 103, 14.3), seg=16),
+        S("sphere", [0.20], (0, 103, 16.4), seg=16),
+    )),
+    asset("ship_container_teal", "ship", "container_teal", chain(
+        container_row(-11.0, 0, 0, 8), container_row(-11.0, 1, 0, 8), container_row(-11.0, 2, 0, 5),
+        container_row(0.0, 0, 0, 8), container_row(0.0, 1, 0, 8), container_row(0.0, 2, 0, 8), container_row(0.0, 3, 4, 2),
+        container_row(13.75, 0, 0, 8), container_row(13.75, 1, 0, 4),
+    )),
+    asset("ship_container_coral", "ship", "container_coral", chain(
+        container_row(-8.25, 0, 0, 8), container_row(-8.25, 1, 0, 6), container_row(-8.25, 2, 1, 3), container_row(-8.25, 3, 2, 1),
+        container_row(2.75, 0, 0, 8), container_row(2.75, 1, 0, 8), container_row(2.75, 2, 3, 3),
+    )),
+    asset("ship_container_yellow", "ship", "container_yellow", chain(
+        container_row(-5.5, 0, 0, 8), container_row(-5.5, 1, 0, 8), container_row(-5.5, 2, 2, 5),
+        container_row(8.25, 0, 0, 8), container_row(8.25, 1, 1, 7), container_row(8.25, 2, 0, 3),
+    )),
+    asset("ship_container_blue", "ship", "container_blue", chain(
+        container_row(-13.75, 0, 0, 8), container_row(-13.75, 1, 1, 6), container_row(-13.75, 2, 3, 2),
+        container_row(5.5, 0, 0, 8), container_row(5.5, 1, 1, 7), container_row(5.5, 2, 0, 4),
+    )),
+    asset("ship_container_cream", "ship", "container_cream", chain(
+        container_row(-2.75, 0, 0, 8), container_row(-2.75, 1, 0, 8), container_row(-2.75, 2, 0, 8), container_row(-2.75, 3, 1, 3),
+        container_row(11.0, 0, 0, 8), container_row(11.0, 1, 0, 5), container_row(11.0, 2, 1, 2),
+    )),
+]
+
+
+# ---------------------------------------------------------------------------
+# Engine room: open cutaway diorama for the P0 model gallery. Same metres,
+# same cream/teal/orange/yellow family as the exterior and the bridge.
+# ---------------------------------------------------------------------------
+ENGINE = [
+    asset("engine_floor_slate", "engine", "floor_slate", chain(
+        S("box", [14.2, 18.2, 0.35], (0, 0, -0.175)),
+    )),
+    asset("engine_walls_cream", "engine", "cream", chain(
+        S("box", [14.2, 0.4, 5.9], (0, -9.0, 2.95)),
+        S("box", [0.4, 18.0, 5.9], (-7.0, 0, 2.95)),
+        S("box", [0.4, 18.0, 2.0], (7.0, 0, 1.0)),
+        S("box", [14.2, 0.4, 1.2], (0, 9.0, 0.6)),
+        C("box", [14.2, 0.45, 0.45], (0, -6.0, 5.65), n=3, pitch=[0, 5.0, 0]),
+    )),
+    asset("engine_trim_teal", "engine", "trim_teal", chain(
+        S("box", [14.0, 0.55, 1.0], (0, -8.82, 0.55)),
+        S("box", [0.55, 18.0, 1.0], (-6.82, 0, 0.55)),
+        S("box", [0.6, 18.0, 0.28], (7.0, 0, 2.0)),
+        C("box", [2.2, 0.14, 1.8], (-4.5, -8.75, 3.05), n=4, pitch=[3.0, 0, 0]),
+    )),
+    asset("engine_main_teal", "engine", "engine_teal", chain(
+        S("round_box", [4.2, 8.8, 2.9, 0.9], (0, 0, 1.65), seg=24),
+        S("round_box", [4.6, 9.0, 0.5, 0.22], (0, 0, 0.45), seg=20),
+    )),
+    asset("engine_heads_orange", "engine", "hull_orange", chain(
+        C("cylinder", [0.58, 1.15], (0, -3.25, 3.62), n=6, pitch=[0, 1.3, 0], seg=24),
+        C("sphere", [0.30], (0, -3.25, 4.25), n=6, pitch=[0, 1.3, 0], scale=(1.2, 1.2, 0.45), seg=20),
+        S("cylinder", [1.35, 0.55], (0, -4.62, 1.9), rot=(90, 0, 0), seg=32),
+        S("cylinder", [0.52, 0.68], (0, -4.78, 1.9), rot=(90, 0, 0), seg=24),
+    )),
+    asset("engine_steel_cream", "engine", "cream", chain(
+        S("round_box", [3.6, 7.8, 0.55, 0.25], (0, 0, 3.05), seg=20),
+        C("box", [0.16, 1.15, 0.95], (2.16, -2.85, 1.55), n=5, pitch=[0, 1.45, 0]),
+        C("box", [0.16, 1.15, 0.95], (-2.16, -2.85, 1.55), n=5, pitch=[0, 1.45, 0]),
+    )),
+    asset("engine_aux_cream", "engine", "cream", chain(
+        S("round_box", [2.3, 3.2, 1.75, 0.55], (-4.25, 3.1, 1.1), seg=24),
+        S("cylinder", [0.95, 3.6], (4.2, 4.1, 1.8), seg=28),
+        S("sphere", [0.96], (4.2, 4.1, 3.6), scale=(1.0, 1.0, 0.45), seg=28),
+        C("cylinder", [0.65, 2.4], (-4.9, -3.6, 1.25), n=2, pitch=[0, 0, 1.45], rot=(90, 0, 0), seg=24),
+    )),
+    asset("engine_aux_orange", "engine", "container_coral", chain(
+        S("round_box", [2.0, 2.9, 0.4, 0.18], (-4.25, 3.1, 2.03), seg=20),
+        S("cylinder", [1.02, 0.34], (4.2, 4.1, 2.65), seg=28),
+        S("cylinder", [1.02, 0.28], (4.2, 4.1, 0.95), seg=28),
+    )),
+    asset("engine_pipes_yellow", "engine", "accent", chain(
+        S("cylinder", [0.24, 8.8], (1.45, -0.1, 3.75), rot=(90, 0, 0), seg=20),
+        S("cylinder", [0.18, 8.0], (-1.45, -0.1, 3.68), rot=(90, 0, 0), seg=20),
+        S("box", [13.6, 0.35, 0.35], (0, 0, 5.32)),
+        S("cylinder", [0.35, 0.35], (2.2, 0, 5.0), seg=20),
+        S("box", [0.18, 10.0, 0.06], (2.6, 0, 0.03)),
+        S("box", [0.18, 10.0, 0.06], (-2.6, 0, 0.03)),
+        S("box", [5.38, 0.18, 0.06], (0, 4.85, 0.03)),
+        S("box", [5.38, 0.18, 0.06], (0, -4.85, 0.03)),
+        S("cylinder", [0.07, 5.2], (2.55, 0, 1.05), rot=(90, 0, 0), seg=16),
+        C("box", [0.09, 0.09, 1.05], (2.55, -2.4, 0.525), n=4, pitch=[0, 1.6, 0]),
+    )),
+    asset("engine_pipes_mint", "engine", "mint", chain(
+        S("cylinder", [0.28, 16.5], (-6.42, -0.5, 4.45), rot=(90, 0, 0), seg=20),
+        S("cylinder", [0.22, 13.0], (0, -8.45, 5.05), rot=(0, 90, 0), seg=20),
+        S("cylinder", [0.22, 4.4], (-6.42, 5.8, 2.25), seg=20),
+        S("cylinder", [0.22, 4.4], (-6.42, -5.8, 2.25), seg=20),
+        S("cylinder", [0.22, 10.6], (-1.1, 2.5, 5.0), rot=(0, 90, 0), seg=20),
+        S("cylinder", [0.78, 2.0], (4.45, -2.6, 1.15), seg=28),
+        S("sphere", [0.78], (4.45, -2.6, 2.15), scale=(1.0, 1.0, 0.45), seg=24),
+    )),
+    asset("engine_console_teal", "engine", "trim_teal", chain(
+        S("round_box", [2.4, 1.3, 0.95, 0.3], (-4.55, 6.4, 0.68), seg=24),
+        S("round_box", [1.9, 0.95, 0.18, 0.08], (-4.55, 6.25, 1.22), rot=(-12, 0, 0), seg=20),
+    )),
+    asset("engine_console_cream", "engine", "cream", chain(
+        S("box", [1.45, 0.12, 0.52], (-4.55, 5.98, 1.38), rot=(-12, 0, 0)),
+        C("sphere", [0.065], (-5.02, 5.92, 1.4), n=4, pitch=[0.28, 0, 0], seg=16),
+        S("box", [0.9, 0.5, 0.62], (4.4, 6.7, 0.55)),
+        S("sphere", [0.32], (4.4, 6.75, 0.9), scale=(1.0, 0.8, 0.45), seg=20),
+    )),
+    asset("engine_lights", "engine", "warm_light", chain(
+        C("sphere", [0.20], (-3.5, 0, 5.1), n=3, pitch=[3.5, 0, 0], seg=20),
+    )),
+]
+
+
+# ---------------------------------------------------------------------------
+# Bridge: P0 main playable space. Local room x[-3.4,3.4], y[-3,3], z[0,2.95].
+# Camera looks toward +Y through the open front window.
+# ---------------------------------------------------------------------------
+BRIDGE = [
+    asset("bridge_floor", "bridge", "floor_slate", chain(
+        S("round_box", [6.8, 6.0, 0.22, 0.08], (0, 0, -0.11), seg=20),
+    )),
+    asset("bridge_walls_cream", "bridge", "cream", chain(
+        S("box", [6.8, 0.24, 2.95], (0, -3.0, 1.475)),
+        S("box", [6.8, 0.26, 1.0], (0, 3.0, 0.50)),
+        S("box", [6.8, 0.28, 0.25], (0, 2.98, 2.825)),
+        S("box", [0.24, 6.0, 1.02], (-3.4, 0, 0.51)),
+        S("box", [0.24, 6.0, 1.02], (3.4, 0, 0.51)),
+        S("box", [0.25, 6.0, 0.28], (-3.4, 0, 2.81)),
+        S("box", [0.25, 6.0, 0.28], (3.4, 0, 2.81)),
+        S("box", [0.28, 0.32, 2.95], (-3.3, 2.9, 1.475)),
+        S("box", [0.28, 0.32, 2.95], (3.3, 2.9, 1.475)),
+        C("box", [0.10, 0.18, 1.75], (-1.05, 2.96, 1.875), n=2, pitch=[2.1, 0, 0]),
+        C("box", [0.16, 0.22, 1.65], (-3.25, -1.15, 1.845), n=2, pitch=[0, 2.3, 0]),
+        C("box", [0.16, 0.22, 1.65], (3.25, -1.15, 1.845), n=2, pitch=[0, 2.3, 0]),
+        S("round_box", [6.8, 6.0, 0.22, 0.08], (0, 0, 3.06), seg=20),
+    )),
+    asset("bridge_trim_teal", "bridge", "trim_teal", chain(
+        C("box", [1.35, 0.12, 0.60], (-2.30, -2.82, 0.56), n=4, pitch=[1.55, 0, 0]),
+        S("box", [1.35, 4.1, 0.035], (0, 0.0, 0.018)),
+        S("box", [4.2, 0.055, 0.075], (0, 1.405, 0.57)),
+        S("box", [6.5, 0.14, 0.10], (0, 2.84, 2.69)),
+        S("box", [0.14, 5.7, 0.10], (-3.23, 0, 2.68)),
+        S("box", [0.14, 5.7, 0.10], (3.23, 0, 2.68)),
+        S("round_box", [0.75, 0.35, 0.10, 0.04], (1.55, 1.72, 1.05), seg=20),
+    )),
+    asset("bridge_console_body", "bridge", "console_gold", chain(
+        S("round_box", [5.0, 0.88, 0.88, 0.28], (0, 1.85, 0.46), seg=24),
+        S("round_box", [4.95, 0.92, 0.18, 0.08], (0, 1.86, 0.94), rot=(-8, 0, 0), seg=24),
+        S("round_box", [0.95, 0.7, 0.72, 0.2], (-2.2, 1.72, 0.60), seg=24),
+        S("round_box", [0.95, 0.7, 0.72, 0.2], (2.2, 1.72, 0.60), seg=24),
+    )),
+    asset("bridge_dash_navy", "bridge", "dash_navy", chain(
+        S("round_box", [2.65, 0.22, 0.74, 0.10], (0, 2.18, 1.15), rot=(-10, 0, 0), seg=24),
+        S("round_box", [0.42, 0.16, 0.32, 0.06], (-1.75, 1.86, 1.06), seg=20),
+    )),
+    asset("bridge_gauge_rims", "bridge", "hull_orange", chain(
+        C("cylinder", [0.185, 0.075], (-0.78, 2.012, 1.14), n=4, pitch=[0.52, 0, 0], rot=(90, 0, 0), seg=32),
+    )),
+    asset("bridge_gauge_faces", "bridge", "gauge_cream", chain(
+        C("cylinder", [0.15, 0.035], (-0.78, 1.974, 1.14), n=4, pitch=[0.52, 0, 0], rot=(90, 0, 0), seg=32),
+    )),
+    asset("bridge_gauge_ticks", "bridge", "dash_navy", chain(
+        # small tick marks on the top arc of each of the four dials
+        C("box", [0.022, 0.030, 0.030], (-0.78, 1.953, 1.262), n=4, pitch=[0.52, 0, 0]),
+        C("box", [0.022, 0.030, 0.024], (-0.84, 1.953, 1.247), n=4, pitch=[0.52, 0, 0], rot=(0, -15, 0)),
+        C("box", [0.022, 0.030, 0.024], (-0.72, 1.953, 1.247), n=4, pitch=[0.52, 0, 0], rot=(0, 15, 0)),
+        C("box", [0.022, 0.030, 0.022], (-0.88, 1.953, 1.218), n=4, pitch=[0.52, 0, 0], rot=(0, -30, 0)),
+        C("box", [0.022, 0.030, 0.022], (-0.68, 1.953, 1.218), n=4, pitch=[0.52, 0, 0], rot=(0, 30, 0)),
+    )),
+    asset("bridge_needle", "bridge", "needle_orange", chain(
+        S("box", [0.024, 0.018, 0.145], (0, 0, 0.06)),
+        S("sphere", [0.030], (0, 0, 0), scale=(1.0, 0.55, 1.0), seg=16),
+    )),
+    asset("bridge_wheel", "bridge", "hull_orange", chain(
+        S("torus", [0.27, 0.045], (0, 0, 0), seg=32),
+        S("box", [0.48, 0.055, 0.055], (0.22, 0, 0), copies=6),
+        S("cylinder", [0.075, 0.10], (0, 0, 0), seg=24),
+    ), note="generated in XY plane; runtime rotates X=90deg to face the camera"),
+    asset("bridge_levers_orange", "bridge", "hull_orange", chain(
+        S("cylinder", [0.035, 0.33], (1.42, 1.72, 1.19), seg=16),
+        S("sphere", [0.075], (1.42, 1.72, 1.36), seg=20),
+        S("cylinder", [0.035, 0.26], (1.68, 1.72, 1.16), seg=16),
+        S("sphere", [0.075], (1.68, 1.72, 1.30), seg=20),
+        S("sphere", [0.035], (-0.58, 1.39, 0.68), seg=16),
+        S("sphere", [0.035], (-0.40, 1.39, 0.68), seg=16),
+        S("sphere", [0.035], (-0.22, 1.39, 0.68), seg=16),
+        S("cylinder", [0.07, 0.13], (2.35, 1.67, 1.12), seg=20),
+        S("torus", [0.048, 0.016], (2.43, 1.67, 1.12), rot=(90, 0, 0), seg=20),
+    )),
+    asset("bridge_warning_lamp", "bridge", "lamp_orange", chain(
+        S("sphere", [0.075], (1.25, 2.09, 1.36), seg=24),
+    )),
+    asset("bridge_glass", "bridge", "glass_clear", chain(
+        S("box", [6.2, 0.035, 1.65], (0, 3.035, 1.845)),
+    )),
+    asset("bridge_lights", "bridge", "warm_light", chain(
+        C("round_box", [1.05, 0.36, 0.07, 0.028], (-1.8, 0.25, 2.91), n=3, pitch=[1.8, 0, 0], seg=20),
+        S("round_box", [0.55, 0.55, 0.06, 0.025], (0.0, 1.55, 2.91), seg=20),
+    )),
+]
+
+
+# ---------------------------------------------------------------------------
+# Corridor: narrow walkway connecting bridge and cabins.
+# x[-0.85,0.85], y[-4,4], z[0,2.45].
+# ---------------------------------------------------------------------------
+CORRIDOR = [
+    asset("corridor_floor", "corridor", "floor_slate", chain(
+        S("round_box", [1.75, 8.1, 0.16, 0.06], (0, 0, -0.08), seg=20),
+    )),
+    asset("corridor_walls_cream", "corridor", "cream", chain(
+        S("box", [0.16, 8.0, 0.92], (-0.84, 0, 0.55)),
+        S("box", [0.16, 8.0, 0.92], (0.84, 0, 0.55)),
+        S("box", [1.84, 0.18, 2.45], (0, 4.03, 1.225)),
+        S("box", [1.84, 0.18, 2.45], (0, -4.03, 1.225)),
+        S("round_box", [1.78, 8.1, 0.16, 0.06], (0, 0, 2.38), seg=20),
+    )),
+    asset("corridor_upper_mint", "corridor", "mint", chain(
+        S("box", [0.12, 8.0, 1.3], (-0.86, 0, 1.67)),
+        S("box", [0.12, 8.0, 1.3], (0.86, 0, 1.67)),
+    )),
+    asset("corridor_runner_coral", "corridor", "container_coral", chain(
+        S("box", [0.62, 6.6, 0.025], (0, 0, 0.013)),
+    )),
+    asset("corridor_doors_coral", "corridor", "container_coral", chain(
+        S("round_box", [0.10, 1.02, 1.95, 0.045], (-0.74, -2.1, 0.99), seg=20),
+        S("round_box", [0.10, 1.02, 1.95, 0.045], (0.74, 0.9, 0.99), seg=20),
+        S("round_box", [1.02, 0.10, 1.95, 0.045], (0, 3.88, 0.99), seg=20),
+    )),
+    asset("corridor_door_portholes_teal", "corridor", "trim_teal", chain(
+        S("torus", [0.19, 0.035], (0, 3.815, 1.58), rot=(90, 0, 0), seg=28),
+        S("torus", [0.17, 0.03], (-0.685, -2.1, 1.58), rot=(0, 90, 0), seg=24),
+        S("torus", [0.17, 0.03], (0.685, 0.9, 1.58), rot=(0, 90, 0), seg=24),
+    )),
+    asset("corridor_porthole_glass", "corridor", "glass_navy", chain(
+        S("cylinder", [0.15, 0.03], (0, 3.805, 1.58), rot=(90, 0, 0), seg=28),
+        S("cylinder", [0.135, 0.03], (-0.69, -2.1, 1.58), rot=(0, 90, 0), seg=24),
+        S("cylinder", [0.135, 0.03], (0.69, 0.9, 1.58), rot=(0, 90, 0), seg=24),
+    )),
+    asset("corridor_trim_teal", "corridor", "trim_teal", chain(
+        S("cylinder", [0.035, 7.5], (-0.68, -0.3, 1.07), rot=(90, 0, 0), seg=16),
+        S("cylinder", [0.035, 7.5], (0.68, -0.3, 1.07), rot=(90, 0, 0), seg=16),
+        C("box", [1.62, 0.16, 0.14], (0, -3.0, 2.27), n=5, pitch=[0, 1.5, 0]),
+        S("sphere", [0.055], (-0.60, 3.82, 1.05), seg=16),
+    )),
+    asset("corridor_pipes_mint", "corridor", "mint", chain(
+        S("cylinder", [0.065, 7.7], (-0.56, -0.1, 2.23), rot=(90, 0, 0), seg=16),
+        S("cylinder", [0.065, 7.7], (0.56, -0.1, 2.23), rot=(90, 0, 0), seg=16),
+    )),
+    asset("corridor_stripes_orange", "corridor", "hull_orange", chain(
+        S("box", [0.025, 7.9, 0.11], (-0.755, 0, 1.01)),
+        S("box", [0.025, 7.9, 0.11], (0.755, 0, 1.01)),
+    )),
+    asset("corridor_lights", "corridor", "warm_light", chain(
+        C("round_box", [0.48, 0.72, 0.055, 0.025], (0, -2.7, 2.305), n=5, pitch=[0, 1.35, 0], seg=20),
+    )),
+]
+
+
+# ---------------------------------------------------------------------------
+# Crew cabin: x[-2.1,2.1], y[-1.9,2.2], z[0,2.35].
+# ---------------------------------------------------------------------------
+CABIN = [
+    asset("cabin_floor_wood", "cabin", "wood_warm", chain(
+        S("round_box", [4.2, 4.1, 0.16, 0.06], (0, 0.15, -0.08), seg=20),
+    )),
+    asset("cabin_walls_cream", "cabin", "cream", chain(
+        S("box", [4.2, 0.22, 2.35], (0, 2.31, 1.175)),
+        S("box", [0.22, 4.1, 2.35], (-2.21, 0.15, 1.175)),
+        S("box", [0.22, 4.1, 2.35], (2.21, 0.15, 1.175)),
+        S("box", [4.2, 0.22, 2.35], (0, -2.01, 1.175)),
+        S("round_box", [4.2, 4.1, 0.16, 0.06], (0, 0.15, 2.43), seg=20),
+    )),
+    asset("cabin_bed_teal", "cabin", "trim_teal", chain(
+        S("round_box", [0.98, 2.12, 0.22, 0.10], (1.42, 0.28, 0.52), seg=20),
+        S("round_box", [0.82, 1.05, 0.35, 0.08], (1.42, 0.12, 0.23), seg=20),
+        S("round_box", [0.98, 0.12, 0.72, 0.05], (1.42, 1.34, 0.86), seg=20),
+    )),
+    asset("cabin_bedding_cream", "cabin", "cream", chain(
+        S("round_box", [0.86, 1.98, 0.20, 0.09], (1.42, 0.25, 0.74), seg=20),
+        S("sphere", [0.32], (1.42, 1.0, 0.93), scale=(1.15, 0.62, 0.36), seg=28),
+    )),
+    asset("cabin_blanket_coral", "cabin", "container_coral", chain(
+        S("round_box", [0.88, 1.25, 0.16, 0.07], (1.42, -0.22, 0.90), seg=20),
+    )),
+    asset("cabin_desk_wood", "cabin", "wood_warm", chain(
+        S("round_box", [1.38, 0.68, 0.12, 0.05], (-1.25, 1.78, 0.84), seg=20),
+    )),
+    asset("cabin_desk_teal", "cabin", "trim_teal", chain(
+        S("round_box", [0.48, 0.55, 0.72, 0.07], (-1.72, 1.72, 0.36), seg=20),
+        S("box", [0.07, 0.07, 0.78], (-0.72, 1.48, 0.39)),
+        S("box", [0.07, 0.07, 0.78], (-0.72, 2.02, 0.39)),
+    )),
+    asset("cabin_porthole_glass", "cabin", "glass_navy", chain(
+        S("cylinder", [0.48, 0.04], (-0.2, 2.16, 1.58), rot=(90, 0, 0), seg=32),
+    )),
+    asset("cabin_porthole_orange", "cabin", "hull_orange", chain(
+        S("torus", [0.52, 0.075], (-0.2, 2.155, 1.58), rot=(90, 0, 0), seg=32),
+        C("sphere", [0.04], (-0.2, 2.083, 2.12), n=3, pitch=[0.34, 0, 0], seg=12),
+    )),
+    asset("cabin_pot_coral", "cabin", "container_coral", chain(
+        S("cylinder", [0.11, 0.20], (-0.55, 1.72, 1.0), seg=24),
+        S("cylinder", [0.125, 0.035], (-0.55, 1.72, 0.915), seg=24),
+        S("cylinder", [0.085, 0.18], (-0.86, 1.62, 1.03), seg=24),
+        S("round_box", [0.36, 0.07, 0.40, 0.03], (-1.55, 1.95, 1.115), rot=(-8, 0, 0), seg=20),
+    )),
+    asset("cabin_photo_cream", "cabin", "photo_gold", chain(
+        S("box", [0.25, 0.025, 0.29], (-1.55, 1.902, 1.13), rot=(-8, 0, 0)),
+        S("box", [0.04, 0.02, 0.08], (-1.62, 1.889, 1.12), rot=(-8, 0, 0)),
+        S("box", [0.04, 0.02, 0.08], (-1.55, 1.889, 1.14), rot=(-8, 0, 0)),
+        S("box", [0.04, 0.02, 0.08], (-1.48, 1.889, 1.12), rot=(-8, 0, 0)),
+        S("cylinder", [0.098, 0.03], (-0.86, 1.62, 1.135), seg=24),
+    )),
+    asset("cabin_sprouts_green", "cabin", "sprout_green", chain(
+        S("sphere", [0.05], (-0.61, 1.72, 1.18), scale=(0.8, 0.5, 1.3), seg=16),
+        S("sphere", [0.05], (-0.49, 1.72, 1.17), scale=(0.8, 0.5, 1.25), seg=16),
+        S("sphere", [0.04], (-0.55, 1.78, 1.19), scale=(0.8, 0.5, 1.25), seg=16),
+        S("sphere", [0.04], (-0.55, 1.66, 1.18), scale=(0.8, 0.5, 1.2), seg=16),
+        S("sphere", [0.036], (-0.61, 1.66, 1.21), scale=(0.8, 0.5, 1.2), seg=12),
+        S("sphere", [0.036], (-0.50, 1.77, 1.22), scale=(0.8, 0.5, 1.2), seg=12),
+    )),
+    asset("cabin_poster_yellow", "cabin", "accent", chain(
+        S("box", [0.62, 0.035, 0.72], (0.63, 2.175, 1.65)),
+        S("sphere", [0.09], (0.78, 2.15, 1.82), scale=(1.0, 0.1, 1.0), seg=20),
+    )),
+    asset("cabin_poster_teal", "cabin", "trim_teal", chain(
+        S("sphere", [0.26], (0.63, 2.15, 1.44), scale=(1.02, 0.06, 0.5), seg=24),
+    )),
+    asset("cabin_rug_mint", "cabin", "mint", chain(
+        S("box", [1.4, 1.1, 0.035], (-0.75, 0.3, 0.018)),
+    )),
+    asset("cabin_light", "cabin", "warm_light", chain(
+        S("round_box", [0.7, 0.4, 0.06, 0.025], (0, 0.4, 2.33), seg=20),
+    )),
+]
+
+
+ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN
+
+
+def spec_hash(a):
+    payload = json.dumps({"v": SPEC_VERSION, "steps": a["steps"]}, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+async def build(args):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+    DEST_DIR.mkdir(parents=True, exist_ok=True)
+    cache = {}
+    if CACHE_FILE.exists():
+        try:
+            cache = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            cache = {}
+
+    selected = [a for a in ASSETS if not args.only or any(a["name"].startswith(p) for p in args.only)]
+    if not selected:
+        raise SystemExit("No assets matched --only")
+    print(f"[sculta] {len(selected)} assets selected ({len(ASSETS)} total) -> {DEST_DIR}")
+    todo = []
+    for a in selected:
+        h = spec_hash(a)
+        dest = DEST_DIR / (a["name"] + ".obj")
+        old = cache.get(a["name"])
+        if not args.force and old and old.get("hash") == h and dest.exists():
+            continue
+        todo.append((a, h))
+
+    if todo:
+        params = StdioServerParameters(
+            command=str(PYTHON),
+            args=[str(SERVER), "--output-dir", str(WORK_DIR)],
+            cwd=str(SERVER.parents[1]),
+        )
+        async with stdio_client(params) as streams:
+            async with ClientSession(*streams) as client:
+                await client.initialize()
+                for idx, (a, h) in enumerate(todo, 1):
+                    print(f"[{idx:02d}/{len(todo):02d}] {a['name']} ({len(a['steps'])} steps) ...", flush=True)
+                    reply = await client.call_tool("sculta_compose", {"steps": a["steps"], "format": "obj"})
+                    if reply.isError:
+                        raise RuntimeError(f"sculta_compose failed for {a['name']}: {reply.content}")
+                    res = reply.structuredContent
+                    src = Path(res["path"])
+                    check_reply = await client.call_tool("sculta_inspect", {"filename": src.name})
+                    if check_reply.isError:
+                        raise RuntimeError(f"sculta_inspect failed for {a['name']}: {check_reply.content}")
+                    chk = check_reply.structuredContent
+                    if not chk.get("solid_check_passed"):
+                        raise RuntimeError(f"{a['name']} did not pass Sculta solid check: {chk.get('issues')}")
+                    dims = chk["dimensions_xyz"]
+                    if a.get("expect"):
+                        target, tol = a["expect"]
+                        worst = max(abs(x - y) for x, y in zip(dims, target))
+                        if worst > tol:
+                            raise RuntimeError(f"{a['name']} dimensions {dims} differ from expected {target} by {worst:.3f} > {tol}")
+                    dest = DEST_DIR / (a["name"] + ".obj")
+                    shutil.copyfile(src, dest)
+                    meta = {
+                        "id": a["name"], "group": a["group"], "color": a["color"],
+                        "file": dest.name, "dims": [round(x, 4) for x in dims],
+                        "vertices": chk["vertices"], "triangles": chk["triangles"],
+                        "bytes": chk.get("bytes", dest.stat().st_size),
+                    }
+                    cache[a["name"]] = {"hash": h, "meta": meta}
+                    print(f"      ✓ {chk['triangles']} tris, dims {[round(x,2) for x in dims]}, solid={chk['solid_check_passed']}")
+                    CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    manifest = []
+    for a in ASSETS:
+        m = cache.get(a["name"], {}).get("meta")
+        if not m:
+            raise RuntimeError(f"missing metadata for {a['name']} (run without --only or delete cache)")
+        p = DEST_DIR / m["file"]
+        if not p.exists():
+            raise RuntimeError(f"missing runtime file {p}")
+        manifest.append(m)
+    manifest_path = DEST_DIR / "index.json"
+    manifest_path.write_text(json.dumps({"generator": "Sculta Rattle", "units": "metres",
+                                         "up": "Z in Sculta OBJ, converted to Y-up by runtime", "models": manifest},
+                                        ensure_ascii=False, indent=2), encoding="utf-8")
+    total_tris = sum(m["triangles"] for m in manifest)
+    total_bytes = sum(m["bytes"] for m in manifest)
+    groups = {}
+    for m in manifest:
+        groups[m["group"]] = groups.get(m["group"], 0) + 1
+    print(f"[sculta] done: {len(manifest)} models, {total_tris} triangles, {total_bytes/1024:.0f} KiB, groups={groups}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", nargs="*", default=[])
+    ap.add_argument("--force", action="store_true")
+    asyncio.run(build(ap.parse_args()))

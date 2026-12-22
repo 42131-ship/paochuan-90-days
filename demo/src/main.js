@@ -1,0 +1,745 @@
+import * as THREE from '../vendor/three.module.min.js';
+import { loadAssetLibrary } from './assets.js';
+import { createMaterials } from './materials.js';
+import { Stage } from './stage.js';
+import { GameSession, EVENTS, VOYAGE_META } from './game.js';
+import { RIG, LIMITS } from './rigMath.js';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const TAU = Math.PI * 2;
+
+const state = {
+  mode: 'loading',
+  lib: null,
+  materials: null,
+  stage: null,
+  session: null,
+  cameraMode: 'first',
+  galleryTab: 'ship',
+  galleryReturn: 'title',
+  galleryRig: { mode: 'walk', x: -1.1, dir: 1, targetYaw: -Math.PI / 2, currentYaw: -Math.PI / 2, pause: 0 },
+  player: { y: -0.12, yaw: 0, targetYaw: 0, keys: { up: false, down: false } },
+  lastBeat: -1,
+  lastScene: null,
+  renderedEvent: null,
+  outcomeShownAt: 0,
+  outcomeUntil: 0,
+  settlementShownFor: null,
+  lastStats: null,
+  lastTime: performance.now() / 1000,
+  runCount: 0,
+  showFpsProbe: false,
+};
+
+const CAMERA_MODES = [
+  { id: 'first', label: '第一人称 · 低晃动' },
+  { id: 'fixed', label: '固定舱内 · 不晃' },
+  { id: 'third', label: '第三人称 · 可走动' },
+  { id: 'photo', label: '截图模式 · 隐藏 HUD' },
+];
+const SCENE_LABELS = { bridge: '驾驶台', corridor: '走廊', cabin: '宿舍', ship: '整船 · 港口窗口' };
+const TAG_CLASS = {
+  storm_cargo: 'tag-storm', storm_blackout: 'tag-storm', meal_break: 'tag-life',
+  device_help: 'tag-device', port_mooring: 'tag-port',
+};
+
+function fatal(message) {
+  const el = $('fatal');
+  el.textContent = message;
+  el.classList.remove('hidden');
+  $('loading').classList.add('hidden');
+}
+
+function showOnly(ids) {
+  for (const id of ['loading', 'titleScreen', 'hud', 'galleryUI']) {
+    $(id).classList.toggle('hidden', !ids.includes(id));
+  }
+}
+
+let toastTimer = 0;
+function showToast(html, ms = 2600) {
+  const el = $('outcomeToast');
+  el.innerHTML = html;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+async function boot() {
+  try {
+    state.materials = createMaterials();
+    const lib = await loadAssetLibrary((p) => {
+      $('loadingBar').style.width = `${Math.round(p * 100)}%`;
+      $('loadingText').textContent = `正在装载 Sculta 船坞… ${Math.round(p * 100)}%`;
+    });
+    state.lib = lib;
+    const canvas = $('scene');
+    state.stage = new Stage(canvas, lib, state.materials);
+    bindUI();
+    resize();
+    new ResizeObserver(resize).observe($('app'));
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+    openTitle();
+    requestAnimationFrame(frame);
+  } catch (err) {
+    console.error(err);
+    fatal(`载入失败：${err.message}\n请通过本地 HTTP 服务访问（如 python -m http.server 8765），不要直接 file:// 打开。`);
+  }
+}
+
+function resize() {
+  if (!state.stage) return;
+  const rect = $('app').getBoundingClientRect();
+  state.stage.resize(Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)));
+}
+
+// ---------------------------------------------------------------------------
+// Navigation
+// ---------------------------------------------------------------------------
+function openTitle() {
+  state.mode = 'title';
+  state.session = null;
+  state.renderedEvent = null;
+  state.settlementShownFor = null;
+  closeSheet();
+  $('eventLayer').classList.add('hidden');
+  $('settlement').classList.add('hidden');
+  $('outcomeToast').classList.add('hidden');
+  $('thirdControls').classList.add('hidden');
+  $('hud').classList.remove('photo');
+  showOnly(['titleScreen']);
+  state.stage.setView('title');
+  refreshRunCount();
+}
+
+function startRun() {
+  state.session = new GameSession();
+  state.mode = 'play';
+  state.cameraMode = 'first';
+  state.lastBeat = -1;
+  state.lastScene = null;
+  state.renderedEvent = null;
+  state.settlementShownFor = null;
+  state.lastStats = null;
+  state.player = { y: -0.12, yaw: 0, targetYaw: 0, keys: { up: false, down: false } };
+  closeSheet();
+  $('eventLayer').classList.add('hidden');
+  $('settlement').classList.add('hidden');
+  $('outcomeToast').classList.add('hidden');
+  showOnly(['hud']);
+  applyScene();
+  updateHud();
+}
+
+function refreshRunCount() {
+  // P0 keeps a tiny local counter to make repeated run intent visible to the
+  // player and to the test harness (no telemetry, no server).
+  try {
+    const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
+    if (Number.isFinite(n) && n > 0) {
+      const chip = document.querySelector('.title-meta span:last-child');
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.1`;
+    }
+  } catch { /* localStorage may be unavailable */ }
+}
+
+function recordRun() {
+  try {
+    const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
+    localStorage.setItem('paochuan90.runs.v1', String((Number.isFinite(n) ? n : 0) + 1));
+  } catch { /* ignore */ }
+}
+
+// ---------------------------------------------------------------------------
+// Scene and HUD sync
+// ---------------------------------------------------------------------------
+function applyScene() {
+  const session = state.session;
+  if (state.mode !== 'play' || !session) return;
+  const scene = session.scene;
+  const isBridge = scene === 'bridge';
+  const isThird = isBridge && state.cameraMode === 'third';
+  let view;
+  if (isBridge) {
+    view = { first: 'bridge', fixed: 'bridge-fixed', third: 'bridge-third', photo: 'bridge-photo' }[state.cameraMode] || 'bridge';
+  } else {
+    view = scene;
+  }
+  if (isThird) {
+    state.stage.setView('bridge-third', { charY: state.player.y, rigMode: 'idle' });
+    state.stage.setCharacterY(state.player.y, state.player.yaw);
+  } else {
+    state.stage.setView(view);
+  }
+  $('hudScene').textContent = SCENE_LABELS[scene] || '驾驶台';
+  $('thirdControls').classList.toggle('hidden', !isThird);
+  $('hud').classList.toggle('photo', state.cameraMode === 'photo' && isBridge);
+  state.lastScene = scene;
+  $('controlHint').textContent = isThird
+    ? '按住 ▲▼ 走动 · 端点、控制台与墙壁都有限位'
+    : scene === 'ship'
+      ? '船外镜头 · 港口窗口压缩演示'
+      : scene === 'cabin'
+        ? '宿舍 · 豆芽盆、泡面与家人照片都在这里'
+        : scene === 'corridor'
+          ? '走廊 · 对讲机三档距离将由舱室拓扑决定'
+          : '看准时机，做出你的选择';
+}
+
+function updateHud() {
+  const session = state.session;
+  if (!session) return;
+  const s = session.stats;
+  $('hudTime').textContent = session.timeLabel;
+  $('hudContract').textContent = `航次 ${VOYAGE_META.day}/${VOYAGE_META.totalDays} 天 · 合同倒计时 ${VOYAGE_META.daysRemaining} 天`;
+  $('broadcastText').textContent = session.broadcast;
+  $('beatProgress').style.width = `${Math.round(session.progress * 100)}%`;
+  const map = [['fatigue', 'statFatigue', 'barFatigue'], ['seasick', 'statSeasick', 'barSeasick'], ['sanity', 'statSanity', 'barSanity']];
+  for (const [key, statId, barId] of map) {
+    const v = Math.round(s[key]);
+    $(statId).textContent = String(v);
+    $(barId).style.width = `${v}%`;
+  }
+  if (state.lastStats) {
+    if (s.fatigue > state.lastStats.fatigue || s.seasick > state.lastStats.seasick || s.sanity < state.lastStats.sanity) {
+      document.querySelectorAll('.status-pill').forEach((el) => {
+        el.classList.remove('danger'); void el.offsetWidth; el.classList.add('danger');
+      });
+    }
+  }
+  state.lastStats = { ...s };
+  if (session.finished && !session.eventOpen) {
+    if (state.settlementShownFor !== session) showSettlement();
+  } else {
+    $('settlement').classList.add('hidden');
+  }
+}
+
+function syncEvent() {
+  const session = state.session;
+  if (!session) return;
+  if (session.eventOpen) {
+    const ev = session.currentEvent;
+    const key = `${session.beat.id}:${ev.id}`;
+    if (state.renderedEvent !== key) {
+      renderEvent(ev);
+      state.renderedEvent = key;
+    }
+    $('eventLayer').classList.remove('hidden');
+    closeSheet();
+  } else {
+    $('eventLayer').classList.add('hidden');
+    state.renderedEvent = null;
+  }
+}
+
+function renderEvent(ev) {
+  const session = state.session;
+  const tag = $('evTag');
+  tag.textContent = ev.tag;
+  tag.className = `event-tag ${TAG_CLASS[ev.id] || ''}`;
+  $('evStep').textContent = `EVENT ${String(session.beatIndex + 1).padStart(2, '0')} / ${String(session.beats.length).padStart(2, '0')}`;
+  $('evTitle').textContent = ev.title;
+  $('evBody').textContent = ev.body;
+  $('evOptions').innerHTML = ev.options.map((o) => `
+    <button class="option-btn" type="button" data-option="${o.id}">
+      <span class="option-key">${o.id}</span>
+      <span class="option-main">
+        <span class="option-label">${o.label}</span>
+        <span class="option-hint">${o.hint}</span>
+      </span>
+      <span class="option-arrow">›</span>
+    </button>`).join('');
+}
+
+function chooseOption(optionId) {
+  if (!state.session || !state.session.eventOpen) return;
+  const outcome = state.session.choose(optionId);
+  if (!outcome) return;
+  $('eventLayer').classList.add('hidden');
+  state.renderedEvent = null;
+  state.player.keys.up = false;
+  state.player.keys.down = false;
+  $('btnForward').classList.remove('down');
+  $('btnBack').classList.remove('down');
+  applyScene();
+  updateHud();
+  showToast(`<b>${outcome.label}</b> · ${outcome.hint}<br>${outcome.broadcast}`, 4200);
+}
+
+function skipBeat() {
+  if (!state.session || state.mode !== 'play') return;
+  state.session.skip();
+  syncEvent();
+  updateHud();
+}
+
+// ---------------------------------------------------------------------------
+// Camera / menu
+// ---------------------------------------------------------------------------
+function cycleCamera() {
+  if (state.mode !== 'play') return;
+  const idx = CAMERA_MODES.findIndex((m) => m.id === state.cameraMode);
+  const next = CAMERA_MODES[(idx + 1) % CAMERA_MODES.length];
+  state.cameraMode = next.id;
+  applyScene();
+  if (state.session && state.session.scene !== 'bridge') {
+    showToast(`<b>镜头已选：${next.label}</b><br>下一次回到驾驶台时生效，当前空间保留专属镜头。`, 2600);
+  } else {
+    showToast(`<b>镜头：${next.label}</b>`, 1900);
+  }
+}
+
+function openSheet() {
+  $('menuSheet').classList.remove('hidden');
+  state.player.keys.up = false;
+  state.player.keys.down = false;
+}
+function closeSheet() { $('menuSheet').classList.add('hidden'); }
+
+// ---------------------------------------------------------------------------
+// Log card artwork (procedural 2D, not a 3D model asset)
+// ---------------------------------------------------------------------------
+function rr(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
+  let line = '';
+  let lines = [];
+  for (const ch of text) {
+    if (ctx.measureText(line + ch).width > maxWidth && line.length) {
+      lines.push(line); line = ch;
+      if (lines.length >= maxLines) break;
+    } else line += ch;
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  lines.forEach((l, i) => ctx.fillText(i === lines.length - 1 && lines.length === maxLines ? l.slice(0, Math.max(0, l.length - 1)) + '…' : l, x, y + i * lineHeight));
+}
+
+function drawLogCard(summary) {
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 1920;
+  const ctx = c.getContext('2d');
+  // Ocean night background
+  const bg = ctx.createLinearGradient(0, 0, 0, 1920);
+  bg.addColorStop(0, '#0a2a3a'); bg.addColorStop(0.54, '#155261'); bg.addColorStop(1, '#0d3444');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 1080, 1920);
+  // stylised waves
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    const yy = 1040 + i * 220;
+    ctx.moveTo(-80, yy);
+    for (let x = -80; x <= 1160; x += 80) {
+      ctx.quadraticCurveTo(x + 40, yy + (i % 2 ? -58 : 58), x + 80, yy + Math.sin(x * .021 + i) * 24);
+    }
+    ctx.lineTo(1160, 1920); ctx.lineTo(-80, 1920); ctx.closePath();
+    ctx.fillStyle = ['rgba(36,160,164,.16)', 'rgba(242,139,60,.09)', 'rgba(142,217,196,.10)', 'rgba(7,29,39,.35)', 'rgba(13,72,84,.46)'][i];
+    ctx.fill();
+  }
+  // soft sun/orange glow
+  const glow = ctx.createRadialGradient(860, 120, 10, 860, 120, 420);
+  glow.addColorStop(0, 'rgba(242,139,60,.36)'); glow.addColorStop(1, 'rgba(242,139,60,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, 1080, 640);
+
+  // Header pill + title
+  rr(ctx, 68, 86, 446, 68, 34); ctx.fillStyle = '#f28b3c'; ctx.fill();
+  ctx.fillStyle = '#14313c'; ctx.font = '900 35px "Microsoft YaHei","PingFang SC",sans-serif'; ctx.textBaseline = 'middle';
+  ctx.fillText('跑船90天 · 航海日志卡', 96, 122);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#fff1d2'; ctx.font = '900 98px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+  ctx.fillText('风暴值班', 64, 270);
+  ctx.fillStyle = '#ffd995'; ctx.font = '800 42px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(`合同第 ${summary.day} 天 / ${summary.totalDays} 天 · 实习水手`, 72, 336);
+
+  // stamp
+  ctx.save(); ctx.translate(874, 220); ctx.rotate(-0.13);
+  rr(ctx, -120, -64, 240, 128, 28); ctx.lineWidth = 8;
+  ctx.strokeStyle = summary.passed ? '#8ed9c4' : '#ffd166';
+  ctx.fillStyle = summary.passed ? 'rgba(44,143,138,.22)' : 'rgba(240,100,73,.2)';
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = summary.passed ? '#c5f3e6' : '#ffe2a0'; ctx.textAlign = 'center';
+  ctx.font = '900 42px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(summary.passed ? '考核通过' : '待改进', 0, 2);
+  ctx.font = '800 25px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(summary.passed ? '航次结算' : '软重来', 0, 42);
+  ctx.restore();
+
+  // main paper card
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 20;
+  rr(ctx, 54, 382, 972, 1188, 58); ctx.fillStyle = '#fff8e8'; ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#2c8f8a'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
+  ctx.fillText('P0 · 风暴夜首航', 102, 450);
+  ctx.fillStyle = '#163e4d'; ctx.font = '900 55px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+  ctx.fillText('这一趟，你扛住了什么', 102, 526);
+
+  const stats = [
+    ['疲劳峰值', summary.fatiguePeak, '#f0a13f', '#ffe8bc'],
+    ['晕船峰值', summary.seasickPeak, '#2c9692', '#d3f1e9'],
+    ['心理最低', summary.sanityMin, '#e87866', '#ffdcd2'],
+  ];
+  stats.forEach(([label, val, color, bgc], i) => {
+    const x = 102 + i * 296;
+    rr(ctx, x, 580, 268, 200, 30); ctx.fillStyle = bgc; ctx.fill();
+    ctx.fillStyle = '#4f6c75'; ctx.font = '800 31px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText(label, x + 24, 632);
+    ctx.fillStyle = '#143847'; ctx.font = '900 88px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+    ctx.fillText(String(val), x + 24, 726);
+    rr(ctx, x + 140, 702, 104, 14, 7); ctx.fillStyle = 'rgba(23,59,75,.12)'; ctx.fill();
+    rr(ctx, x + 140, 702, Math.max(16, Math.round(104 * clamp(val, 0, 100) / 100)), 14, 7); ctx.fillStyle = color; ctx.fill();
+  });
+  ctx.strokeStyle = '#d9c7a5'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]);
+  ctx.beginPath(); ctx.moveTo(102, 832); ctx.lineTo(978, 832); ctx.stroke(); ctx.setLineDash([]);
+
+  ctx.fillStyle = '#2c8f8a'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
+  ctx.fillText('关键取舍', 102, 890);
+  const labels = summary.choices.slice(0, 5).map((c) => (c.option === 'A' ? 'A' : 'B') + ' · ' + c.label);
+  ctx.font = '800 33px "Microsoft YaHei","PingFang SC",sans-serif';
+  labels.forEach((line, i) => {
+    const y = 944 + i * 48;
+    ctx.fillStyle = i % 2 ? '#2c8f8a' : '#f28b3c';
+    ctx.beginPath(); ctx.arc(116, y - 10, 8, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#1c4252';
+    ctx.fillText(line, 144, y);
+  });
+
+  // salary strip
+  rr(ctx, 102, 1186, 876, 176, 36); ctx.fillStyle = '#153c4c'; ctx.fill();
+  ctx.fillStyle = '#ffe3a9'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('航次结余（含考核浮动）', 140, 1244);
+  ctx.fillStyle = '#fff8e8'; ctx.font = '900 78px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+  ctx.fillText(`¥ ${summary.salary.toLocaleString('en-US')}`, 136, 1328);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#8ed9c4'; ctx.font = '800 32px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(summary.passed ? '考核通过' : '软重来', 940, 1244);
+  ctx.fillStyle = '#ffd166'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(`${summary.bonus >= 0 ? '+' : '−'}¥${Math.abs(summary.bonus)} 考核浮动`, 940, 1294);
+  ctx.textAlign = 'left';
+
+  // crew + seed row
+  ctx.fillStyle = '#48646d'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('同船的人', 106, 1414);
+  ctx.fillStyle = '#1b4252'; ctx.font = '800 28px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(summary.crew.slice(0, 3).join('  /  '), 106, 1454);
+  ctx.fillStyle = '#778d90'; ctx.font = '700 25px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(`船期种子 ${summary.seed} · 合同倒计时 ${summary.daysRemaining} 天`, 106, 1498);
+
+  // verdict
+  rr(ctx, 54, 1592, 972, 260, 46); ctx.fillStyle = 'rgba(8,34,46,.82)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,241,210,.25)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#f28b3c'; ctx.font = '900 28px "Trebuchet MS","Microsoft YaHei",sans-serif';
+  ctx.fillText('老轨 / 航海日志判词', 102, 1648);
+  ctx.fillStyle = '#fff1d2'; ctx.font = '900 50px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+  const verdictLines = summary.verdict.split('：');
+  if (verdictLines.length === 2) {
+    ctx.fillStyle = '#ffe1a5'; ctx.font = '800 31px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillText(verdictLines[0] + '：', 102, 1712);
+    ctx.fillStyle = '#fff1d2'; ctx.font = '900 45px "Microsoft YaHei","PingFang SC",sans-serif';
+    wrapText(ctx, verdictLines[1], 102, 1772, 860, 54, 2);
+  } else {
+    wrapText(ctx, summary.verdict, 102, 1720, 860, 54, 2);
+  }
+  ctx.fillStyle = 'rgba(232,244,235,.62)'; ctx.font = '700 24px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText('全部 3D 模型由 Sculta Rattle 建模', 58, 1892);
+  ctx.textAlign = 'right';
+  ctx.fillText('跑船90天 · P0 试玩', 1022, 1892);
+  ctx.textAlign = 'left';
+  return c;
+}
+
+function showSettlement() {
+  const session = state.session;
+  if (!session || !session.summary) return;
+  if (state.settlementShownFor === session) return;
+  state.settlementShownFor = session;
+  recordRun();
+  $('eventLayer').classList.add('hidden');
+  const s = session.summary;
+  $('stamp').textContent = s.passed ? '考核通过' : '待改进 · 软重来';
+  $('stamp').className = `stamp${s.passed ? ' pass' : ''}`;
+  const canvas = drawLogCard(s);
+  $('logCardImage').src = canvas.toDataURL('image/png');
+  $('logCardImage').dataset.canvas = '1';
+  state._logCanvas = canvas;
+  $('settlement').classList.remove('hidden');
+  $('thirdControls').classList.add('hidden');
+  state.player.keys.up = false;
+  state.player.keys.down = false;
+}
+
+function saveLogCard() {
+  const canvas = state._logCanvas;
+  if (!canvas) return;
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `跑船90天-航海日志卡-${state.session?.summary?.seed || 'WX-0412'}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+  showToast('<b>日志卡已导出</b> · 竖版 1080×1920 PNG', 2000);
+}
+
+// ---------------------------------------------------------------------------
+// Gallery
+// ---------------------------------------------------------------------------
+function triFor(group) {
+  return state.lib.entries.filter((e) => e.group === group).reduce((a, e) => a + e.triangles, 0);
+}
+
+function openGallery(returnTo = 'title') {
+  state.mode = 'gallery';
+  state.galleryReturn = returnTo;
+  state.player.keys.up = false;
+  state.player.keys.down = false;
+  closeSheet();
+  $('eventLayer').classList.add('hidden');
+  $('settlement').classList.add('hidden');
+  $('outcomeToast').classList.add('hidden');
+  $('thirdControls').classList.add('hidden');
+  showOnly(['galleryUI']);
+  setGalleryTab('ship');
+}
+
+function setGalleryTab(tab) {
+  state.galleryTab = tab;
+  document.querySelectorAll('#galleryTabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  $('characterActions').classList.toggle('hidden', tab !== 'character');
+  const viewMap = { ship: 'ship', engine: 'engine', bridge: 'bridge-photo', corridor: 'corridor', cabin: 'cabin', character: 'stage' };
+  if (tab === 'character') {
+    state.stage.setView('stage', { rigMode: 'walk' });
+    const g = state.galleryRig;
+    g.mode = 'walk'; g.x = -1.1; g.dir = 1; g.targetYaw = -Math.PI / 2; g.currentYaw = -Math.PI / 2; g.pause = 0;
+    state.stage.rig.setMode('idle');
+    state.stage.rig.reset('idle');
+    state.stage.rig.root.position.set(g.x, 0, state.stage.stageBaseZ);
+    state.stage.rig.root.rotation.set(0, 0, g.currentYaw);
+    document.querySelectorAll('#characterActions button').forEach((b) => b.classList.toggle('active', b.dataset.rig === 'walk'));
+  } else {
+    state.stage.setView(viewMap[tab]);
+  }
+  const info = {
+    ship: ['整船外观 · 215 m 级 Q 化集装箱船', '橙色圆角船壳、奶油上建、四艘橙色救生艇、彩色的圆角集装箱与甲板栏杆。整船与机舱、驾驶台共用同一套色板与倒角语言。', `ship · ${triFor('ship').toLocaleString()} 个三角面 · 13 个 Sculta OBJ · 船首朝向 +Y`],
+    engine: ['机舱剖面 · 主机与辅机统一套系', '橙色六缸缸盖、深青主机、奶油锅炉/辅机/储气罐、黄色检修吊轨与扶手、薄荷管线；为验收方便切开了右侧与前侧。', `engine · ${triFor('engine').toLocaleString()} 个三角面 · 13 个 Sculta OBJ`],
+    bridge: ['P0 主空间 · 驾驶台', '圆润大表盘、粗拨杆、橙色舵轮、警示灯、咖啡杯与暖色顶灯；A 层仪表随船轻晃，B 层 HUD 钉屏不晃。', `bridge · ${triFor('bridge').toLocaleString()} 个三角面 · 14 个 Sculta OBJ · 6.8 × 6.0 × 2.95 m`],
+    corridor: ['P0 连接空间 · 走廊', '奶油下墙 + 薄荷上墙、珊瑚色舱门、青色扶手与圆舷窗；所有物件来自同一色板与圆角语言。', `corridor · ${triFor('corridor').toLocaleString()} 个三角面 · 11 个 Sculta OBJ · 1.7 × 8.0 × 2.45 m`],
+    cabin: ['P0 生活空间 · 宿舍', '铺位、木桌、圆窗、豆芽盆、泡面、家人照片与橙色海报；汇款/生活感反哺心理 SAN 的落点。', `cabin · ${triFor('cabin').toLocaleString()} 个三角面 · 16 个 Sculta OBJ · 4.2 × 4.1 × 2.35 m`],
+    character: ['阿岚 · 刚性分段骨骼与受约束步态', 'Q 版圆润船员，头大身短、短手短脚。Idle / Walk / Carry 三态；髋 ±16°、膝仅向后 24°、摆臂 ±12.5°，脚踝反向找平。', '21 个角色/道具部件 · Sculta Rattle 建模 · 无软蒙皮权重'],
+  }[tab];
+  $('galleryInfo').innerHTML = `<b>${info[0]}</b>${info[1]}<small>${info[2]}</small>`;
+}
+
+function setGalleryRig(mode) {
+  const g = state.galleryRig;
+  g.mode = mode;
+  if (mode !== 'idle') {
+    g.targetYaw = g.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+    g.pause = 0.12;
+  }
+  document.querySelectorAll('#characterActions button').forEach((b) => b.classList.toggle('active', b.dataset.rig === mode));
+}
+
+function galleryBack() {
+  if (state.galleryReturn === 'play' && state.session && !state.session.finished) {
+    state.mode = 'play';
+    showOnly(['hud']);
+    applyScene();
+    updateHud();
+  } else {
+    openTitle();
+  }
+}
+
+function shortestAngle(a) {
+  while (a > Math.PI) a -= TAU;
+  while (a < -Math.PI) a += TAU;
+  return a;
+}
+
+// ---------------------------------------------------------------------------
+// Input
+// ---------------------------------------------------------------------------
+function bindUI() {
+  $('btnStart').addEventListener('click', startRun);
+  $('btnGallery').addEventListener('click', () => openGallery('title'));
+  $('btnGalleryBack').addEventListener('click', galleryBack);
+  $('btnSkip').addEventListener('click', skipBeat);
+  $('btnCamera').addEventListener('click', cycleCamera);
+  $('btnMenu').addEventListener('click', openSheet);
+  $('btnMenuGallery').addEventListener('click', () => openGallery('play'));
+  $('btnCycleCameraSheet').addEventListener('click', () => { closeSheet(); cycleCamera(); });
+  $('btnRestartRun').addEventListener('click', () => { closeSheet(); startRun(); });
+  $('btnPauseTitle').addEventListener('click', () => { closeSheet(); openTitle(); });
+  $('btnSaveLog').addEventListener('click', saveLogCard);
+  $('btnRunAgain').addEventListener('click', startRun);
+  $('btnToTitle').addEventListener('click', openTitle);
+  document.querySelectorAll('[data-close-sheet]').forEach((el) => el.addEventListener('click', closeSheet));
+  $('evOptions').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-option]');
+    if (btn) chooseOption(btn.dataset.option);
+  });
+  $('galleryTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tab]');
+    if (btn) setGalleryTab(btn.dataset.tab);
+  });
+  $('characterActions').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rig]');
+    if (btn) setGalleryRig(btn.dataset.rig);
+  });
+  const hold = (el, key) => {
+    const down = (e) => { e.preventDefault(); state.player.keys[key] = true; el.classList.add('down'); };
+    const up = () => { state.player.keys[key] = false; el.classList.remove('down'); };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+  };
+  hold($('btnForward'), 'up');
+  hold($('btnBack'), 'down');
+  window.addEventListener('keydown', (e) => {
+    if (state.mode === 'play' && state.cameraMode === 'third') {
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') { state.player.keys.up = true; e.preventDefault(); }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') { state.player.keys.down = true; e.preventDefault(); }
+    }
+    if (e.code === 'KeyC' && state.mode === 'play') cycleCamera();
+    if (e.code === 'Escape' && state.mode === 'play') {
+      if ($('menuSheet').classList.contains('hidden')) openSheet(); else closeSheet();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') state.player.keys.up = false;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') state.player.keys.down = false;
+  });
+  window.addEventListener('blur', () => {
+    state.player.keys.up = false; state.player.keys.down = false;
+    $('btnForward').classList.remove('down'); $('btnBack').classList.remove('down');
+  });
+  document.addEventListener('visibilitychange', () => { state.lastTime = performance.now() / 1000; });
+}
+
+// ---------------------------------------------------------------------------
+// Main loop
+// ---------------------------------------------------------------------------
+function updatePlay(dt) {
+  const session = state.session;
+  if (!session) return;
+  if (session.finished) {
+    updateHud();
+    return;
+  }
+  const p = state.player;
+  const isThird = session.scene === 'bridge' && state.cameraMode === 'third';
+  let moving = false;
+  if (isThird && !session.eventOpen) {
+    const dir = (p.keys.up ? 1 : 0) - (p.keys.down ? 1 : 0);
+    if (dir !== 0) {
+      p.targetYaw = dir > 0 ? 0 : Math.PI;
+      const diff = shortestAngle(p.targetYaw - p.yaw);
+      p.yaw += diff * Math.min(1, dt * 12);
+      if (Math.abs(shortestAngle(p.targetYaw - p.yaw)) < 0.42) {
+        p.y = clamp(p.y + dir * 1.02 * dt, -0.12, 0.82);
+        moving = true;
+      }
+    }
+  } else if (!isThird) {
+    p.keys.up = false; p.keys.down = false;
+  }
+  if (session.beatIndex !== state.lastBeat) {
+    state.lastBeat = session.beatIndex;
+    applyScene();
+  }
+  const sceneNow = session.scene;
+  if (sceneNow !== state.lastScene) applyScene();
+  session.tick(dt);
+  if (session.beatIndex !== state.lastBeat || session.scene !== state.lastScene) {
+    state.lastBeat = session.beatIndex;
+    applyScene();
+  }
+  syncEvent();
+  updateHud();
+  state._liveParams = {
+    pointerMoving: moving,
+    alert: session.hidden.alert,
+    stageRigMode: undefined,
+  };
+  if (isThird) state.stage.setCharacterY(p.y, p.yaw);
+  // Dial targets follow live state values instead of decorative random noise.
+  state.stage.setDialTargets([
+    -0.72 + (session.stats.seasick / 100) * 0.5,
+    0.15 + (session.stats.fatigue / 100) * 0.75,
+    (session.stats.seasick / 100 - 0.45) * 1.25,
+    -0.5 + (session.hidden.hull / 130) * 0.78,
+  ]);
+}
+
+function updateGallery(dt) {
+  const g = state.galleryRig;
+  if (state.galleryTab === 'character') {
+    let displayedMode = g.mode;
+    if (g.mode === 'idle') {
+      displayedMode = 'idle';
+    } else {
+      if (g.pause > 0) {
+        g.pause -= dt;
+        displayedMode = 'idle';
+      } else {
+        displayedMode = g.mode;
+        g.x += g.dir * (g.mode === 'carry' ? 0.87 : 1.02) * dt;
+        if (g.x >= 1.15) {
+          g.x = 1.15; g.dir = -1; g.targetYaw = Math.PI / 2; g.pause = 0.28;
+        } else if (g.x <= -1.15) {
+          g.x = -1.15; g.dir = 1; g.targetYaw = -Math.PI / 2; g.pause = 0.28;
+        }
+      }
+    }
+    const diff = shortestAngle(g.targetYaw - g.currentYaw);
+    g.currentYaw += diff * Math.min(1, dt * 14);
+    state.stage.rig.root.position.set(g.x, 0, state.stage.stageBaseZ);
+    state.stage.rig.root.rotation.set(0, 0, g.currentYaw);
+    state.stage.rig.root.visible = true;
+    state._liveParams = { stageRigMode: displayedMode };
+    state.stage.setDialTargets([0.18 + Math.sin(performance.now() / 1200) * 0.15, 0.32, -0.22, -0.35]);
+  } else {
+    state._liveParams = {};
+    state.stage.setDialTargets([-0.45, 0.25, 0.15, -0.3]);
+  }
+}
+
+function frame(nowMs) {
+  const now = nowMs / 1000;
+  const dt = clamp(now - state.lastTime, 0, 0.05);
+  state.lastTime = now;
+  try {
+    if (state.mode === 'play') updatePlay(dt);
+    else if (state.mode === 'gallery') updateGallery(dt);
+    const params = state.mode === 'play' ? { ...(state._liveParams || {}), pointerMoving: (state.session && state.session.scene === 'bridge' && state.cameraMode === 'third' && state._liveParams?.pointerMoving) } : { ...(state._liveParams || {}) };
+    if (state.stage) state.stage.update(dt, now, params);
+  } catch (err) {
+    console.error(err);
+    fatal(`运行错误：${err.message}`);
+    return;
+  }
+  requestAnimationFrame(frame);
+}
+
+// Expose a small deterministic surface for browser smoke tests and the team.
+window.__poachuan = {
+  state, startRun, openTitle, openGallery, setGalleryTab, setGalleryRig, chooseOption, skipBeat,
+  cycleCamera, drawLogCard, RIG, LIMITS,
+};
+
+boot();

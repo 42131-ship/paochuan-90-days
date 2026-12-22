@@ -1,5 +1,8 @@
 # Local scratch / spec extraction workspace
 .work/
+demo/.artifacts/
+__pycache__/
+*.pyc
 
 # Prior Sculta integration smoke-test artifacts (not game assets)
 models/sculta-validation/

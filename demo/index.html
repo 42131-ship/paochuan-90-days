@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0b2f3e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>跑船90天 · 风暴值班 P0 试玩</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f28b3c'/%3E%3Cpath d='M10 36h44l-8 14H20z' fill='%23173b4b'/%3E%3Crect x='27' y='17' width='14' height='15' rx='3' fill='%23fff1d2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene" aria-label="跑船90天 3D 场景"></canvas>
+    <div id="ui">
+      <!-- Initial asset loading -->
+      <section id="loading" class="loading-screen">
+        <div class="loading-card">
+          <div class="loading-mark">⚓</div>
+          <h1>跑船90天</h1>
+          <p id="loadingText">正在装载 Sculta 船坞…</p>
+          <div class="loading-bar"><i id="loadingBar"></i></div>
+          <small>全部 3D 模型由 Sculta Rattle 建模 · Three.js 呈现</small>
+        </div>
+      </section>
+
+      <!-- Title -->
+      <section id="titleScreen" class="screen title-screen hidden">
+        <div class="title-top">
+          <div class="eyebrow"><span class="eyebrow-dot"></span> P0 垂直切片 · 风暴夜值班</div>
+          <h1 class="game-logo"><span>跑船</span><em>90</em><span>天</span></h1>
+          <p class="logo-sub">风暴值班 · 海员模拟器</p>
+          <p class="title-tagline">一条船，一个航次，一阵专挑你值班时来的风暴。</p>
+        </div>
+        <div class="title-bottom">
+          <div class="ref-card">
+            <span class="ref-label">美术主参考</span>
+            <b>渔力全开 × 求救航空</b>
+            <span class="ref-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+          <button id="btnStart" class="btn btn-primary btn-big" type="button"><span>⚓</span> 开始值班</button>
+          <div class="title-row">
+            <button id="btnGallery" class="btn btn-cream" type="button">美术与动作验收</button>
+            <span class="title-chip">全部模型 · Sculta Rattle</span>
+          </div>
+          <div class="title-meta">
+            <span>手机竖屏 H5 · 可离线部署</span>
+            <span>P0 v0.1</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Gameplay HUD -->
+      <section id="hud" class="screen hidden">
+        <div class="hud-chrome">
+          <header class="hud-top">
+            <div class="voyage-chip"><span class="live-dot"></span><span id="hudTime">04:00–08:00 班</span></div>
+            <div class="hud-actions">
+              <button id="btnCamera" class="icon-btn" type="button" aria-label="切换镜头">🎥</button>
+              <button id="btnMenu" class="icon-btn" type="button" aria-label="打开菜单">☰</button>
+            </div>
+          </header>
+          <div class="hud-sub">
+            <span id="hudContract">航次 23/90 天 · 合同倒计时 67 天</span>
+            <span class="scene-tag" id="hudScene">驾驶台</span>
+          </div>
+          <div class="status-row" aria-label="常驻状态">
+            <div class="status-pill fatigue" data-stat="fatigue">
+              <span class="stat-ico">⚡</span>
+              <div class="stat-main">
+                <div class="stat-line"><span>疲劳</span><b id="statFatigue">42</b></div>
+                <div class="stat-bar"><i id="barFatigue"></i></div>
+              </div>
+            </div>
+            <div class="status-pill seasick" data-stat="seasick">
+              <span class="stat-ico">🌊</span>
+              <div class="stat-main">
+                <div class="stat-line"><span>晕船</span><b id="statSeasick">38</b></div>
+                <div class="stat-bar"><i id="barSeasick"></i></div>
+              </div>
+            </div>
+            <div class="status-pill sanity" data-stat="sanity">
+              <span class="stat-ico">💛</span>
+              <div class="stat-main">
+                <div class="stat-line"><span>心理</span><b id="statSanity">72</b></div>
+                <div class="stat-bar"><i id="barSanity"></i></div>
+              </div>
+            </div>
+          </div>
+          <div class="broadcast">
+            <span class="broadcast-label">广播</span>
+            <span id="broadcastText">老轨：雾大，盯紧仪表。</span>
+          </div>
+          <div class="beat-progress"><i id="beatProgress"></i></div>
+        </div>
+
+        <div id="outcomeToast" class="outcome-toast hidden" role="status"></div>
+
+        <div id="thirdControls" class="third-controls hidden" aria-label="第三人称走动">
+          <button id="btnBack" class="walk-btn" type="button" aria-label="向后走">▼</button>
+          <div class="walk-label">第三人称走动<small>按住走 · 不会冲进控制台</small></div>
+          <button id="btnForward" class="walk-btn" type="button" aria-label="向前走">▲</button>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="hud-hint" id="controlHint">看准时机，做出你的选择</div>
+          <button id="btnSkip" class="btn btn-skip" type="button">快进至下一班 <span>⏩</span></button>
+        </div>
+      </section>
+
+      <!-- Event card -->
+      <section id="eventLayer" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="evTitle">
+        <div class="modal-shade"></div>
+        <article class="event-card">
+          <div class="event-topline">
+            <span id="evTag" class="event-tag">L1 两难</span>
+            <span id="evStep" class="event-step">EVENT 01</span>
+          </div>
+          <h2 id="evTitle">甲板上的箱子开始跳了</h2>
+          <p id="evBody" class="event-body"></p>
+          <div id="evOptions" class="event-options"></div>
+          <div class="event-foot">选择会立刻写入状态条与航海日志</div>
+        </article>
+      </section>
+
+      <!-- Settlement / log card -->
+      <section id="settlement" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="settlementTitle">
+        <div class="modal-shade strong"></div>
+        <article class="settlement-card">
+          <div class="settlement-head">
+            <div>
+              <div class="eyebrow small"><span class="eyebrow-dot"></span> 航次结算 · P0 切片结束</div>
+              <h2 id="settlementTitle">这趟船，先到这儿。</h2>
+            </div>
+            <div id="stamp" class="stamp">考核通过</div>
+          </div>
+          <img id="logCardImage" class="log-card-image" alt="一键航海日志卡预览">
+          <div class="settlement-actions">
+            <button id="btnSaveLog" class="btn btn-primary" type="button">保存竖版日志卡 PNG</button>
+            <button id="btnRunAgain" class="btn btn-cream" type="button">再跑一条船期</button>
+            <button id="btnToTitle" class="btn btn-ghost" type="button">返回标题</button>
+          </div>
+          <p class="settlement-note">未达目标按「软重来」处理：不死亡、不清零资历、不做羞辱播报。</p>
+        </article>
+      </section>
+
+      <!-- Menu sheet -->
+      <section id="menuSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-label="暂停菜单">
+        <div class="sheet-shade" data-close-sheet="menu"></div>
+        <div class="sheet-card">
+          <div class="sheet-handle"></div>
+          <h3>暂停一下，海又不会跑</h3>
+          <div class="sheet-actions">
+            <button id="btnCycleCameraSheet" class="btn btn-cream" type="button">🎥 切换镜头</button>
+            <button id="btnRestartRun" class="btn btn-cream" type="button">↻ 重新开始本班次</button>
+            <button id="btnMenuGallery" class="btn btn-cream" type="button">🔎 模型与动作验收</button>
+            <button id="btnPauseTitle" class="btn btn-ghost" type="button">返回标题</button>
+          </div>
+          <button class="btn btn-primary" data-close-sheet="menu" type="button">继续值班</button>
+        </div>
+      </section>
+
+      <!-- Model & animation gallery -->
+      <section id="galleryUI" class="screen gallery-ui hidden">
+        <header class="gallery-top">
+          <button id="btnGalleryBack" class="btn btn-cream btn-small" type="button">← 返回标题</button>
+          <div class="gallery-title">美术与动作验收</div>
+          <span class="sculta-chip">Sculta Rattle</span>
+        </header>
+        <nav id="galleryTabs" class="gallery-tabs" aria-label="验收场景">
+          <button type="button" data-tab="ship" class="active">整船</button>
+          <button type="button" data-tab="engine">机舱</button>
+          <button type="button" data-tab="bridge">驾驶台</button>
+          <button type="button" data-tab="corridor">走廊</button>
+          <button type="button" data-tab="cabin">宿舍</button>
+          <button type="button" data-tab="character">角色动作</button>
+        </nav>
+        <div id="galleryInfo" class="gallery-info"></div>
+        <div id="characterActions" class="rig-actions hidden">
+          <button type="button" data-rig="idle">待机</button>
+          <button type="button" data-rig="walk" class="active">走路</button>
+          <button type="button" data-rig="carry">搬货</button>
+        </div>
+        <div class="gallery-tip">拖动或点击上方页签 · 全部几何来自 Sculta Rattle · 环境为引擎程序化效果</div>
+      </section>
+
+      <div id="fatal" class="fatal hidden"></div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
