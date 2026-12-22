@@ -3,7 +3,7 @@
 > 最后更新：2026-12-23 04:05（Asia/Shanghai）  
 > 当前版本：**P0 H5 Demo v1.3**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`待提交（v1.3：泡面注水 3D 工位，基于 241c3d5 / c57cb34）`  
+> 最新提交：`3804521 feat: add Sculta 3D instant-noodle pour station with hold gesture`（本地提交，未 push）  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
 ## 0. v1.3 增量导读（最新，覆盖下文 v1.1/v1.2 旧值）
