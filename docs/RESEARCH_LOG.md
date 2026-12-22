@@ -441,3 +441,26 @@
 - 交互：`port_horn.renderer='3d'`；按住 3D 拉环（实时投影 `ringScreen/ringRadiusPx`）持续 1.5s；按住时拉环下移、拉索伸长、压力表指针上扬、喇叭口喷出蒸汽 Sprite、音波环扩散；松手即停并计 `breaks`；`breaks<=2` good 否则 rough；未完成不 `_finish`、未收工不回写数值。
 - 现场 NPC：`CREW_SCHEDULE.port.captain.station='horn'`、`port.chiefEngineer.station='horn'`（place 仍 bridge/engine、status 仍 onWatch，主场景外景仍不穿帮）；3D 侧翼甲板左站 **船长（全船总指挥·下令验收）**、右站 **老轨（轮机长·见证）**，头顶名牌。
 - 测试：`game.test` 3D 8 / 2D 0 并断言 port station；`actions-smoke` 用 `state.ringScreen` 真实触摸按住完成，并断言汽笛台现场只有船长+老轨名牌；`browser-smoke` 44/44。
+
+---
+
+## 2026-12-23 凌晨第九轮 · 全库平滑法线 + 整船/离泊港区 3D 化调研（v1.6）
+
+**本次任务**：用户反馈「人物建模和其他资产建模还有港口建模似乎都有棱有角的，没有 3D 渲染和实时」。本轮：给全库 OBJ 加折痕角平滑法线（不只手搓几何），用 Sculta 重建整船细节并新增 3D 离泊港区（岸壁码头/三台岸桥/堆场/仓库/调度塔/防波堤灯塔/拖轮/天际线），主舞台 `ship` 视图挂入 `port` 组，非风暴天空加薄云。
+
+### 参考核对（实际读取源码）
+
+| 仓库 / 文件 | 读到的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `mrdoob/three.js` 路 `examples/jsm/utils/BufferGeometryUtils.js`：`toCreasedNormals(geometry, creaseAngle = Math.PI/3, tolerance = 1e-4)` | 按量化位置哈希建 unique 顶点桶；面法线先归一化；桶内只累加 `dot(当前面法线, 邻面法线) > cos(crease)` 的面并归一化；比较基准是「当前面」，因此折痕两侧各自得到不混合的法线（硬边保留）；无面积/角度权重，是等权单位法线求和 | **采用折痕/邻接分组思路**（阈值沿用本项目 48°）；**拒绝其等权求和**：`round_box` 圆角与球极点附近三角面细长、顶点周向分布不均，等权会让法线偏向面数密的一侧，改为按邻面在当前顶点处的内角加权 |
+| `mrdoob/three.js` 路 `examples/jsm/loaders/OBJLoader.js`：`addFace` / `addFaceNormal` | 面数据没有 `vn` 索引时走 `addFaceNormal`：把一个面的叉积法线原样写给三个顶点；有 `vn` 才用文件法线；不重算、不平滑 | **拒绝直接换 OBJLoader**：查证 Sculta 导出的 289 个 OBJ 全部 `vn` 行为 0，等于 per-face 平面着色——这正是此前全库「有棱有角」的根因；继续用本地零依赖解析器，自建折痕平滑法线 |
+| `mrdoob/three.js` 路 `src/core/BufferGeometry.js`：`computeVertexNormals()` | 索引路径把未归一化叉积（模长 = 2×面积）累加到共享顶点再 `normalizeNormals()`，即面积加权；非索引路径（triangle soup）不跨面累加 | **拒绝**：面积加权同样会让大面压过圆角处的小面；我们的 OBJ 是非索引三角面，必须先按位置合并顶点，再做折痕分组的角加权 |
+
+### 本轮决定（v1.6）
+
+- **平滑法线（`demo/src/assets.js:buildGeometryFromOBJ`）**：保留 48° 折痕邻接，把邻面贡献由 1.0 改为该邻面在当前顶点处的内角 `acos(...)`（角加权）；盒子/面板等大于阈值的棱边仍是硬边。只改运行时法线，不改 OBJ 顶点；全库 289 件（角色/整船/港口/工位/设备）一次生效。
+- **整船重建（`SHIP` 19 件）**：船壳/上建/集装箱等段数提到 seg 36–48；新增 `ship_bow_rail`、`ship_bridge_rail`、`ship_hawse`、`ship_anchor`、`ship_forecastle`、`ship_forecastle_trim` 6 件；集装箱阵列改圆角 `round_box`（半径 0.22）。
+- **3D 离泊港区（新 `PORT` 36 件 `port_*`）**：`port_land` 陆域台地、`port_quay` 岸壁 + 压顶/护舷/标线/岸桥轨/系缆桩，岸桥 5 件（三台、跨三泊位），堆场 3 色，仓库 3 件（主体/双坡屋面/卷帘门），调度塔 3 件，灯光，防波堤 + 灯塔 3 件，拖轮 5 件，航标浮筒，天际线 3 件（楼体/三面窗带/女儿墙屋顶与桅杆）。`stage.js:VIEWS.ship.groups` 加入 `'port'`；港口组 `castShadow:false` 控开销。
+- **天空薄云（`demo/src/environment.js`）**：非风暴（`uStorm` 低）时在片元着色器用现有 `fbm` 叠一层低对比暖白云带，随 `uTime` 缓慢漂移；不新增 RenderTarget/采样贴图（沿用 v1.5 对 `Sky.js` 体积云的拒绝结论）。
+- **构建脚本**：`chain()` 的数组基座在 `n=2` 时不再产生 `copies=1` 的非法线性阵列，改为普通 union；Sculta `sculta_compose` 单次上限 64 步，天际线窗带改用每立面 1 步线性阵列（整个 `port_skyline_windows` 仅 21 步）。
+- 规模与测试：289 件 / 269,934 三角面 / 10,224 KiB（port 36）；`game.test` 通过、`rig.test` 38,262、`browser-smoke` 44/44、`actions-smoke` 46/46。

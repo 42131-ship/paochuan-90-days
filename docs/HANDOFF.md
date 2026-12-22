@@ -1,12 +1,27 @@
 # 《跑船90天》项目交接文档
 
-> 最后更新：2026-12-23 05:48（Asia/Shanghai）  
-> 当前版本：**P0 H5 Demo v1.5**  
+> 最后更新：2026-12-23 07:15（Asia/Shanghai）  
+> 当前版本：**P0 H5 Demo v1.6**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`6e9eb40 feat: add Sculta 3D bridge-wing horn station to complete 8/8 3D workstations`（本地提交，未 push）  
+> 最新提交：`<v1.6 功能提交，见 §10>`（本地提交，未 push）  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
-## 0. v1.5 增量导读（最新，覆盖下文 v1.1–v1.4 旧值）
+## 0. v1.6 增量导读（最新，覆盖下文 v1.1–v1.5 旧值）
+
+- 当前版本 **v1.6（2026-12-23 07:15）**：回应用户反馈「人物建模和其他资产建模还有港口建模似乎都有棱有角的，没有 3D 渲染和实时」——根因是 Sculta 导出的 OBJ 全部没有 `vn`（顶点法线），`assets.js` 原先等价于逐面平面着色。本轮 **不动 OBJ 顶点**，只改运行时法线 + 用 Sculta 重建整船/新增 3D 离泊港区 + 天空薄云。
+- **全库平滑法线（`demo/src/assets.js:buildGeometryFromOBJ`）**：保留 48° 折痕邻接分组；邻面贡献由 1.0 改为「该邻面在当前顶点处的内角」（角加权），修掉球极点/圆柱边缘小面偏置；>48° 的盒子/面板棱边仍为硬边。角色/整船/港口/工位 289 件一次生效。实测标题、角色图鉴、驾驶台、宿舍、整船均明显圆润。
+- **整船重建（`SHIP` 19 件）**：船壳/底部红漆/甲板/上建/橙色件/集装箱段数提到 seg 36–48；集装箱阵列改圆角 `round_box`（0.22）；新增 6 件：`ship_bow_rail`（船首护栏）、`ship_bridge_rail`（桥楼栏杆）、`ship_hawse`（锚链孔围板）、`ship_anchor`（船锚）、`ship_forecastle`（首楼甲板）、`ship_forecastle_trim`（首楼压顶/系缆件）。`ship` 组 47,744 三角面。
+- **3D 离泊港区（新 `PORT` 36 件 `port_*`）**：`port_land` 陆域台地（与码头齐平 z=3.10）；`port_quay` 岸壁 + 压顶/护舷/标线/岸桥轨/系缆桩；岸桥 5 件（`port_crane_frame/boom/cabin/glass/cables`，三台跨 y=-76/-24/+28）；堆场 3 色（teal/coral/cream）；仓库 3 件（主体/双坡屋面/卷帘门）；调度塔 3 件（塔身/玻璃指挥舱/顶盖天线）；`port_lights`；防波堤 + 灯塔 3 件；拖轮 5 件（船体/驾驶室/烟囱桅杆靠球/红箍腰线/舷窗）；航标浮筒；天际线 3 件（楼体/三面水平窗带/女儿墙压顶+屋顶机房+桅杆）。`stage.js:VIEWS.ship.groups` 加入 `'port'`，港口组 `castShadow:false`；`ship` 组 + 港口共 47,744 + 56,160 三角面。
+- **天空薄云（`demo/src/environment.js:SkyDome`）**：非风暴（`uStorm` 低）时在片元着色器用现有 `fbm` 叠一层低对比暖白云带，随 `uTime` 缓慢漂移；不引入 RenderTarget/新贴图（沿用 v1.5 对 `Sky.js` 体积云的拒绝结论）。
+- **构建脚本**：`chain()` 的数组基座在 `n=2` 时不再产生 `copies=1` 的非法线性阵列（改普通 union）；`sculta_compose` 单次上限 64 步，天际线窗带改用「每立面 1 步线性阵列」。全库 **289 OBJ / 269,934 三角面 / 10,469,451 B（约 10,224 KiB / 9.98 MiB）**，分组 character 30 / ship 19 / engine 13 / bridge 14 / corridor 11 / cabin 16 / work3d 150 / **port 36**。`ASSETS = ... + HORN + PORT`。
+- **图鉴与实拍**：`main.js` 整船图鉴标题改为「整船外观 · 215 m 级 Q 化集装箱船 + 离泊港区」，说明与三角面/OBJ 数改为动态 `triFor('ship') + triFor('port')`（19 + 36）；重拍 `docs/assets/demo/p0-title.jpg`、`p0-gallery-ship.jpg`、`p0-gallery-character-walk.jpg`、`p0-gallery-bridge.jpg`、`p0-gallery-cabin.jpg`（1266×585），`docs/assets/demo/` 现共 46 张。
+- **测试**：`game.test` 通过、`rig.test` 38,262、`actions-smoke` **46/46**、`browser-smoke` **44/44**（均为最终 289 件状态下重跑）；`view-audit.mjs` 无 console error，`ship` 视图 `tris=109,198, calls=54`。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第九轮：`mrdoob/three.js` `BufferGeometryUtils.toCreasedNormals`（采用折痕分组、拒绝等权求和）、`OBJLoader.addFaceNormal`（确认无 `vn` 即逐面平面着色，不换加载器）、`BufferGeometry.computeVertexNormals`（面积加权拒绝）。
+- **下一步**：同 v1.5 末尾（NPC 岗位微动作与跨拍过渡 → TapTap 打包（`taptap-cli` 已装，待用户 `auth` 登录并给 app/dev 凭据）→ 联机同步/远端玩家名牌）。8 项动作已全部 3D 化，不要重复做。
+
+---
+
+## 0.1 v1.5 增量导读（上一轮，历史；数值已被 v1.6 覆盖）
 
 - 当前版本 **v1.5（2026-12-23 05:48）**：按 §9 完成最后 1 个 2D→3D，把 `port_horn`（离泊鸣笛）升级为 Sculta 3D 驾驶台侧翼汽笛台，`renderer:'3d'`；至此 **8 个动作全部为 3D 工位**（绑扎、应急舵机、油水分离器、护栏保养、值班交接章、泡面注水、冷水洗脸、离泊鸣笛），Canvas2D 真实手势仅保留为历史实现/回退路径（`renderer` 缺省时仍可用）。
 - **新增 24 件 `work_horn_*`（HORN 列表）**：侧翼甲板+防滑筋、黄色警示线、前舷墙+踢脚、7 道加强嵌板、柚木扶手帽、右侧奶油栏杆、汽笛立柱+底座+斜撑+装饰箍、分段扩张黄铜喇叭口+喉管+三道箍环、深色喇叭内壁、托架、青绿压缩空气管、控制盒、黄铜铭牌、压力表盘、黄铜表圈、可摆橙针、拉索悬臂、黄铜滑轮组、橙色拉索静态段、可变长度拉索、橙色拉环、救生圈+四段奶油反光带、汽笛音波环。全库 **247 OBJ / 180,486 三角面 / 7,097,537 B（约 6.77 MiB），work3d 150**。`ASSETS = ... + DETAIL + HANDOVER + MEAL + WASH + HORN`。

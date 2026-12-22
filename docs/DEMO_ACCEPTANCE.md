@@ -1,9 +1,26 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚 — 2026-12-23 凌晨（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v1.5（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
+范围：`demo/` 静态 H5 原型 **v1.6（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
 
-## v1.5 验收（2026-12-23 05:48，最新）
+## v1.6 验收（2026-12-23 07:15，最新）
+
+范围：`demo/` 静态 H5 原型 **v1.6**（手机横屏 + 真实手势 + 8 个 3D 工位 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio + 平滑法线 + 整船/港区 3D 外景） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 TapTap。下方 v0.x–v1.5 各节保留为历史验收记录。
+
+- **触发与根因**：用户反馈「人物建模和其他资产建模还有港口建模似乎都有棱有角的，没有 3D 渲染和实时」。查证：`demo/assets/models/*.obj` 全部没有 `vn` 行（`grep -c "^vn "` = 0），`assets.js:buildGeometryFromOBJ` 只按顶点位置算面法线并做 48° 折痕合并，但面对 `round_box` 圆角/球极点处的大小面用等权求和，法线偏向小面一侧；外景原本只有 13 件整船资产、无港口。
+- **平滑法线（`demo/src/assets.js`）**：邻面贡献从 1.0 改为该邻面在当前顶点处的内角（角加权），仍保留 48° 折痕阈值；只改运行时法线，不改 OBJ 顶点。角色（30 件）、整船、港区、工位设备共 289 件一次生效；标题/角色图鉴/驾驶台/宿舍/整船实拍确认圆润且硬边保留。
+- **整船重建（`SHIP` 19 件，`--only ship_ port_ --force` 重编）**：船壳/底部/甲板/上建/橙色件/集装箱段数提到 seg 36–48；集装箱阵列改圆角 `round_box`（半径 0.22）；新增 `ship_bow_rail`、`ship_bridge_rail`、`ship_hawse`、`ship_anchor`、`ship_forecastle`、`ship_forecastle_trim`。ship 组 47,744 三角面（原 13 件）。
+- **3D 离泊港区（`PORT` 36 件 `port_*`）**：`port_land`、`port_quay`、`port_quay_coping`、`port_quay_fender`、`port_quay_markings`、`port_crane_rails`、`port_bollards`、`port_crane_frame/boom/cabin/glass/cables`、`port_yard_teal/coral/cream`、`port_shed_body/roof/doors`、`port_tower_body/glass/top`、`port_lights`、`port_breakwater`、`port_lighthouse`、`port_lighthouse_band/lamp`、`port_tug_hull/cabin/trim/fender/glass`、`port_buoys`、`port_skyline`、`port_skyline_windows`、`port_skyline_roof`；全部 `sculta_compose` + `sculta_inspect` 闭合通过；port 组 56,160 三角面。全库 **289 OBJ / 269,934 三角面 / 10,469,451 B（约 10,224 KiB / 9.98 MiB）**，分组 character 30 / ship 19 / engine 13 / bridge 14 / corridor 11 / cabin 16 / work3d 150 / port 36。
+- **舞台与天空**：`stage.js:VIEWS.ship.groups = ['ship','port']`（`title` 仍只 `ship`），`groups.port` 挂载时 `castShadow:false`；`environment.js:SkyDome` 非风暴时用 `fbm` 叠低对比暖白云带；`main.js` 整船图鉴标题/说明/三角面计数改为 `ship + 港口`（`19 个整船 OBJ + 36 个港口 OBJ`）。
+- **构建脚本修复**：`chain()` 数组基座 `n=2` 不再产生 `copies=1`（Sculta 报 `Linear arrays need multiple copies and nonzero pitch`），改普通 union；`sculta_compose` 单次 ≤64 步，`port_skyline_windows` 用「每立面 1 步线性阵列」（21 步）。
+- **测试实测**：`game.test.mjs` 通过；`rig.test.mjs` **38,262** 断言通过；`actions-smoke.mjs` **46/46**；`browser-smoke.mjs` 单独运行 **44/44**（四项均在最终 289 件状态下依次重跑，无 console error）。`view-audit.mjs` 实拍：`ship` 视图 `tris=109,198, calls=54`、gallery tabs 正常、无日志错误。
+- **实拍**：重拍 `p0-title.jpg`、`p0-gallery-ship.jpg`（整船 + 3D 港区）、`p0-gallery-character-walk.jpg`、`p0-gallery-bridge.jpg`、`p0-gallery-cabin.jpg`（1266×585，由 `.work/view-audit.mjs` 截 `.work/action-shots/audit-*.png` 转 JPEG），`docs/assets/demo/` 现共 46 张。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第九轮：three.js `BufferGeometryUtils.toCreasedNormals`（采用折痕分组、拒绝等权求和）、`OBJLoader.addFaceNormal`（确认无 `vn` 走逐面平面着色，不换加载器）、`BufferGeometry.computeVertexNormals`（面积加权拒绝）。
+- **边界（更新）**：轮廓圆润问题是着色法线而非模型段数不足（段数已随整船/港口提高）；港口为静态布景不投影阴影、不参与拾取；NPC 仍只有 Idle、无岗位微动作/跨拍过渡；真机打包/联机未实现；其余口径不变。
+
+---
+
+## v1.5 验收（2026-12-23 05:48（历史））
 
 范围：`demo/` 静态 H5 原型 **v1.5**（手机横屏 + 真实手势 + 8 个 3D 工位 + 0 个 Canvas2D 节拍 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。下方 v0.x–v1.4 各节保留为历史验收记录。
 

@@ -349,9 +349,9 @@
         215.65,
         20.08
       ],
-      "vertices": 1019,
-      "triangles": 2034,
-      "bytes": 82895
+      "vertices": 2402,
+      "triangles": 4800,
+      "bytes": 208591
     },
     {
       "id": "ship_bottom_red",
@@ -363,9 +363,9 @@
         209.675,
         8.14
       ],
-      "vertices": 490,
-      "triangles": 976,
-      "bytes": 38463
+      "vertices": 1178,
+      "triangles": 2352,
+      "bytes": 98809
     },
     {
       "id": "ship_deck_cream",
@@ -377,9 +377,9 @@
         201.56,
         2.45
       ],
-      "vertices": 428,
-      "triangles": 852,
-      "bytes": 32092
+      "vertices": 1014,
+      "triangles": 2024,
+      "bytes": 80208
     },
     {
       "id": "ship_superstructure_cream",
@@ -391,9 +391,9 @@
         27.7,
         19.95
       ],
-      "vertices": 1464,
-      "triangles": 2924,
-      "bytes": 112283
+      "vertices": 2080,
+      "triangles": 4156,
+      "bytes": 168925
     },
     {
       "id": "ship_windows_glass",
@@ -419,9 +419,9 @@
         21.8395,
         16.0284
       ],
-      "vertices": 1288,
-      "triangles": 2556,
-      "bytes": 102744
+      "vertices": 2288,
+      "triangles": 4556,
+      "bytes": 196741
     },
     {
       "id": "ship_trim_teal",
@@ -461,9 +461,9 @@
         103.3,
         10.57
       ],
-      "vertices": 472,
-      "triangles": 708,
-      "bytes": 23802
+      "vertices": 2832,
+      "triangles": 5428,
+      "bytes": 197066
     },
     {
       "id": "ship_container_coral",
@@ -475,9 +475,9 @@
         103.3,
         10.57
       ],
-      "vertices": 296,
-      "triangles": 444,
-      "bytes": 14658
+      "vertices": 1776,
+      "triangles": 3404,
+      "bytes": 121707
     },
     {
       "id": "ship_container_yellow",
@@ -489,9 +489,9 @@
         103.3,
         7.92
       ],
-      "vertices": 312,
-      "triangles": 468,
-      "bytes": 15214
+      "vertices": 1872,
+      "triangles": 3588,
+      "bytes": 127883
     },
     {
       "id": "ship_container_blue",
@@ -503,9 +503,9 @@
         103.3,
         7.92
       ],
-      "vertices": 280,
-      "triangles": 420,
-      "bytes": 13853
+      "vertices": 1680,
+      "triangles": 3220,
+      "bytes": 114954
     },
     {
       "id": "ship_container_cream",
@@ -517,9 +517,93 @@
         103.3,
         10.57
       ],
-      "vertices": 336,
-      "triangles": 504,
-      "bytes": 16787
+      "vertices": 2016,
+      "triangles": 3864,
+      "bytes": 138517
+    },
+    {
+      "id": "ship_bow_rail",
+      "group": "ship",
+      "color": "cream",
+      "file": "ship_bow_rail.obj",
+      "dims": [
+        30.0591,
+        17.6447,
+        1.645
+      ],
+      "vertices": 628,
+      "triangles": 1292,
+      "bytes": 45881
+    },
+    {
+      "id": "ship_bridge_rail",
+      "group": "ship",
+      "color": "cream",
+      "file": "ship_bridge_rail.obj",
+      "dims": [
+        26.82,
+        10.32,
+        1.255
+      ],
+      "vertices": 476,
+      "triangles": 1032,
+      "bytes": 31082
+    },
+    {
+      "id": "ship_hawse",
+      "group": "ship",
+      "color": "trim_teal",
+      "file": "ship_hawse.obj",
+      "dims": [
+        35.74,
+        3.14,
+        3.14
+      ],
+      "vertices": 672,
+      "triangles": 1336,
+      "bytes": 47005
+    },
+    {
+      "id": "ship_anchor",
+      "group": "ship",
+      "color": "dash_navy",
+      "file": "ship_anchor.obj",
+      "dims": [
+        39.2,
+        2.835,
+        5.1
+      ],
+      "vertices": 438,
+      "triangles": 868,
+      "bytes": 31658
+    },
+    {
+      "id": "ship_forecastle",
+      "group": "ship",
+      "color": "trim_teal",
+      "file": "ship_forecastle.obj",
+      "dims": [
+        13.5,
+        14.56,
+        7.11
+      ],
+      "vertices": 615,
+      "triangles": 1206,
+      "bytes": 41541
+    },
+    {
+      "id": "ship_forecastle_trim",
+      "group": "ship",
+      "color": "console_gold",
+      "file": "ship_forecastle_trim.obj",
+      "dims": [
+        13.64,
+        13.08,
+        2.92
+      ],
+      "vertices": 1032,
+      "triangles": 2048,
+      "bytes": 76316
     },
     {
       "id": "engine_floor_slate",
@@ -3460,6 +3544,510 @@
       "vertices": 512,
       "triangles": 1024,
       "bytes": 44310
+    },
+    {
+      "id": "port_land",
+      "group": "port",
+      "color": "container_cream",
+      "file": "port_land.obj",
+      "dims": [
+        60.6,
+        284.0,
+        5.2
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 16854
+    },
+    {
+      "id": "port_quay",
+      "group": "port",
+      "color": "floor_slate",
+      "file": "port_quay.obj",
+      "dims": [
+        58.0,
+        232.0,
+        5.2
+      ],
+      "vertices": 224,
+      "triangles": 444,
+      "bytes": 16003
+    },
+    {
+      "id": "port_quay_coping",
+      "group": "port",
+      "color": "container_cream",
+      "file": "port_quay_coping.obj",
+      "dims": [
+        1.4,
+        232.0,
+        0.34
+      ],
+      "vertices": 80,
+      "triangles": 156,
+      "bytes": 4907
+    },
+    {
+      "id": "port_quay_fender",
+      "group": "port",
+      "color": "dash_navy",
+      "file": "port_quay_fender.obj",
+      "dims": [
+        1.0,
+        232.0,
+        2.7
+      ],
+      "vertices": 1916,
+      "triangles": 3828,
+      "bytes": 142987
+    },
+    {
+      "id": "port_quay_markings",
+      "group": "port",
+      "color": "container_yellow",
+      "file": "port_quay_markings.obj",
+      "dims": [
+        18.4,
+        225.62,
+        0.05
+      ],
+      "vertices": 112,
+      "triangles": 168,
+      "bytes": 5330
+    },
+    {
+      "id": "port_crane_rails",
+      "group": "port",
+      "color": "trim_teal",
+      "file": "port_crane_rails.obj",
+      "dims": [
+        13.3,
+        224.0,
+        0.35
+      ],
+      "vertices": 208,
+      "triangles": 408,
+      "bytes": 13189
+    },
+    {
+      "id": "port_bollards",
+      "group": "port",
+      "color": "dash_navy",
+      "file": "port_bollards.obj",
+      "dims": [
+        1.9,
+        211.9,
+        1.785
+      ],
+      "vertices": 1320,
+      "triangles": 2596,
+      "bytes": 92671
+    },
+    {
+      "id": "port_crane_frame",
+      "group": "port",
+      "color": "hull_orange",
+      "file": "port_crane_frame.obj",
+      "dims": [
+        14.5,
+        122.4,
+        47.35
+      ],
+      "vertices": 3940,
+      "triangles": 7952,
+      "bytes": 301674
+    },
+    {
+      "id": "port_crane_boom",
+      "group": "port",
+      "color": "hull_orange",
+      "file": "port_crane_boom.obj",
+      "dims": [
+        70.5,
+        107.2,
+        12.6999
+      ],
+      "vertices": 780,
+      "triangles": 1548,
+      "bytes": 56772
+    },
+    {
+      "id": "port_crane_cabin",
+      "group": "port",
+      "color": "cream",
+      "file": "port_crane_cabin.obj",
+      "dims": [
+        60.2,
+        112.6,
+        10.95
+      ],
+      "vertices": 1104,
+      "triangles": 2172,
+      "bytes": 75541
+    },
+    {
+      "id": "port_crane_glass",
+      "group": "port",
+      "color": "glass_navy",
+      "file": "port_crane_glass.obj",
+      "dims": [
+        50.01,
+        109.9,
+        8.05
+      ],
+      "vertices": 120,
+      "triangles": 180,
+      "bytes": 5881
+    },
+    {
+      "id": "port_crane_cables",
+      "group": "port",
+      "color": "dash_navy",
+      "file": "port_crane_cables.obj",
+      "dims": [
+        4.9,
+        106.95,
+        9.45
+      ],
+      "vertices": 696,
+      "triangles": 1332,
+      "bytes": 48637
+    },
+    {
+      "id": "port_yard_teal",
+      "group": "port",
+      "color": "container_teal",
+      "file": "port_yard_teal.obj",
+      "dims": [
+        26.26,
+        142.3,
+        7.92
+      ],
+      "vertices": 3360,
+      "triangles": 6440,
+      "bytes": 245978
+    },
+    {
+      "id": "port_yard_coral",
+      "group": "port",
+      "color": "container_coral",
+      "file": "port_yard_coral.obj",
+      "dims": [
+        18.46,
+        129.3,
+        7.92
+      ],
+      "vertices": 2304,
+      "triangles": 4416,
+      "bytes": 171081
+    },
+    {
+      "id": "port_yard_cream",
+      "group": "port",
+      "color": "container_cream",
+      "file": "port_yard_cream.obj",
+      "dims": [
+        12.86,
+        131.3,
+        10.57
+      ],
+      "vertices": 2496,
+      "triangles": 4784,
+      "bytes": 186289
+    },
+    {
+      "id": "port_shed_body",
+      "group": "port",
+      "color": "container_cream",
+      "file": "port_shed_body.obj",
+      "dims": [
+        26.0,
+        150.0,
+        16.0
+      ],
+      "vertices": 240,
+      "triangles": 472,
+      "bytes": 17056
+    },
+    {
+      "id": "port_shed_roof",
+      "group": "port",
+      "color": "trim_teal",
+      "file": "port_shed_roof.obj",
+      "dims": [
+        28.4,
+        152.6,
+        3.6
+      ],
+      "vertices": 520,
+      "triangles": 1032,
+      "bytes": 38567
+    },
+    {
+      "id": "port_shed_doors",
+      "group": "port",
+      "color": "container_coral",
+      "file": "port_shed_doors.obj",
+      "dims": [
+        0.445,
+        133.6,
+        9.725
+      ],
+      "vertices": 120,
+      "triangles": 216,
+      "bytes": 6337
+    },
+    {
+      "id": "port_tower_body",
+      "group": "port",
+      "color": "cream",
+      "file": "port_tower_body.obj",
+      "dims": [
+        10.8,
+        10.8,
+        28.6
+      ],
+      "vertices": 128,
+      "triangles": 252,
+      "bytes": 9407
+    },
+    {
+      "id": "port_tower_glass",
+      "group": "port",
+      "color": "glass_navy",
+      "file": "port_tower_glass.obj",
+      "dims": [
+        11.6,
+        11.6,
+        4.7
+      ],
+      "vertices": 66,
+      "triangles": 128,
+      "bytes": 4085
+    },
+    {
+      "id": "port_tower_top",
+      "group": "port",
+      "color": "trim_teal",
+      "file": "port_tower_top.obj",
+      "dims": [
+        12.8,
+        12.8,
+        11.95
+      ],
+      "vertices": 636,
+      "triangles": 1268,
+      "bytes": 48914
+    },
+    {
+      "id": "port_lights",
+      "group": "port",
+      "color": "warm_light",
+      "file": "port_lights.obj",
+      "dims": [
+        121.05,
+        261.1,
+        43.0
+      ],
+      "vertices": 456,
+      "triangles": 896,
+      "bytes": 34618
+    },
+    {
+      "id": "port_breakwater",
+      "group": "port",
+      "color": "floor_slate",
+      "file": "port_breakwater.obj",
+      "dims": [
+        10.0,
+        262.0,
+        5.325
+      ],
+      "vertices": 356,
+      "triangles": 708,
+      "bytes": 26095
+    },
+    {
+      "id": "port_lighthouse",
+      "group": "port",
+      "color": "cream",
+      "file": "port_lighthouse.obj",
+      "dims": [
+        9.2,
+        9.2,
+        15.3
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12479
+    },
+    {
+      "id": "port_lighthouse_band",
+      "group": "port",
+      "color": "hull_red",
+      "file": "port_lighthouse_band.obj",
+      "dims": [
+        6.6,
+        6.6,
+        19.5
+      ],
+      "vertices": 413,
+      "triangles": 814,
+      "bytes": 30918
+    },
+    {
+      "id": "port_lighthouse_lamp",
+      "group": "port",
+      "color": "glass_navy",
+      "file": "port_lighthouse_lamp.obj",
+      "dims": [
+        5.0,
+        5.0,
+        3.0
+      ],
+      "vertices": 50,
+      "triangles": 96,
+      "bytes": 2815
+    },
+    {
+      "id": "port_tug_hull",
+      "group": "port",
+      "color": "hull_orange",
+      "file": "port_tug_hull.obj",
+      "dims": [
+        8.6,
+        138.955,
+        4.918
+      ],
+      "vertices": 818,
+      "triangles": 1628,
+      "bytes": 64284
+    },
+    {
+      "id": "port_tug_cabin",
+      "group": "port",
+      "color": "cream",
+      "file": "port_tug_cabin.obj",
+      "dims": [
+        6.8,
+        120.0,
+        6.9
+      ],
+      "vertices": 888,
+      "triangles": 1768,
+      "bytes": 65944
+    },
+    {
+      "id": "port_tug_trim",
+      "group": "port",
+      "color": "trim_teal",
+      "file": "port_tug_trim.obj",
+      "dims": [
+        9.44,
+        122.32,
+        12.04
+      ],
+      "vertices": 712,
+      "triangles": 1408,
+      "bytes": 50870
+    },
+    {
+      "id": "port_tug_fender",
+      "group": "port",
+      "color": "hull_red",
+      "file": "port_tug_fender.obj",
+      "dims": [
+        8.7,
+        135.1,
+        6.275
+      ],
+      "vertices": 336,
+      "triangles": 656,
+      "bytes": 22654
+    },
+    {
+      "id": "port_tug_glass",
+      "group": "port",
+      "color": "glass_navy",
+      "file": "port_tug_glass.obj",
+      "dims": [
+        5.5,
+        115.4,
+        4.325
+      ],
+      "vertices": 64,
+      "triangles": 96,
+      "bytes": 3015
+    },
+    {
+      "id": "port_buoys",
+      "group": "port",
+      "color": "hull_red",
+      "file": "port_buoys.obj",
+      "dims": [
+        19.2,
+        263.2,
+        3.7025
+      ],
+      "vertices": 362,
+      "triangles": 716,
+      "bytes": 27045
+    },
+    {
+      "id": "port_skyline",
+      "group": "port",
+      "color": "stage_mint",
+      "file": "port_skyline.obj",
+      "dims": [
+        55.0,
+        325.0,
+        34.0
+      ],
+      "vertices": 821,
+      "triangles": 1618,
+      "bytes": 59424
+    },
+    {
+      "id": "port_skyline_windows",
+      "group": "port",
+      "color": "container_teal",
+      "file": "port_skyline_windows.obj",
+      "dims": [
+        51.65,
+        325.3,
+        27.5
+      ],
+      "vertices": 600,
+      "triangles": 900,
+      "bytes": 28529
+    },
+    {
+      "id": "port_skyline_roof",
+      "group": "port",
+      "color": "trim_teal",
+      "file": "port_skyline_roof.obj",
+      "dims": [
+        56.8,
+        326.8,
+        29.7
+      ],
+      "vertices": 1443,
+      "triangles": 2854,
+      "bytes": 101770
+    },
+    {
+      "id": "port_far_hills",
+      "group": "port",
+      "color": "mint",
+      "file": "port_far_hills.obj",
+      "dims": [
+        175.0,
+        595.2,
+        81.84
+      ],
+      "vertices": 719,
+      "triangles": 1434,
+      "bytes": 59201
     }
   ]
 }

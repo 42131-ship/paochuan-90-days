@@ -75,9 +75,11 @@ def chain(base, *others):
         out.append(first)
         rest = dict(base)
         rest["op"] = "union"
-        rest["copies"] = n - 1
-        rest["pitch"] = pitch
         rest["translate"] = [base["translate"][i] + pitch[i] for i in range(3)]
+        if n - 1 > 1:
+            # Sculta rejects arrays with a single copy; a 2-item array becomes plain union.
+            rest["copies"] = n - 1
+            rest["pitch"] = pitch
         out.append(rest)
     else:
         out.append(base)
@@ -212,31 +214,63 @@ CHAR = [
 def container_row(x, tier, start_bay, count):
     z = 11.88 + 2.65 * tier
     y = -34 + 13.0 * start_bay
-    return C("box", [2.46, 12.3, 2.62], (x, y, z), n=count, pitch=[0, 13.0, 0])
+    return C("round_box", [2.46, 12.3, 2.62, 0.22], (x, y, z), n=count, pitch=[0, 13.0, 0], seg=8)
+
+
+import math
+
+
+def bow_rail_steps():
+    """Forecastle rail following the elliptical bow deck (deck top ~z=11.3)."""
+    pts = []
+    steps = []
+    for i in range(11):
+        th = math.radians(-74 + 14.8 * i)
+        x = 15.5 * math.sin(th)
+        y = 80 + 24.0 * math.cos(th)
+        pts.append((x, y))
+        steps.append(S("cylinder", [0.13, 1.55], (x, y, 11.25), seg=12))
+    for i in range(10):
+        x0, y0 = pts[i]
+        x1, y1 = pts[i + 1]
+        dx, dy = x1 - x0, y1 - y0
+        length = math.hypot(dx, dy)
+        ang = math.degrees(-math.atan2(dx, dy))
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        steps.append(S("box", [0.20, length + 0.12, 0.20], (mx, my, 12.02), rot=(0, 0, ang)))
+        steps.append(S("box", [0.14, length + 0.12, 0.14], (mx, my, 11.48), rot=(0, 0, ang)))
+    return steps
+
+
+def port_tug_steps(builder):
+    steps = []
+    for bx, by in [(-26.5, 48.0), (-27.5, -62.0)]:
+        steps.extend(builder(bx, by))
+    return steps
 
 
 SHIP = [
     asset("ship_hull_orange", "ship", "hull_orange", chain(
-        S("round_box", [36.4, 186.0, 16.0, 4.2], (0, -10, 1.5), seg=24),
-        S("sphere", [18.5], (0, 80, 1.1), scale=(0.99, 1.55, 0.54), seg=32),
-        S("sphere", [18.5], (0, -96.8, 1.2), scale=(0.99, 0.55, 0.54), seg=32),
+        S("round_box", [36.4, 186.0, 16.0, 4.2], (0, -10, 1.5), seg=48),
+        S("sphere", [18.5], (0, 80, 1.1), scale=(0.99, 1.55, 0.54), seg=48),
+        S("sphere", [18.5], (0, -96.8, 1.2), scale=(0.99, 0.55, 0.54), seg=48),
     ), expect=([36.8, 216.0, 19.7], 2.0), note="215m-class stylised hull"),
     asset("ship_bottom_red", "ship", "hull_red", chain(
-        S("round_box", [36.85, 182.0, 4.7, 2.0], (0, -10, -3.4), seg=24),
-        S("sphere", [18.5], (0, 80, -3.9), scale=(1.0, 1.55, 0.22), seg=24),
+        S("round_box", [36.85, 182.0, 4.7, 2.0], (0, -10, -3.4), seg=40),
+        S("sphere", [18.5], (0, 80, -3.9), scale=(1.0, 1.55, 0.22), seg=40),
     )),
     asset("ship_deck_cream", "ship", "cream", chain(
-        S("round_box", [34.2, 176.0, 1.1, 0.5], (0, -8, 10.0), seg=20),
-        S("sphere", [18.0], (0, 80, 11.0), scale=(0.92, 1.42, 0.05), seg=24),
+        S("round_box", [34.2, 176.0, 1.1, 0.5], (0, -8, 10.0), seg=36),
+        S("sphere", [18.0], (0, 80, 11.0), scale=(0.92, 1.42, 0.05), seg=36),
     )),
     asset("ship_superstructure_cream", "ship", "cream", chain(
-        S("round_box", [27.0, 25.0, 7.3, 2.1], (0, -55, 14.2), seg=24),
-        S("round_box", [24.0, 21.0, 4.8, 1.6], (0, -56.5, 20.2), seg=24),
-        S("round_box", [28.5, 12.5, 3.5, 1.4], (0, -54.5, 24.1), seg=24),
-        S("round_box", [26.5, 10.5, 0.9, 0.38], (0, -55, 26.15), seg=24),
+        S("round_box", [27.0, 25.0, 7.3, 2.1], (0, -55, 14.2), seg=32),
+        S("round_box", [24.0, 21.0, 4.8, 1.6], (0, -56.5, 20.2), seg=32),
+        S("round_box", [28.5, 12.5, 3.5, 1.4], (0, -54.5, 24.1), seg=32),
+        S("round_box", [26.5, 10.5, 0.9, 0.38], (0, -55, 26.15), seg=32),
         S("round_box", [4.6, 9.5, 2.0, 0.9], (-14.8, -54.5, 23.85), seg=24),
         S("round_box", [4.6, 9.5, 2.0, 0.9], (14.8, -54.5, 23.85), seg=24),
-        S("round_box", [7.2, 6.4, 8.0, 1.5], (0, -67, 26.5), seg=24),
+        S("round_box", [7.2, 6.4, 8.0, 1.5], (0, -67, 26.5), seg=28),
     )),
     asset("ship_windows_glass", "ship", "glass_navy", chain(
         C("box", [3.4, 0.35, 1.55], (-9, -48.15, 24.0), n=4, pitch=[6, 0, 0]),
@@ -248,11 +282,11 @@ SHIP = [
         C("box", [0.3, 1.3, 1.05], (-12.12, -61.5, 20.4), n=3, pitch=[0, 6.0, 0]),
     )),
     asset("ship_orange_caps", "ship", "hull_orange", chain(
-        S("round_box", [7.85, 7.05, 2.3, 1.0], (0, -67, 31.0), seg=24),
-        S("sphere", [2.17], (16.15, -61.2, 17.25), scale=(0.62, 1.85, 0.52), seg=24),
-        S("sphere", [2.17], (16.15, -52.7, 17.25), scale=(0.62, 1.85, 0.52), seg=24),
-        S("sphere", [2.17], (-16.15, -61.2, 17.25), scale=(0.62, 1.85, 0.52), seg=24),
-        S("sphere", [2.17], (-16.15, -52.7, 17.25), scale=(0.62, 1.85, 0.52), seg=24),
+        S("round_box", [7.85, 7.05, 2.3, 1.0], (0, -67, 31.0), seg=32),
+        S("sphere", [2.17], (16.15, -61.2, 17.25), scale=(0.62, 1.85, 0.52), seg=32),
+        S("sphere", [2.17], (16.15, -52.7, 17.25), scale=(0.62, 1.85, 0.52), seg=32),
+        S("sphere", [2.17], (-16.15, -61.2, 17.25), scale=(0.62, 1.85, 0.52), seg=32),
+        S("sphere", [2.17], (-16.15, -52.7, 17.25), scale=(0.62, 1.85, 0.52), seg=32),
     )),
     asset("ship_trim_teal", "ship", "trim_teal", chain(
         S("box", [0.18, 176.0, 0.55], (18.22, -8, 8.4)),
@@ -294,6 +328,344 @@ SHIP = [
         container_row(-2.75, 0, 0, 8), container_row(-2.75, 1, 0, 8), container_row(-2.75, 2, 0, 8), container_row(-2.75, 3, 1, 3),
         container_row(11.0, 0, 0, 8), container_row(11.0, 1, 0, 5), container_row(11.0, 2, 1, 2),
     )),
+    # ---- v1.6 exterior detail: bow rail, bridge balcony rail, hawse/anchor, forecastle gear ----
+    asset("ship_bow_rail", "ship", "cream", chain(*bow_rail_steps())),
+    asset("ship_bridge_rail", "ship", "cream", chain(
+        S("box", [26.7, 0.22, 0.22], (0, -60.05, 27.42)),
+        S("box", [26.7, 0.22, 0.22], (0, -49.95, 27.42)),
+        S("box", [0.22, 10.3, 0.22], (-13.3, -55, 27.42)),
+        S("box", [0.22, 10.3, 0.22], (13.3, -55, 27.42)),
+        S("box", [26.7, 0.16, 0.16], (0, -60.05, 26.98)),
+        S("box", [26.7, 0.16, 0.16], (0, -49.95, 26.98)),
+        S("box", [0.16, 10.3, 0.16], (-13.3, -55, 26.98)),
+        S("box", [0.16, 10.3, 0.16], (13.3, -55, 26.98)),
+        C("box", [0.16, 0.16, 1.15], (-12.8, -60.0, 26.85), n=6, pitch=[5.12, 0, 0]),
+        C("box", [0.16, 0.16, 1.15], (-12.8, -50.0, 26.85), n=6, pitch=[5.12, 0, 0]),
+        C("box", [0.16, 0.16, 1.15], (-13.25, -58.8, 26.85), n=4, pitch=[0, 2.53, 0]),
+        C("box", [0.16, 0.16, 1.15], (13.25, -58.8, 26.85), n=4, pitch=[0, 2.53, 0]),
+    ), note="驾驶台顶层露台栏杆：上下两道横杆+周圈立柱"),
+    asset("ship_hawse", "ship", "trim_teal", chain(
+        S("torus", [1.25, 0.32], (17.55, 86, 6.7), rot=(0, 90, 0), seg=24),
+        S("torus", [1.25, 0.32], (-17.55, 86, 6.7), rot=(0, 90, 0), seg=24),
+        S("cylinder", [1.05, 0.25], (17.35, 86, 6.7), rot=(0, 90, 0), seg=24),
+        S("cylinder", [1.05, 0.25], (-17.35, 86, 6.7), rot=(0, 90, 0), seg=24),
+    ), note="船首左右锚链筒：青绿筒口+深色内孔"),
+    asset("ship_anchor", "ship", "dash_navy", chain(
+        S("round_box", [0.55, 0.55, 4.4, 0.16], (18.35, 86, 4.2), seg=8),
+        S("round_box", [2.5, 0.5, 0.55, 0.16], (18.35, 86, 6.4), seg=8),
+        S("sphere", [1.05], (18.35, 86, 2.1), scale=(0.45, 1.35, 0.5), seg=16),
+        S("round_box", [0.55, 0.55, 4.4, 0.16], (-18.35, 86, 4.2), seg=8),
+        S("round_box", [2.5, 0.5, 0.55, 0.16], (-18.35, 86, 6.4), seg=8),
+        S("sphere", [1.05], (-18.35, 86, 2.1), scale=(0.45, 1.35, 0.5), seg=16),
+    ), note="左右舷锚：锚干+横杆+锚爪"),
+    asset("ship_forecastle", "ship", "trim_teal", chain(
+        S("round_box", [7.4, 3.4, 0.6, 0.2], (0, 86, 11.35), seg=16),
+        S("cylinder", [1.25, 5.2], (0, 86, 12.45), rot=(0, 90, 0), seg=24),
+        S("round_box", [1.3, 1.7, 1.7, 0.3], (-3.15, 86, 12.3), seg=12),
+        S("round_box", [1.3, 1.7, 1.7, 0.3], (3.15, 86, 12.3), seg=12),
+        S("cylinder", [0.55, 1.35], (6.2, 92, 12.25), seg=16),
+        S("cylinder", [0.55, 1.35], (6.2, 97, 12.25), seg=16),
+        S("cylinder", [0.55, 1.35], (-6.2, 92, 12.25), seg=16),
+        S("cylinder", [0.55, 1.35], (-6.2, 97, 12.25), seg=16),
+        S("cylinder", [0.32, 5.2], (0, 98.5, 15.0), seg=16),
+        S("box", [4.4, 0.28, 0.28], (0, 98.5, 16.9)),
+        S("sphere", [0.36], (0, 98.5, 17.8), seg=16),
+    ), note="船首设备：绞缆机底座+滚筒+两侧绞盘+四根系缆桩+旗杆"),
+    asset("ship_forecastle_trim", "ship", "console_gold", chain(
+        S("torus", [1.28, 0.18], (-1.5, 86, 12.45), rot=(0, 90, 0), seg=24),
+        S("torus", [1.28, 0.18], (1.5, 86, 12.45), rot=(0, 90, 0), seg=24),
+        S("sphere", [0.62], (6.2, 92, 13.02), seg=16),
+        S("sphere", [0.62], (6.2, 97, 13.02), seg=16),
+        S("sphere", [0.62], (-6.2, 92, 13.02), seg=16),
+        S("sphere", [0.62], (-6.2, 97, 13.02), seg=16),
+    ), note="船首设备黄铜件：绞缆滚筒箍+系缆桩圆帽"),
+]
+
+# ---------------------------------------------------------------------------
+# v1.6 Port environment (container terminal seen behind the ship in the
+# port-departure view / ship gallery): quay, gantry cranes, container yard,
+# sheds, control tower, breakwater + lighthouse, tugs, skyline. Sculta Z-up m.
+# Ship sits around x±18, y -107..108; quay runs along the ship's port side
+# at x -34..-92 so it frames the background of the ship camera.
+# ---------------------------------------------------------------------------
+def seq(steps):
+    return chain(*steps)
+
+
+def crane3(shape, dims, t, **kw):
+    """Repeat a gantry-crane part at the three berths (y=-76, -24, +28)."""
+    return C(shape, dims, t, n=3, pitch=[0, 52, 0], **kw)
+
+
+def rod_xz(x0, y, z0, x1, z1, r):
+    dx, dz = x1 - x0, z1 - z0
+    length = math.hypot(dx, dz)
+    ang = math.degrees(math.atan2(dx, dz))
+    return S("cylinder", [r, length], ((x0 + x1) / 2, y, (z0 + z1) / 2), rot=(0, ang, 0), seg=10)
+
+
+def port_crane_frame_steps():
+    steps = []
+    for xs in (-56.0, -44.0):
+        for dy in (-8.0, 8.0):
+            steps.append(crane3("round_box", [2.0, 2.0, 34.0, 0.45], (xs, -76.0 + dy, 20.2), seg=12))
+        steps.append(crane3("round_box", [2.5, 18.4, 2.5, 0.45], (xs, -76.0, 36.6), seg=12))
+        steps.append(crane3("round_box", [2.2, 18.4, 1.8, 0.4], (xs, -76.0, 18.0), seg=12))
+    for dy in (-8.0, 8.0):
+        steps.append(crane3("round_box", [14.0, 2.4, 2.3, 0.45], (-50.0, -76.0 + dy, 18.0), seg=12))
+        steps.append(crane3("round_box", [14.0, 2.4, 2.3, 0.45], (-50.0, -76.0 + dy, 36.6), seg=12))
+    # A-frame portal legs + cross beam
+    for xs in (-53.4, -46.6):
+        steps.append(crane3("round_box", [1.7, 1.7, 12.2, 0.4], (xs, -76.0, 43.3), seg=12))
+    steps.append(crane3("round_box", [8.8, 2.0, 1.9, 0.4], (-50.0, -76.0, 49.6), seg=12))
+    steps.append(crane3("round_box", [10.0, 2.0, 1.6, 0.4], (-50.0, -76.0, 37.9), seg=12))
+    return steps
+
+
+def port_crane_boom_steps():
+    steps = [
+        crane3("round_box", [68.0, 2.8, 2.7, 0.45], (-49.0, -76.0, 38.0), seg=12),
+        crane3("round_box", [16.0, 3.2, 3.0, 0.5], (-77.5, -76.0, 38.2), seg=12),  # rear counterweight / machinery deck
+        crane3("box", [66.0, 0.18, 0.18], (-49.0, -77.35, 39.45)),
+        crane3("box", [66.0, 0.18, 0.18], (-49.0, -74.65, 39.45)),
+    ]
+    for yc in (-76.0, -24.0, 28.0):
+        for dy in (-0.95, 0.95):
+            steps.append(rod_xz(-50.0, yc + dy, 49.2, -70.0, 39.5, 0.16))
+            steps.append(rod_xz(-50.0, yc + dy, 49.2, -24.0, 39.5, 0.16))
+    return steps
+
+
+def port_crane_cabin_steps():
+    return [
+        crane3("round_box", [9.4, 8.4, 4.8, 0.6], (-76.0, -76.0, 42.0), seg=16),   # machinery house
+        crane3("round_box", [4.8, 4.4, 1.5, 0.3], (-23.0, -76.0, 39.7), seg=12),  # trolley
+        crane3("round_box", [3.6, 3.2, 2.8, 0.45], (-23.0, -76.0, 35.2), seg=12), # operator cab
+        crane3("round_box", [9.6, 8.6, 0.5, 0.2], (-76.0, -76.0, 44.5), seg=12),
+    ]
+
+
+def port_crane_glass_steps():
+    steps = []
+    for hs in (-76.0 + 52.0 * k for k in range(3)):
+        for i in range(3):
+            steps.append(S("box", [0.16, 1.5, 1.15], (-70.97, hs - 2.2 + 2.2 * i, 42.6)))
+        steps.append(S("box", [0.16, 2.2, 1.15], (-21.12, hs, 35.7)))
+        steps.append(S("box", [2.2, 0.16, 1.15], (-23.0, hs + 1.63, 35.7)))
+    return steps
+
+
+def port_crane_cables_steps():
+    steps = []
+    for yc in (-76.0, -24.0, 28.0):
+        for dx in (-1.2, 1.2):
+            for dy in (-1.0, 1.0):
+                steps.append(S("cylinder", [0.13, 2.4], (-23.0 + dx, yc + dy, 37.8), seg=10))
+                steps.append(S("cylinder", [0.12, 3.9], (-23.0 + dx * 1.45, yc + dy, 31.85), seg=10))
+        steps.append(S("round_box", [4.9, 2.7, 0.5, 0.15], (-23.0, yc, 29.8), seg=8))
+        steps.append(S("box", [4.9, 0.25, 0.5], (-23.0, yc - 1.35, 29.8)))
+        steps.append(S("box", [4.9, 0.25, 0.5], (-23.0, yc + 1.35, 29.8)))
+    return steps
+
+
+def yard_stack(x, tier, y0, count):
+    z = 3.1 + 1.31 + 2.65 * tier
+    return C("round_box", [2.46, 12.3, 2.62, 0.22], (x, y0, z), n=count, pitch=[0, 13.0, 0], seg=8)
+
+
+# Far-harbour skyline: (cx, cy, width, depth, height); all sit at z=0.
+SKYLINE_BLOCKS = [
+    (-214.0, -168.0, 26.0, 38.0, 26.0),
+    (-220.0, -110.0, 30.0, 46.0, 16.0),
+    (-232.0, -52.0, 24.0, 34.0, 34.0),
+    (-226.0, 6.0, 32.0, 52.0, 20.0),
+    (-238.0, 62.0, 22.0, 36.0, 30.0),
+    (-226.0, 116.0, 30.0, 44.0, 14.0),
+    (-244.0, -8.0, 24.0, 30.0, 22.0),
+]
+
+
+def skyline_step_rows(h):
+    rows, z = [], 5.0
+    while z <= h - 3.0 + 1e-6:
+        rows.append(z)
+        z += 5.2
+    return rows
+
+
+def skyline_window_steps():
+    # One linear array per facade (rows pitched in Z) keeps the step list short.
+    steps = []
+    for cx, cy, w, d, h in SKYLINE_BLOCKS:
+        rows = skyline_step_rows(h)
+        if not rows or w - 7.0 < 6.0 or d - 7.0 < 6.0:
+            continue
+        k = len(rows)
+        steps.append(C("box", [0.26, d - 7.0, 1.5], (cx + w / 2 + 0.02, cy, rows[0]), n=k, pitch=[0, 0, 5.2]))
+        steps.append(C("box", [w - 7.0, 0.26, 1.5], (cx, cy + d / 2 + 0.02, rows[0]), n=k, pitch=[0, 0, 5.2]))
+        steps.append(C("box", [w - 7.0, 0.26, 1.5], (cx, cy - d / 2 - 0.02, rows[0]), n=k, pitch=[0, 0, 5.2]))
+    return steps
+
+
+def skyline_roof_steps():
+    steps = []
+    for i, (cx, cy, w, d, h) in enumerate(SKYLINE_BLOCKS):
+        steps.append(S("round_box", [w + 1.8, d + 1.8, 1.4, 0.5], (cx, cy, h + 0.3), seg=16))
+        steps.append(S("round_box", [w * 0.38, d * 0.30, 2.6, 0.5], (cx, cy, h + 1.9), seg=12))
+        if i in (2, 3):
+            steps.append(S("cylinder", [0.32, 7.0], (cx - w * 0.2, cy + d * 0.18, h + 5.8), seg=12))
+    return steps
+
+
+PORT = [
+    asset("port_land", "port", "container_cream", chain(
+        S("round_box", [60.6, 284.0, 5.2, 1.8], (-121.7, -10.0, 0.5), seg=24),
+    ), note="港区陆域堆场台地（与码头齐平 z=3.10，托起仓库/堆场后场）"),
+    asset("port_quay", "port", "floor_slate", chain(
+        S("round_box", [58.0, 232.0, 5.2, 0.8], (-63.0, -28.0, 0.5), seg=24),
+    ), note="码头岸壁平台（顶 z=3.10，前沿 x=-34，长 232m）"),
+    asset("port_quay_coping", "port", "container_cream", chain(
+        S("round_box", [1.4, 232.0, 0.34, 0.12], (-34.55, -28.0, 3.2), seg=12),
+    ), note="码头前沿浅色压顶石"),
+    asset("port_quay_fender", "port", "dash_navy", chain(
+        S("round_box", [0.5, 232.0, 0.9, 0.12], (-33.9, -28.0, 1.35), seg=12),
+        C("round_box", [0.7, 1.5, 2.7, 0.24], (-33.5, -138.0, 1.7), n=17, pitch=[0, 13.5, 0], seg=12),
+    ), note="岸壁深青护舷带+17 个橡胶护舷"),
+    asset("port_quay_markings", "port", "container_yellow", chain(
+        S("box", [0.3, 218.0, 0.05], (-40.0, -28.0, 3.13)),
+        C("box", [4.2, 0.28, 0.05], (-42.5, -134.0, 3.13), n=12, pitch=[0, 19.0, 0]),
+        S("box", [16.5, 0.24, 0.05], (-50.0, -144.5, 3.13)),
+    ), note="码头面黄色车道线与集卡待命位标线"),
+    asset("port_crane_rails", "port", "trim_teal", chain(
+        S("round_box", [1.3, 224.0, 0.22, 0.08], (-44.0, -28.0, 3.18), seg=12),
+        S("round_box", [1.3, 224.0, 0.22, 0.08], (-56.0, -28.0, 3.18), seg=12),
+        S("box", [0.42, 224.0, 0.2], (-44.0, -28.0, 3.32)),
+        S("box", [0.42, 224.0, 0.2], (-56.0, -28.0, 3.32)),
+    ), note="岸桥行走轨道两条（中心 x=-44/-56）"),
+    asset("port_bollards", "port", "dash_navy", chain(
+        C("cylinder", [0.95, 0.45], (-36.8, -136.0, 3.33), n=11, pitch=[0, 21.0, 0], seg=20),
+        C("cylinder", [0.58, 1.25], (-36.8, -136.0, 4.05), n=11, pitch=[0, 21.0, 0], seg=20),
+        C("cylinder", [0.82, 0.34], (-36.8, -136.0, 4.72), n=11, pitch=[0, 21.0, 0], seg=20),
+    ), note="码头前沿 11 个系缆桩（底座+桩身+圆盘帽）"),
+    asset("port_crane_frame", "port", "hull_orange", seq(port_crane_frame_steps())),
+    asset("port_crane_boom", "port", "hull_orange", seq(port_crane_boom_steps())),
+    asset("port_crane_cabin", "port", "cream", seq(port_crane_cabin_steps())),
+    asset("port_crane_glass", "port", "glass_navy", seq(port_crane_glass_steps())),
+    asset("port_crane_cables", "port", "dash_navy", seq(port_crane_cables_steps())),
+    asset("port_yard_teal", "port", "container_teal", seq([
+        yard_stack(-63.0, 0, -126.0, 11), yard_stack(-63.0, 1, -113.0, 8), yard_stack(-63.0, 2, -100.0, 5),
+        yard_stack(-68.4, 0, -120.0, 10), yard_stack(-68.4, 1, -107.0, 7),
+        yard_stack(-79.0, 0, -126.0, 10), yard_stack(-79.0, 1, -113.0, 6), yard_stack(-79.0, 2, -120.0, 3),
+        yard_stack(-86.8, 0, -115.0, 6), yard_stack(-86.8, 1, -102.0, 4),
+    ])),
+    asset("port_yard_coral", "port", "container_coral", seq([
+        yard_stack(-65.7, 0, -118.0, 9), yard_stack(-65.7, 1, -105.0, 6), yard_stack(-65.7, 2, -110.0, 3),
+        yard_stack(-71.1, 0, -126.0, 10), yard_stack(-71.1, 1, -113.0, 6),
+        yard_stack(-81.7, 0, -118.0, 9), yard_stack(-81.7, 1, -105.0, 5),
+    ])),
+    asset("port_yard_cream", "port", "container_cream", seq([
+        yard_stack(-73.8, 0, -120.0, 10), yard_stack(-73.8, 1, -107.0, 8), yard_stack(-73.8, 2, -94.0, 5), yard_stack(-73.8, 3, -100.0, 2),
+        yard_stack(-76.4, 0, -115.0, 8), yard_stack(-76.4, 1, -102.0, 5),
+        yard_stack(-84.2, 0, -122.0, 9), yard_stack(-84.2, 1, -109.0, 5),
+    ])),
+    asset("port_shed_body", "port", "container_cream", chain(
+        C("round_box", [26.0, 66.0, 16.0, 1.6], (-118.0, -92.0, 11.1), n=2, pitch=[0, 84.0, 0], seg=16),
+    ), note="港区两座仓库主体（长 66m × 高 16m）"),
+    asset("port_shed_roof", "port", "trim_teal", chain(
+        C("round_box", [28.4, 68.6, 2.2, 0.8], (-118.0, -92.0, 20.2), n=2, pitch=[0, 84.0, 0], seg=16),
+        C("round_box", [13.5, 68.6, 1.8, 0.6], (-118.0, -92.0, 21.8), n=2, pitch=[0, 84.0, 0], seg=16),
+    ), note="仓库深青双坡屋面"),
+    asset("port_shed_doors", "port", "container_coral", seq([
+        S("box", [0.35, 9.0, 9.2], (-104.8, sy + oy, 7.7))
+        for sy in (-92.0, -8.0) for oy in (-20.0, 0.0, 20.0)
+    ] + [
+        S("box", [0.42, 9.6, 0.55], (-104.74, sy + oy, 12.55))
+        for sy in (-92.0, -8.0) for oy in (-20.0, 0.0, 20.0)
+    ])),
+    asset("port_tower_body", "port", "cream", chain(
+        S("cylinder", [4.1, 27.5], (-88.0, 68.0, 16.85), seg=32),
+        S("cylinder", [5.4, 1.6], (-88.0, 68.0, 30.9), seg=32),
+    ), note="港区调度塔：奶油塔身+联络环"),
+    asset("port_tower_glass", "port", "glass_navy", chain(
+        S("cylinder", [5.8, 4.7], (-88.0, 68.0, 34.0), seg=32),
+    ), note="调度塔深青玻璃指挥舱"),
+    asset("port_tower_top", "port", "trim_teal", chain(
+        S("cylinder", [6.4, 1.2], (-88.0, 68.0, 36.95), seg=32),
+        S("torus", [5.9, 0.25], (-88.0, 68.0, 33.3), seg=32),
+        S("cylinder", [0.26, 7.6], (-88.0, 68.0, 41.2), seg=16),
+        S("box", [2.6, 0.2, 0.2], (-88.0, 68.0, 42.4)),
+    ), note="调度塔顶盖+观察环+天线桅"),
+    asset("port_lights", "port", "warm_light", chain(
+        S("sphere", [0.55], (-88.0, 68.0, 45.4), seg=16),
+        S("sphere", [0.5], (-176.0, 100.0, 25.4), seg=16),
+        S("sphere", [0.55], (-56.0, 120.0, 3.5), seg=16),
+        S("sphere", [0.55], (-72.0, -140.0, 3.5), seg=16),
+    ), note="塔顶/灯塔/两座航标灯（暖光灯球）"),
+    asset("port_breakwater", "port", "floor_slate", chain(
+        S("round_box", [10.0, 262.0, 4.8, 1.0], (-176.0, -18.0, 1.15), seg=24),
+        S("round_box", [7.8, 262.0, 0.55, 0.2], (-176.0, -18.0, 3.8), seg=16),
+    ), note="防波堤：胸墙+堤顶步道"),
+    asset("port_lighthouse", "port", "cream", chain(
+        S("cylinder", [3.6, 2.4], (-176.0, 100.0, 5.4), seg=28),
+        S("cylinder", [3.1, 12.0], (-176.0, 100.0, 12.3), seg=28),
+        S("cylinder", [4.6, 1.2], (-176.0, 100.0, 18.9), seg=28),
+    ), note="防波堤灯塔：基座+奶油塔身+瞭望环"),
+    asset("port_lighthouse_band", "port", "hull_red", chain(
+        S("cylinder", [3.18, 3.2], (-176.0, 100.0, 10.2), seg=28),
+        S("cylinder", [3.18, 1.4], (-176.0, 100.0, 15.4), seg=28),
+        S("sphere", [3.3], (-176.0, 100.0, 23.6), scale=(1.0, 1.0, 0.55), seg=24),
+        S("cylinder", [0.22, 3.0], (-176.0, 100.0, 26.6), seg=12),
+    ), note="灯塔红色腰箍+红色顶帽+避雷针"),
+    asset("port_lighthouse_lamp", "port", "glass_navy", chain(
+        S("cylinder", [2.5, 3.0], (-176.0, 100.0, 20.8), seg=24),
+    ), note="灯塔灯室玻璃罩（内透暖光灯球）"),
+    asset("port_tug_hull", "port", "hull_orange", seq(port_tug_steps(lambda bx, by: [
+        S("round_box", [7.6, 25.0, 4.8, 1.8], (bx, by, 1.5), seg=24),
+        S("sphere", [3.9], (bx, by + 10.8, 1.4), scale=(0.95, 1.45, 0.62), seg=24),
+    ])), note="两艘港作拖轮橙色圆角船体（左舷待命 + 船尾待命）"),
+    asset("port_tug_cabin", "port", "cream", seq(port_tug_steps(lambda bx, by: [
+        S("round_box", [5.4, 9.6, 4.2, 0.7], (bx, by + 1.8, 5.9), seg=20),
+        S("round_box", [4.2, 5.2, 2.8, 0.55], (bx, by + 2.4, 9.3), seg=20),
+        S("round_box", [5.8, 10.0, 0.45, 0.18], (bx, by + 1.8, 8.1), seg=16),
+    ])), note="拖轮奶油驾驶室+上层操舵室"),
+    asset("port_tug_trim", "port", "trim_teal", seq(port_tug_steps(lambda bx, by: [
+        S("cylinder", [1.15, 3.2], (bx, by - 2.8, 8.7), seg=24),
+        S("cylinder", [0.18, 4.4], (bx, by + 3.2, 11.5), seg=12),
+        S("box", [1.9, 0.2, 0.2], (bx, by + 3.2, 12.1)),
+        S("torus", [0.72, 0.22], (bx - 4.0, by - 8.0, 2.6), rot=(0, 90, 0), seg=16),
+        S("torus", [0.72, 0.22], (bx + 4.0, by - 8.0, 2.6), rot=(0, 90, 0), seg=16),
+    ])), note="拖轮青绿烟囱+桅杆+两舷靠球"),
+    asset("port_tug_fender", "port", "hull_red", seq(port_tug_steps(lambda bx, by: [
+        S("cylinder", [1.18, 0.7], (bx, by - 2.8, 9.4), seg=24),
+        S("round_box", [7.7, 25.1, 0.55, 0.2], (bx, by, 3.75), seg=16),
+    ])), note="拖轮烟囱红箍+吃水线红腰线"),
+    asset("port_tug_glass", "port", "glass_navy", seq(port_tug_steps(lambda bx, by: [
+        S("box", [0.16, 3.6, 1.15], (bx + 2.12, by + 2.4, 9.65)),
+        S("box", [3.4, 0.16, 1.15], (bx, by + 5.02, 9.65)),
+        S("box", [3.4, 0.16, 1.15], (bx, by - 0.22, 9.65)),
+        S("box", [0.16, 2.2, 1.0], (bx + 2.72, by + 2.4, 6.4)),
+    ])), note="拖轮深青舷窗与驾驶室观察窗"),
+    asset("port_buoys", "port", "hull_red", chain(
+        S("cylinder", [1.6, 1.3], (-56.0, 120.0, 0.35), seg=24),
+        S("cylinder", [0.9, 2.4], (-56.0, 120.0, 1.9), seg=20),
+        S("sphere", [1.15], (-56.0, 120.0, 3.0), scale=(1.0, 1.0, 0.35), seg=16),
+        S("cylinder", [1.6, 1.3], (-72.0, -140.0, 0.35), seg=24),
+        S("cylinder", [0.9, 2.4], (-72.0, -140.0, 1.9), seg=20),
+        S("sphere", [1.15], (-72.0, -140.0, 3.0), scale=(1.0, 1.0, 0.35), seg=16),
+    ), note="港池口两座红色航标浮筒"),
+    asset("port_skyline", "port", "stage_mint", chain(*[
+        S("round_box", [w, d, h, 1.4], (cx, cy, h / 2), seg=16)
+        for cx, cy, w, d, h in SKYLINE_BLOCKS
+    ]), note="远景港城市天际线剪影（薄雾青绿）"),
+    asset("port_skyline_windows", "port", "container_teal", seq(skyline_window_steps()),
+          note="天际线楼体三面水平窗带"),
+    asset("port_skyline_roof", "port", "trim_teal", seq(skyline_roof_steps()),
+          note="天际线女儿墙压顶+屋顶机房+两根桅杆"),
+    asset("port_far_hills", "port", "mint", chain(
+        S("sphere", [58.0], (-360.0, -150.0, -8.0), scale=(1.2, 2.6, 0.55), seg=24),
+        S("sphere", [66.0], (-390.0, 40.0, -10.0), scale=(1.1, 2.9, 0.62), seg=24),
+        S("sphere", [52.0], (-350.0, 180.0, -8.0), scale=(1.2, 2.2, 0.5), seg=24),
+    ), note="极远景薄荷色低缓山体"),
 ]
 
 
@@ -1419,7 +1791,7 @@ HORN = [
     ), note="汽笛音波环（原点=环心、环面垂直长笛轴线，运行时克隆扩散淡出）"),
 ]
 
-ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL + HANDOVER + MEAL + WASH + HORN
+ASSETS = CHAR + SHIP + ENGINE + BRIDGE + CORRIDOR + CABIN + WORK3D + NPC + DETAIL + HANDOVER + MEAL + WASH + HORN + PORT
 
 
 def spec_hash(a):

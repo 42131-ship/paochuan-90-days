@@ -75,6 +75,14 @@ export class SkyDome extends THREE.Mesh {
             float band = smoothstep(0.06, 0.12, abs(h)) * (1.0 - smoothstep(0.12, 0.28, abs(h)));
             col += vec3(0.25, 0.38, 0.4) * band * uStorm * 0.14;
           }
+          float calm = 1.0 - clamp(uStorm, 0.0, 1.0);
+          if(calm > 0.01) {
+            float az2 = atan(d.z, d.x);
+            float soft = fbm(vec2(az2 * 1.7 + uTime * 0.010, h * 3.4 - uTime * 0.006));
+            float cm = smoothstep(0.50, 0.84, soft + 0.06) * smoothstep(0.03, 0.24, h) * (1.0 - smoothstep(0.55, 0.85, h));
+            vec3 cloudCol = mix(vec3(1.0, 0.96, 0.88), uHorizon, 0.35);
+            col = mix(col, cloudCol, cm * 0.55 * calm);
+          }
           col += vec3(1.0, 0.86, 0.64) * uFlash;
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>

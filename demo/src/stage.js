@@ -45,7 +45,7 @@ const VIEWS = {
     wide: { fov: 44, cam: [126, 74, -154], look: [-11, 13, -7] },
   },
   ship: {
-    groups: ['ship'], mood: 'warm', oceanY: 0, rain: false, fov: 56,
+    groups: ['ship', 'port'], mood: 'warm', oceanY: 0, rain: false, fov: 56,
     cam: [168, 102, -205], look: [0, 12, 8], rig: false, roll: 0, orbit: true,
     wide: { fov: 48, cam: [136, 84, -166], look: [0, 12, 0] },
   },
@@ -147,7 +147,7 @@ export class Stage {
 
     // Load every Sculta model into its logical group.
     this.groups = {};
-    for (const groupName of ['ship', 'bridge', 'corridor', 'cabin', 'engine', 'stage']) {
+    for (const groupName of ['ship', 'port', 'bridge', 'corridor', 'cabin', 'engine', 'stage']) {
       this.groups[groupName] = new THREE.Group();
       this.groups[groupName].name = groupName;
       this.worldRoot.add(this.groups[groupName]);
@@ -161,9 +161,10 @@ export class Stage {
         continue;
       }
       if (entry.group === 'bridge' && (entry.id === 'bridge_needle' || entry.id === 'bridge_wheel')) continue;
-      this.mount(entry.group, entry.id);
+      this.mount(entry.group, entry.id, entry.group === 'port' ? { castShadow: false } : undefined);
     }
     this.ship = this.groups.ship;
+    this.port = this.groups.port;
     this.bridge = this.groups.bridge;
     this.corridor = this.groups.corridor;
     this.cabin = this.groups.cabin;
@@ -216,8 +217,8 @@ export class Stage {
     this.setView('title');
   }
 
-  mount(groupName, id) {
-    const mesh = createModel(this.lib, id, this.materials, { castShadow: true, receiveShadow: true });
+  mount(groupName, id, opts = {}) {
+    const mesh = createModel(this.lib, id, this.materials, { castShadow: opts.castShadow !== false, receiveShadow: true });
     this.groups[groupName].add(mesh);
     return mesh;
   }

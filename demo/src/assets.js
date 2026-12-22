@@ -63,6 +63,20 @@ export function buildGeometryFromOBJ(text, creaseDeg = 48) {
     positions[o + 6] = v2[0]; positions[o + 7] = v2[1]; positions[o + 8] = v2[2];
   }
   const cosLimit = Math.cos((creaseDeg * Math.PI) / 180);
+  // Corner-angle weights: small faces near sphere poles/cylinder rims no longer
+  // bias the vertex normal, so curved silhouettes shade smoothly (v1.6).
+  const cornerAngle = (f, vi) => {
+    const tri = triangles[f];
+    const ids = [uniqueIndex[tri[0]], uniqueIndex[tri[1]], uniqueIndex[tri[2]]];
+    const c = ids[0] === vi ? 0 : (ids[1] === vi ? 1 : 2);
+    const p = verts[tri[c]], q = verts[tri[(c + 1) % 3]], r = verts[tri[(c + 2) % 3]];
+    const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2];
+    const vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+    const ul = Math.hypot(ux, uy, uz), vl = Math.hypot(vx, vy, vz);
+    if (ul < 1e-9 || vl < 1e-9) return 1;
+    const d = Math.min(1, Math.max(-1, (ux * vx + uy * vy + uz * vz) / (ul * vl)));
+    return Math.acos(d);
+  };
   for (let t = 0; t < triCount; t++) {
     const o = t * 9;
     const fnx = faceNormals[t * 3], fny = faceNormals[t * 3 + 1], fnz = faceNormals[t * 3 + 2];
@@ -73,7 +87,10 @@ export function buildGeometryFromOBJ(text, creaseDeg = 48) {
       for (let k = 0; k < around.length; k++) {
         const f = around[k];
         const gx = faceNormals[f * 3], gy = faceNormals[f * 3 + 1], gz = faceNormals[f * 3 + 2];
-        if (gx * fnx + gy * fny + gz * fnz >= cosLimit) { nx += gx; ny += gy; nz += gz; }
+        if (gx * fnx + gy * fny + gz * fnz >= cosLimit) {
+          const w = cornerAngle(f, vi);
+          nx += gx * w; ny += gy * w; nz += gz * w;
+        }
       }
       const l = Math.hypot(nx, ny, nz) || 1;
       const q = o + corner * 3;

@@ -923,7 +923,7 @@ function setGalleryTab(tab) {
     state.stage.setView(viewMap[tab]);
   }
   const info = {
-    ship: ['整船外观 · 215 m 级 Q 化集装箱船', '橙色圆角船壳、奶油上建、四艘橙色救生艇、彩色的圆角集装箱与甲板栏杆。整船与机舱、驾驶台共用同一套色板与倒角语言。', `ship · ${triFor('ship').toLocaleString()} 个三角面 · 13 个 Sculta OBJ · 船首朝向 +Y`],
+    ship: ['整船外观 · 215 m 级 Q 化集装箱船 + 离泊港区', '橙色圆角船壳、奶油上建、四艘橙色救生艇、圆角集装箱与甲板栏杆、船首护栏/锚/绞缆机；背景是 3D 离泊港区：岸壁码头、三台岸桥、堆场、仓库、调度塔、防波堤灯塔、两艘拖轮与带窗带天际线的远景港城。整船与机舱、驾驶台、工位共用同一套色板与倒角语言。', `ship · ${triFor('ship').toLocaleString()} + 港口 ${triFor('port').toLocaleString()} 个三角面 · 19 个整船 OBJ + 36 个港口 OBJ · 船首朝向 +Y`],
     engine: ['机舱剖面 · 主机与辅机统一套系', '橙色六缸缸盖、深青主机、奶油锅炉/辅机/储气罐、黄色检修吊轨与扶手、薄荷管线；为验收方便切开了右侧与前侧。', `engine · ${triFor('engine').toLocaleString()} 个三角面 · 13 个 Sculta OBJ`],
     bridge: ['P0 主空间 · 驾驶台', '圆润大表盘、粗拨杆、橙色舵轮、警示灯、咖啡杯与暖色顶灯；A 层仪表随船轻晃，B 层 HUD 钉屏不晃。', `bridge · ${triFor('bridge').toLocaleString()} 个三角面 · 14 个 Sculta OBJ · 6.8 × 6.0 × 2.95 m`],
     corridor: ['P0 连接空间 · 走廊', '奶油下墙 + 薄荷上墙、珊瑚色舱门、青色扶手与圆舷窗；所有物件来自同一色板与圆角语言。', `corridor · ${triFor('corridor').toLocaleString()} 个三角面 · 11 个 Sculta OBJ · 1.7 × 8.0 × 2.45 m`],
