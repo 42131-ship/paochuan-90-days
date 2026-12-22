@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { loadAssetLibrary } from './assets.js';
 import { createMaterials } from './materials.js';
 import { Stage } from './stage.js';
-import { GameSession, TASKS, VOYAGE_META } from './game.js';
+import { GameSession, TASKS, VOYAGE_META, ROLES } from './game.js';
 import { RIG, LIMITS } from './rigMath.js';
 import { ActionStation } from './actions.js';
 import { Work3DStation } from './work3d.js';
@@ -11,6 +11,35 @@ import { GameAudio } from './audioscape.js';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const TAU = Math.PI * 2;
+const ROLE_ORDER = ['intern', 'chiefEngineer', 'chiefMate', 'bosun', 'ratedSeafarer', 'captain'];
+
+function dutyChainHTML(task, compact = false) {
+  const role = (id) => ROLES[id] || null;
+  if (task.workType === 'personal') {
+    return `<span class="duty-kind personal">个人休息 · 非岗位</span><span class="duty-flow">${task.authority || '不计入岗位派工与考核加分'}</span>`;
+  }
+  const ex = role(task.executor), os = role(task.onSite), dp = role(task.dispatcher), vf = role(task.verifier);
+  const flow = [
+    dp ? ['派工', dp.name] : null,
+    ex ? ['执行', `${ex.name}·${ex.short}`] : null,
+    os ? ['带班/旁站', `${os.name}·${os.short}`] : null,
+    vf ? ['验收', vf.name] : null,
+  ].filter(Boolean);
+  if (compact) return `<span class="duty-kind">岗位职责 · ${task.department || ''}</span><span class="duty-flow">${flow.map((f) => `${f[0]} ${f[1]}`).join(' → ')}</span>`;
+  return `<span class="duty-kind">岗位职责 · ${task.department || ''}</span><span class="duty-chips">${flow.map((f) => `<b><i>${f[0]}</i>${f[1]}</b>`).join('')}</span>`;
+}
+
+function initRoleBoard() {
+  const grid = $('roleBoardGrid'); if (!grid) return;
+  grid.innerHTML = ROLE_ORDER.map((id) => {
+    const r = ROLES[id]; const sup = r.supervisor ? ROLES[r.supervisor] : null;
+    return `<article class="role-card" data-role="${id}" style="--role-color:${r.color}">`
+      + `<div class="role-card-top"><span class="role-badge">${r.badge}</span><h3>${r.name}<small>${r.title}</small></h3></div>`
+      + `<div class="role-dept">${r.department}${sup ? ` · 上级：${sup.name}（${sup.short}）` : ' · 直接向船东/公司负责'}</div>`
+      + `<div class="role-block"><b>职责</b><ul>${r.duties.map((d) => `<li>${d}</li>`).join('')}</ul></div>`
+      + `<div class="role-block authority"><b>权限边界</b><p>${r.authority}</p></div></article>`;
+  }).join('');
+}
 
 const state = {
   mode: 'loading',
@@ -98,6 +127,7 @@ async function boot() {
       state.work3d = null;
     }
     bindUI();
+    initRoleBoard();
     $('btnSound').addEventListener('click', toggleSound);
     updateSoundButton();
     resize();
@@ -187,6 +217,7 @@ function openTitle() {
   $('workstation').classList.add('hidden');
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
+  $('roleBoard').classList.add('hidden');
   $('thirdControls').classList.add('hidden');
   $('hud').classList.remove('photo');
   showOnly(['titleScreen']);
@@ -218,6 +249,7 @@ function startRun() {
   $('workstation').classList.add('hidden');
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
+  $('roleBoard').classList.add('hidden');
   state.audio?.setDuck(false);
   state.audio?.setAmbient(true);
   state.audio?.sfx('ui');
@@ -233,7 +265,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.6`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.7`;
     }
   } catch { /* localStorage may be unavailable */ }
 }
@@ -331,6 +363,7 @@ function syncAlert() {
     $('alertTitle').textContent = task.title;
     $('alertLine').textContent = task.alertLine;
     $('alertNeed').textContent = task.need;
+    $('alertDuty').innerHTML = dutyChainHTML(task, true);
     state.audio?.sfx('alert');
   }
   const started = (state.actions?.task?.id === task.id && state.actions.clock > 0.05 && !state.actions.completed)
@@ -361,6 +394,7 @@ function renderCoachShell(task) {
   $('wsCount').textContent = `现场工作 ${String(state.session.beatIndex + 1).padStart(2, '0')} / ${String(state.session.beats.length).padStart(2, '0')}`;
   $('wsCoachHeading').textContent = task.need;
   $('wsCoachText').textContent = task.coach;
+  $('wsDutyChain').innerHTML = dutyChainHTML(task, false);
   $('wsSteps').innerHTML = task.steps.map((s, i) => `<li data-step="${i}"><span class="n">${i + 1}</span><span>${s}</span></li>`).join('');
   $('wsLiveHint').textContent = task.hint;
   $('wsLiveHint').className = 'ws-live-hint';
@@ -381,6 +415,7 @@ function openWorkstation() {
   state.actionDone = false;
   releaseAllInputs();
   closeSheet();
+  $('roleBoard').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   const task = session.currentTask;
   const use3d = task.renderer === '3d' && !!state.work3d;
@@ -392,7 +427,7 @@ function openWorkstation() {
   $('actionCanvas').classList.toggle('hidden', use3d);
   $('action3dCanvas').classList.toggle('hidden', !use3d);
   $('wsDoneBanner').classList.add('hidden');
-  document.querySelector('.ws-eyebrow').innerHTML = `<span class="eyebrow-dot"></span> ${use3d ? 'Sculta 3D 工位 · 亲手完成 · 不是选择题' : '亲手完成 · 不是选择题'}`;
+  document.querySelector('.ws-eyebrow').innerHTML = `<span class="eyebrow-dot"></span> ${use3d ? 'Sculta 3D 岗位工位 · 亲手完成' : task.workType === 'personal' ? '个人状态调整 · 亲手完成' : '岗位工位 · 亲手完成'}`;
   renderCoachShell(task);
   $('workstation').classList.remove('hidden');
   if (engine.completed) {
@@ -469,7 +504,8 @@ function refreshActionUI(force = false) {
   if (engine === state.work3d && state.actionDone) {
     banner.classList.remove('hidden');
     banner.classList.toggle('rough', info.quality !== 'good');
-    banner.textContent = info.quality === 'good' ? '✓ 动作到位 · 干净利落' : '✓ 动作完成 · 还能更稳';
+    const reviewer = task.workType === 'personal' ? '个人状态调整' : (task.verifier && ROLES[task.verifier] ? `${ROLES[task.verifier].name}已验收` : '');
+    banner.textContent = (info.quality === 'good' ? '✓ 动作到位 · 干净利落' : '✓ 动作完成 · 还能更稳') + (reviewer ? ` · ${reviewer}` : '');
   } else {
     banner.classList.add('hidden');
   }
@@ -543,6 +579,15 @@ function openSheet() {
   releaseAllInputs();
 }
 function closeSheet() { $('menuSheet').classList.add('hidden'); }
+
+function openRoleBoard() {
+  if (state.workOpen || state.mode !== 'play') return;
+  closeSheet();
+  $('roleBoard').classList.remove('hidden');
+  releaseAllInputs();
+  state.audio?.sfx('ui');
+}
+function closeRoleBoard() { $('roleBoard').classList.add('hidden'); }
 
 // ---------------------------------------------------------------------------
 // Log card artwork (procedural 2D, not a 3D model asset)
@@ -648,8 +693,8 @@ function drawLogCard(summary) {
   ctx.beginPath(); ctx.moveTo(102, 832); ctx.lineTo(978, 832); ctx.stroke(); ctx.setLineDash([]);
 
   ctx.fillStyle = '#2c8f8a'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
-  ctx.fillText('动手记录 · 本班完成的真实动作', 102, 890);
-  const labels = summary.actions.slice(0, 8).map((c) => (c.good ? '✓ ' : '· ') + c.label);
+  ctx.fillText('动手记录 · 岗位工作与个人调整', 102, 890);
+  const labels = summary.actions.slice(0, 8).map((c) => (c.good ? '✓ ' : '· ') + (c.workType === 'personal' ? '[个人] ' : '[岗位] ') + c.label);
   const dense = labels.length > 6;
   ctx.font = `800 ${dense ? 26 : 30}px "Microsoft YaHei","PingFang SC",sans-serif`;
   labels.forEach((line, i) => {
@@ -675,10 +720,11 @@ function drawLogCard(summary) {
   // crew + seed row
   ctx.fillStyle = '#48646d'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText('同船的人', 106, 1414);
-  ctx.fillStyle = '#1b4252'; ctx.font = '800 28px "Microsoft YaHei","PingFang SC",sans-serif';
-  ctx.fillText(summary.crew.slice(0, 3).join('  /  '), 106, 1454);
-  ctx.fillStyle = '#778d90'; ctx.font = '700 25px "Microsoft YaHei","PingFang SC",sans-serif';
-  ctx.fillText(`船期种子 ${summary.seed} · 合同倒计时 ${summary.daysRemaining} 天`, 106, 1498);
+  ctx.fillStyle = '#1b4252'; ctx.font = '800 26px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(summary.crew.slice(0, 3).join('  /  '), 106, 1452);
+  ctx.fillText(summary.crew.slice(3, 6).join('  /  '), 106, 1486);
+  ctx.fillStyle = '#778d90'; ctx.font = '700 23px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillText(`船期种子 ${summary.seed} · 合同倒计时 ${summary.daysRemaining} 天`, 106, 1528);
 
   // verdict
   rr(ctx, 54, 1592, 972, 260, 46); ctx.fillStyle = 'rgba(8,34,46,.82)'; ctx.fill();
@@ -719,6 +765,7 @@ function showSettlement() {
   state.audio?.setAmbient(false);
   state.audio?.setDuck(false);
   $('wsDoneBanner').classList.add('hidden');
+  $('roleBoard').classList.add('hidden');
   const s = session.summary;
   $('stamp').textContent = s.passed ? '考核通过' : '待改进 · 软重来';
   $('stamp').className = `stamp${s.passed ? ' pass' : ''}`;
@@ -767,6 +814,7 @@ function openGallery(returnTo = 'title') {
   state.audio?.setAmbient(false);
   state.audio?.setDuck(false);
   $('wsDoneBanner').classList.add('hidden');
+  $('roleBoard').classList.add('hidden');
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   $('thirdControls').classList.add('hidden');
@@ -863,6 +911,10 @@ function bindUI() {
   $('btnTaskDone').addEventListener('click', finishTask);
   $('btnCamera').addEventListener('click', cycleCamera);
   $('btnMenu').addEventListener('click', openSheet);
+  $('btnRoles').addEventListener('click', openRoleBoard);
+  $('btnMenuRoles').addEventListener('click', openRoleBoard);
+  $('btnRoleClose').addEventListener('click', closeRoleBoard);
+  $('roleBoard').addEventListener('click', (e) => { if (e.target === $('roleBoard')) closeRoleBoard(); });
   $('btnMenuGallery').addEventListener('click', () => openGallery('play'));
   $('btnCycleCameraSheet').addEventListener('click', () => { closeSheet(); cycleCamera(); });
   $('btnRestartRun').addEventListener('click', () => { closeSheet(); startRun(); });
@@ -915,6 +967,7 @@ function bindUI() {
     if (e.code === 'KeyC' && state.mode === 'play') cycleCamera();
     if (e.code === 'Escape' && state.mode === 'play') {
       if (state.workOpen) closeWorkstationToBridge();
+      else if (!$('roleBoard').classList.contains('hidden')) closeRoleBoard();
       else if ($('menuSheet').classList.contains('hidden')) openSheet(); else closeSheet();
     }
   });
@@ -927,7 +980,7 @@ function bindUI() {
     state.lastTime = performance.now() / 1000;
     if (document.hidden) {
       releaseAllInputs();
-    } else if (state.mode === 'play' && state.session && !state.session.finished && !state.workOpen) {
+    } else if (state.mode === 'play' && state.session && !state.session.finished && !state.workOpen && $('roleBoard').classList.contains('hidden')) {
       // Returning from background never fast-forwards the shift: pause behind the menu sheet.
       openSheet();
     }
@@ -944,7 +997,7 @@ function updatePlay(dt) {
     updateHud();
     return;
   }
-  const sheetOpen = !$('menuSheet').classList.contains('hidden');
+  const sheetOpen = !$('menuSheet').classList.contains('hidden') || !$('roleBoard').classList.contains('hidden');
   if (sheetOpen) {
     state._liveParams = { pointerMoving: false, alert: session.hidden.alert, stageRigMode: undefined };
     return;

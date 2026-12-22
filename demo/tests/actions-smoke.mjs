@@ -154,14 +154,35 @@ try {
   await realClick('#btnSound'); await sleep(260);
   const unm = await evalJS("(()=>{const a=window.__poachuan.state.audio;return {muted:a.muted,gain:a.master.gain.value,aria:document.getElementById('btnSound').getAttribute('aria-pressed'),text:document.getElementById('btnSound').textContent,ambient:a.ambientActive,stored:localStorage.getItem('pc90-muted-v1')};})()");
   check('second tap unmutes, restores master gain/ambient and clears persisted flag', !unm.muted && unm.gain > 0.5 && unm.aria === 'false' && unm.text === '🔊' && unm.ambient === true && unm.stored === '0', JSON.stringify(unm));
+  await realClick('#btnRoles'); await sleep(260);
+  const board = await evalJS("(()=>{const b=document.getElementById('roleBoard');const sh=b.querySelector('.role-board-shell');const cards=[...document.querySelectorAll('#roleBoardGrid .role-card')];return {visible:!b.classList.contains('hidden'),cards:cards.length,roles:cards.map(c=>c.dataset.role),names:cards.map(c=>c.querySelector('h3').innerText.replace(/\\s+/g,' ')),scrollH:sh.scrollHeight,clientH:sh.clientHeight,footer:!!b.querySelector('.role-board-foot')};})()");
+  await realClick('#btnRoleClose'); await sleep(160);
+  const boardClosed = await evalJS("document.getElementById('roleBoard').classList.contains('hidden')");
+  check('HUD crew duty board opens with six named role cards (duties + authority), fits landscape without scrolling, closes cleanly', board.visible && board.cards === 6 && JSON.stringify(board.roles) === JSON.stringify(['intern','chiefEngineer','chiefMate','bosun','ratedSeafarer','captain']) && board.names.every(Boolean) && board.scrollH <= board.clientH + 1 && board.footer && boardClosed, JSON.stringify(board));
   const kinds = ['lash_cargo', 'emergency_steer', 'handover_stamp', 'meal_pour', 'separator_valve', 'wash_face', 'rust_paint', 'port_horn'];
   const expectAssessment = [1, 2, 3, 3, 4, 4, 5, 6];
   const expectStats = [[51, 42, 73], [56, 45, 75], [58, 45, 77], [48, 43, 83], [53, 45, 84], [45, 44, 88], [53, 46, 91], [56, 47, 94]];
+  const dutyExpect = {
+    lash_cargo: ['岗位职责', '甲板部', '大副', '老周', '验收'],
+    emergency_steer: ['岗位职责', '轮机部', '老轨', '验收'],
+    handover_stamp: ['岗位职责', '甲板部', '阿岚', '大副', '验收'],
+    meal_pour: ['个人休息', '非岗位', '考核'],
+    separator_valve: ['岗位职责', '轮机部', '老轨', '验收'],
+    wash_face: ['个人休息', '非岗位', '考核'],
+    rust_paint: ['岗位职责', '甲板部', '老周', '大副', '验收'],
+    port_horn: ['岗位职责', '驾驶台', '船长', '老轨', '验收'],
+  };
+  const dutyResults = [];
   for (let i = 0; i < kinds.length; i++) {
     const task = kinds[i];
     await openTask();
     const meta = await evalJS("({taskId:window.__poachuan.state.session.currentTask.id,kind:window.__poachuan.state.workEngine.state.kind,variant:window.__poachuan.state.workEngine.state.variant,steps:document.querySelectorAll('#wsSteps li').length,options:document.querySelectorAll('.option-btn').length,title:document.getElementById('wsTitle').textContent,beforeActions:window.__poachuan.state.session.actions.length,beforeDone:window.__poachuan.state.workEngine.completed})");
     check(`task ${i + 1} ${task}: on-site workbench with 2 steps and zero option buttons`, meta.taskId === task && meta.steps === 2 && meta.options === 0 && meta.beforeActions === i && meta.beforeDone === false, JSON.stringify({ kind: meta.kind, variant: meta.variant, title: meta.title }));
+    const duty = await evalJS("({alert:document.getElementById('alertDuty').innerText,ws:document.getElementById('wsDutyChain').innerText,coach:document.getElementById('wsCoachText').innerText})");
+    const dutyText = `${duty.alert} ${duty.ws}`;
+    const isPersonal = task === 'meal_pour' || task === 'wash_face';
+    const dutyOk = dutyExpect[task].every((k) => dutyText.includes(k)) && (isPersonal ? (!dutyText.includes('→') && !dutyText.includes('验收')) : (dutyText.includes('派工') && dutyText.includes('→'))) && (task !== 'handover_stamp' || (/值班交接章/.test(duty.coach) && !/拿起船长章/.test(duty.coach)));
+    dutyResults.push({ task, pass: dutyOk, ws: duty.ws.replace(/\\s+/g, ' ').slice(0, 90) });
     let ok = false;
     if (task === 'lash_cargo') ok = await lash();
     else if (task === 'emergency_steer' || task === 'separator_valve') ok = await wheel();
@@ -191,6 +212,7 @@ try {
   fs.writeFileSync(path.join(SHOTS, 'actions-log-card.png'), Buffer.from(dataUrl.split(',')[1], 'base64'));
   const aud = await evalJS("(()=>{const a=window.__poachuan.state.audio;const need=['ui','alert','hook','ratchet','lock','scratch','paint','stageSwap','wheelTick','wheelReverse','stampUp','stampThud','bubble','ripple','hornSteam','collect','success'];return {total:a.totalVoices,active:a.activeVoices,counts:a.sfxCounts,loops:a.loopStarts,missing:need.filter(k=>!(a.sfxCounts[k]>0)),ambient:a.ambientActive,openLoops:a.activeLoops(),supported:a.supported};})()");
   check('all 8 actions trigger distinct synthesized sounds (hook/ratchet/scratch/paint/wheel/water/horn/stamp/Chimes); loops cleaned up', aud.supported && aud.missing.length === 0 && aud.total >= 50 && aud.loops.water >= 2 && aud.loops.horn >= 1 && aud.openLoops === 0 && aud.ambient === false, JSON.stringify({ total: aud.total, loops: aud.loops, missing: aud.missing, openLoops: aud.openLoops, counts: aud.counts }));
+  check('all 8 beats display their duty chain in alert + workstation: dispatcher/executor/on-site/verifier or explicit personal-rest label', dutyResults.every((r) => r.pass), JSON.stringify(dutyResults.filter((r) => !r.pass)));
   // Replay hygiene: "再跑一条船期" must hand back a fresh, unfinished lashing task.
   await realClick('#btnRunAgain');
   await waitFor("window.__poachuan.state.mode === 'play' && window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 10000);

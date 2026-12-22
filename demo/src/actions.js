@@ -7,6 +7,8 @@
 // (see docs/RESEARCH_LOG.md): immediate per-frame contrast, interpolate every
 // stroke segment, finish near-total coverage cleanly instead of hunting specks.
 
+import { ROLES } from './game.js';
+
 const W = 960;
 const H = 540;
 const TAU = Math.PI * 2;
@@ -636,7 +638,7 @@ export class ActionStation {
     } else if (s.kind === 'stamp') {
       progress = s.phase === 'idle' ? 0 : s.phase === 'drag' ? 0.55 : s.phase === 'stamping' ? 0.85 : 1;
       step = s.phase === 'idle' ? 0 : (this.completed ? 2 : 1);
-      hint = this.completed ? '铜章落在线中央，印泥清晰。' : s.phase === 'drag' ? '拖到签名线中央，松手盖下' : `按住左边铜章拿起${s.misses ? ` · 已盖歪 ${s.misses} 次` : ''}`;
+    hint = this.completed ? '值班交接章落在线中央，印泥清晰。' : s.phase === 'drag' ? '拖到交接签名线中央，松手盖下' : `按住左边值班交接章拿起${s.misses ? ` · 已盖歪 ${s.misses} 次` : ''}`;
     } else if (s.kind === 'hold') {
       progress = s.progress; step = this.completed ? 2 : (s.holding ? 1 : 0);
       const label = s.variant === 'pour' ? '热水正在注入泡面杯' : s.variant === 'wash' ? '冷水正在冲走困意' : '汽笛拉环正在吃劲';
@@ -678,7 +680,12 @@ export class ActionStation {
     g.addColorStop(0, 'rgba(4,22,31,0)'); g.addColorStop(1, 'rgba(4,22,31,.78)');
     ctx.fillStyle = g; ctx.fillRect(0, H - 96, W, 96);
     const label = good ? '动作到位 · 干净利落' : '动作完成 · 还能更稳';
-    const sub = good ? '老轨在广播里点了你的名字' : '做完了，但手感还可以再练';
+    let sub = good ? '老轨在广播里点了你的名字' : '做完了，但手感还可以再练';
+    if (this.task?.workType === 'personal') sub = good ? '个人状态调整，不算岗位考核' : '个人休息完成，先稳住状态';
+    else if (this.task?.verifier && ROLES[this.task.verifier]) {
+      const r = ROLES[this.task.verifier];
+      sub = good ? `${r.name}已验收` : `${r.name}：再练稳一点`;
+    }
     ctx.translate(W / 2, H - 42);
     ctx.scale(0.9 + pop * 0.1, 0.9 + pop * 0.1);
     rr(ctx, -245, -30, 490, 58, 29); ctx.fillStyle = good ? 'rgba(26,125,112,.95)' : 'rgba(148,91,39,.95)'; ctx.fill();
@@ -913,18 +920,18 @@ export class ActionStation {
     rr(ctx, 512, 92, 306, 44, 12); ctx.fillStyle = '#f28b3c'; ctx.fill();
     text(ctx, '航海日志 · DECK LOG', 665, 115, { size: 22, weight: 900, color: '#17313b' });
     text(ctx, '航次 23 / 90 天 · 天气：风暴转晴', 150, 126, { size: 21, align: 'left', color: '#173b4b' });
-    text(ctx, '交班人：阿岚（实习水手）', 150, 192, { size: 20, align: 'left', color: '#45636d' });
-    text(ctx, '接班人：老轨', 150, 236, { size: 20, align: 'left', color: '#45636d' });
-    text(ctx, '油水分离器：待排污', 150, 280, { size: 20, align: 'left', color: '#45636d' });
-    text(ctx, '货箱绑扎：待复核', 150, 324, { size: 20, align: 'left', color: '#45636d' });
+    text(ctx, '交班人：阿岚（值班水手）', 150, 192, { size: 20, align: 'left', color: '#45636d' });
+    text(ctx, '接班人：你（实习水手）', 150, 236, { size: 20, align: 'left', color: '#45636d' });
+    text(ctx, '复核人：大副（甲板部）', 150, 280, { size: 20, align: 'left', color: '#45636d' });
+    text(ctx, '轮机部跟进：排污阀待复核', 150, 324, { size: 20, align: 'left', color: '#45636d' });
     text(ctx, '备注：风暴窗口注意横摇，交班清楚再离岗。', 150, 392, { size: 18, align: 'left', color: '#6b7f84' });
-    text(ctx, '值班水手签名', s.target.x, s.target.y - 54, { size: 22, color: '#45636d' });
+    text(ctx, '交接签名线 · 值班交接章', s.target.x, s.target.y - 54, { size: 20, color: '#45636d' });
     ctx.strokeStyle = '#173b4b'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s.target.x - 118, s.target.y + 42); ctx.lineTo(s.target.x + 118, s.target.y + 42); ctx.stroke();
-    text(ctx, '盖 章 处', s.target.x, s.target.y + 66, { size: 16, color: '#8a9997' });
+    text(ctx, '大副复核 · 实习水手代盖交接章', s.target.x, s.target.y + 66, { size: 15, color: '#6b7f84' });
     if (!this.completed && s.phase === 'idle') {
       const pulse = 0.5 + 0.5 * Math.sin(this.clock * 5);
       ctx.save(); ctx.strokeStyle = `rgba(201,87,54,${0.35 + pulse * 0.4})`; ctx.lineWidth = 4; ctx.setLineDash([10, 9]); ctx.beginPath(); ctx.arc(s.target.x, s.target.y - 2, 82 + pulse * 6, 0, TAU); ctx.stroke(); ctx.restore();
-      targetPulse(ctx, s.stamp.x, s.stamp.y, 66, this.clock, '#ffe08a', '按住铜章');
+      targetPulse(ctx, s.stamp.x, s.stamp.y, 66, this.clock, '#ffe08a', '按住交接章');
     }
     if (s.wrongFlash > 0 && !this.completed) {
       text(ctx, '盖歪了！拿起来，对准虚线圈再盖', W / 2, 506, { size: 21, color: '#ffb08c' });
@@ -935,7 +942,7 @@ export class ActionStation {
       ctx.save(); ctx.translate(s.target.x, s.target.y - 2); ctx.rotate(-0.08); ctx.globalAlpha = 0.88 * Math.min(1, ink); ctx.scale(1 + (1 - Math.min(1, ink)) * 0.25, 1 + (1 - Math.min(1, ink)) * 0.25);
       ctx.strokeStyle = '#d6533d'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 0, 64, 0, TAU); ctx.stroke();
       ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 53, 0, TAU); ctx.stroke();
-      text(ctx, '合格', 0, -14, { size: 37, weight: 900, color: '#d6533d' });
+      text(ctx, '交接确认', 0, -12, { size: 25, weight: 900, color: '#d6533d' });
       text(ctx, 'PASS · 08:00', 0, 24, { size: 13, weight: 900, color: '#d6533d', family: '"Trebuchet MS",sans-serif' });
       ctx.fillStyle = '#d6533d'; ctx.beginPath(); ctx.arc(-41, 41, 2.5, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(40, -40, 2.2, 0, TAU); ctx.fill();
       ctx.restore();

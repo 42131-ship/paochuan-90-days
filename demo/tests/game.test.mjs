@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { GameSession, TASKS, BEATS, INITIAL_STATS } from '../src/game.js';
+import { GameSession, TASKS, BEATS, INITIAL_STATS, ROLES } from '../src/game.js';
 
 function playRun(qualityFor) {
   const s = new GameSession();
@@ -53,6 +53,62 @@ assert.equal(TASKS.separator_valve.renderer, '3d', 'purifier valve uses Sculta 3
 assert.equal(Object.values(TASKS).filter((t) => t.renderer === '3d').length, 4);
 assert.equal(Object.values(TASKS).filter((t) => t.renderer !== '3d').length, 4);
 
+// v0.7 role/duty registry: every named person has explicit duties + authority;
+// every task has a valid responsibility chain or is explicitly personal rest.
+const roleIds = ['intern', 'chiefEngineer', 'chiefMate', 'bosun', 'ratedSeafarer', 'captain'];
+assert.deepEqual(Object.keys(ROLES), roleIds, 'six named crew roles');
+assert.equal(ROLES.intern.title, '实习水手');
+assert.equal(ROLES.ratedSeafarer.title, '值班水手', '阿岚 is the rated seafarer, never the intern');
+assert.equal(ROLES.chiefEngineer.title, '轮机长');
+assert.equal(ROLES.chiefMate.title, '大副 · 甲板部负责人');
+assert.equal(ROLES.bosun.title, '水手长');
+assert.equal(ROLES.captain.title, '船长 · 全船总指挥');
+for (const id of roleIds) {
+  const r = ROLES[id];
+  assert.ok(r.name && r.short && r.department && r.badge && r.color, `${id} identity fields`);
+  assert.ok(Array.isArray(r.duties) && r.duties.length >= 3, `${id} has explicit duties`);
+  assert.ok(r.authority && r.authority.length > 10, `${id} has explicit authority boundary`);
+  if (r.supervisor) assert.ok(roleIds.includes(r.supervisor), `${id} supervisor is a valid role`);
+}
+assert.equal(ROLES.captain.supervisor, null);
+assert.match(ROLES.intern.authority, /不独立操作.*不持有船长章/);
+assert.match(ROLES.bosun.duties.join('|'), /绑扎.*除锈刷漆|绑扎.*保养/s);
+assert.match(ROLES.captain.duties.join('|'), /离泊.*口令/);
+
+const roleTasks = ['lash_cargo', 'emergency_steer', 'handover_stamp', 'separator_valve', 'rust_paint', 'port_horn'];
+const personalTasks = ['meal_pour', 'wash_face'];
+for (const task of Object.values(TASKS)) {
+  assert.ok(['role', 'personal'].includes(task.workType), `${task.id} workType`);
+  assert.ok(task.department && task.authority, `${task.id} department + authority`);
+  assert.equal(task.executor, 'intern', `${task.id} is performed by the intern`);
+  if (task.workType === 'role') {
+    assert.ok(roleIds.includes(task.dispatcher), `${task.id} dispatcher`);
+    assert.ok(roleIds.includes(task.onSite), `${task.id} on-site lead`);
+    assert.ok(roleIds.includes(task.verifier), `${task.id} verifier`);
+    assert.notEqual(task.verifier, 'intern', 'intern never signs off their own key task');
+  } else {
+    assert.equal(task.dispatcher, null); assert.equal(task.onSite, null); assert.equal(task.verifier, null);
+  }
+}
+assert.deepEqual(Object.values(TASKS).filter((t) => t.workType === 'role').map((t) => t.id), roleTasks);
+assert.deepEqual(Object.values(TASKS).filter((t) => t.workType === 'personal').map((t) => t.id), personalTasks);
+assert.deepEqual([TASKS.lash_cargo.dispatcher, TASKS.lash_cargo.onSite, TASKS.lash_cargo.verifier], ['chiefMate', 'bosun', 'chiefMate']);
+assert.deepEqual([TASKS.rust_paint.dispatcher, TASKS.rust_paint.onSite, TASKS.rust_paint.verifier], ['chiefMate', 'bosun', 'chiefMate']);
+assert.deepEqual([TASKS.emergency_steer.dispatcher, TASKS.emergency_steer.onSite, TASKS.emergency_steer.verifier], ['chiefEngineer', 'chiefEngineer', 'chiefEngineer']);
+assert.deepEqual([TASKS.separator_valve.dispatcher, TASKS.separator_valve.onSite, TASKS.separator_valve.verifier], ['chiefEngineer', 'chiefEngineer', 'chiefEngineer']);
+assert.deepEqual([TASKS.handover_stamp.dispatcher, TASKS.handover_stamp.onSite, TASKS.handover_stamp.verifier], ['chiefMate', 'ratedSeafarer', 'chiefMate']);
+assert.match(TASKS.handover_stamp.coach, /值班交接章/);
+assert.doesNotMatch(TASKS.handover_stamp.coach, /拿起船长章/);
+assert.match(TASKS.handover_stamp.alertLine, /阿岚/);
+assert.match(TASKS.handover_stamp.good.broadcast, /^大副/);
+assert.deepEqual([TASKS.port_horn.dispatcher, TASKS.port_horn.onSite, TASKS.port_horn.verifier], ['captain', 'chiefEngineer', 'captain']);
+assert.match(TASKS.port_horn.alertLine, /^船长/);
+assert.match(TASKS.port_horn.good.broadcast, /^船长/);
+assert.match(TASKS.lash_cargo.alertLine, /^老周/);
+assert.match(TASKS.rust_paint.alertLine, /^老周/);
+assert.equal(TASKS.meal_pour.good.effects.assessment, 0);
+assert.equal(TASKS.wash_face.good.effects.assessment, 0);
+
 // Best path: complete all eight actions cleanly. Work tasks give +1 each,
 // life/meal tasks restore vitals but give no assessment bonus.
 const good = playRun(() => 'good');
@@ -80,7 +136,10 @@ assert.equal(rough.summary.passed, false);
 assert.match(rough.summary.assessmentLabel, /软重来/);
 assert.match(rough.summary.verdict, /海只是这趟先放过了你/);
 assert.ok(rough.summary.salary > 0, 'soft restart keeps positive base salary');
-assert.equal(rough.summary.crew.length, 5);
+assert.equal(rough.summary.crew.length, 6);
+assert.ok(rough.summary.crew.some((c) => c.includes('船长')) && rough.summary.crew.some((c) => c.includes('老周')) && rough.summary.crew.some((c) => c.includes('阿岚 · 值班水手')));
+assert.ok(good.actions.filter((a) => a.workType === 'role').length === 6 && good.actions.filter((a) => a.workType === 'personal').length === 2);
+assert.ok(good.actions.every((a) => a.department && a.authority && a.roles && a.roles.executor === 'intern'));
 
 // Mixed quality: the first three work actions clean, the rest rough -> +3.
 const mixed = playRun((task, index) => (index < 3 ? 'good' : 'rough'));

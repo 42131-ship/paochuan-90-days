@@ -48,7 +48,7 @@
           </div>
           <div class="title-meta">
             <span>手机横屏 H5 · 可离线部署</span>
-            <span>P0 v0.6</span>
+            <span>P0 v0.7</span>
           </div>
         </div>
       </section>
@@ -59,6 +59,7 @@
           <header class="hud-top">
             <div class="voyage-chip"><span class="live-dot"></span><span id="hudTime">04:00–08:00 班</span></div>
             <div class="hud-actions">
+              <button id="btnRoles" class="icon-btn" type="button" aria-label="查看岗位职责板" title="岗位职责板">📋</button>
               <button id="btnSound" class="icon-btn" type="button" aria-label="关闭音效" aria-pressed="false" title="音效已开启">🔊</button>
               <button id="btnCamera" class="icon-btn" type="button" aria-label="切换镜头">🎥</button>
               <button id="btnMenu" class="icon-btn" type="button" aria-label="打开菜单">☰</button>
@@ -123,6 +124,7 @@
           </span>
           <span id="alertTitle" class="alert-title">甲板货箱松动</span>
           <span id="alertLine" class="alert-line">横摇 12°，2 号箱开始跳了！</span>
+          <span id="alertDuty" class="alert-duty"></span>
           <span class="alert-need"><span>需要动作</span><b id="alertNeed">去甲板绑扎加固</b></span>
           <span class="alert-cta"><span id="alertCtaText">点按开工 · 亲手处理</span><span>▸</span></span>
         </button>
@@ -152,6 +154,7 @@
               <div class="ws-eyebrow"><span class="eyebrow-dot"></span> 亲手完成 · 不是选择题</div>
               <h3 id="wsCoachHeading">动作要领</h3>
               <p id="wsCoachText"></p>
+              <div id="wsDutyChain" class="ws-duty-chain"></div>
               <ol id="wsSteps" class="ws-steps"></ol>
               <div class="ws-meter">
                 <div class="ws-meter-label"><span id="wsMeterLabel">动作进度</span><b id="wsPercent">0%</b></div>
@@ -196,9 +199,28 @@
             <button id="btnCycleCameraSheet" class="btn btn-cream" type="button">🎥 切换镜头</button>
             <button id="btnRestartRun" class="btn btn-cream" type="button">↻ 重新开始本班次</button>
             <button id="btnMenuGallery" class="btn btn-cream" type="button">🔎 模型与动作验收</button>
+            <button id="btnMenuRoles" class="btn btn-cream" type="button">📋 查看岗位职责板</button>
             <button id="btnPauseTitle" class="btn btn-ghost" type="button">返回标题</button>
           </div>
           <button class="btn btn-primary" data-close-sheet="menu" type="button">继续值班</button>
+        </div>
+      </section>
+
+      <!-- Crew duty board (v0.7): explicit responsibilities and authority.
+           Every named crew member has a visible duty card; each task shows
+           dispatcher -> executor -> on-site lead -> verifier. -->
+      <section id="roleBoard" class="role-board hidden" role="dialog" aria-modal="true" aria-label="船员岗位职责板">
+        <div class="role-board-shell">
+          <div class="role-board-head">
+            <div>
+              <div class="role-board-kicker">CREW DUTY BOARD · 谁派工 → 谁执行 → 谁带班 → 谁验收</div>
+              <h2>船员岗位职责板</h2>
+              <p>六个人、六份职责。你是实习水手：在带班/旁站下动手协助，不独立签认关键设备与船长章。</p>
+            </div>
+            <button id="btnRoleClose" class="role-board-close" type="button" aria-label="关闭岗位职责板">✕ 返回值班</button>
+          </div>
+          <div id="roleBoardGrid" class="role-board-grid"></div>
+          <div class="role-board-foot"><b>岗位工作</b>：绑扎/除锈刷漆（大副派工·老周带班）、应急舵机/油水分离器（老轨授权旁站）、值班交接章（阿岚填写·大副复核·你代盖交接章）、离泊鸣笛（船长下令并验收）。<b>个人休息</b>：泡面、洗脸不计岗位派工与考核加分。</div>
         </div>
       </section>
 

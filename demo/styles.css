@@ -614,6 +614,56 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
   animation: toast-in .22s ease both;
 }
 .ws-done-banner.rough { background: rgba(148, 91, 39, .95); }
+
+/* v0.7 duty chain + crew duty board */
+.alert-duty { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 3px 6px; border-radius: 8px; background: #eef6f2; border: 1px solid #c8e2d6; font-size: 8.8px; line-height: 1.3; color: #28525a; text-align: left; }
+.duty-kind { font-weight: 900; color: #1b756e; letter-spacing: .2px; }
+.duty-kind.personal { color: #a65b28; }
+.alert-duty .duty-flow { font-weight: 700; color: #315b61; }
+.ws-duty-chain { display: flex; flex-direction: column; gap: 3px; margin: 0 0 5px; padding: 4px 6px; border-radius: 8px; background: #edf5f1; border: 1px solid #cbe1d6; font-size: 8.8px; line-height: 1.3; color: #315b61; flex: 0 0 auto; }
+.ws-duty-chain .duty-chips { display: flex; flex-wrap: wrap; gap: 2px 3px; }
+.ws-duty-chain .duty-chips b { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px; border-radius: 5px; background: #fff8e8; border: 1px solid #e5d3b4; font-size: 8.3px; font-weight: 800; color: #264b55; white-space: nowrap; }
+.ws-duty-chain .duty-chips i { font-style: normal; color: #b4642b; font-size: 7.8px; font-weight: 900; }
+.role-board { position: absolute; inset: 0; z-index: 70; pointer-events: auto; display: flex; align-items: center; justify-content: center; padding: 8px; background: rgba(4, 22, 31, .8); backdrop-filter: blur(6px); }
+.role-board.hidden { display: none; }
+.role-board-shell { width: min(930px, calc(100% - 10px)); max-height: calc(100% - 6px); overflow: auto; padding: 9px 13px 8px; border-radius: 19px; background: #fff4df; border: 2px solid #ffd08b; box-shadow: 0 12px 32px rgba(0, 0, 0, .42); color: #173b4b; }
+.role-board-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.role-board-kicker { font-size: 9px; font-weight: 900; color: #b2531f; letter-spacing: .5px; }
+.role-board-head h2 { margin: 1px 0 2px; font-size: 20px; line-height: 1.1; font-weight: 900; color: #173b4b; }
+.role-board-head p { margin: 0; font-size: 10px; line-height: 1.35; color: #4b6971; font-weight: 700; }
+.role-board-close { flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: 11px; border: 0; background: #173b4b; color: #fff4df; font-size: 11px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 0 #0a222e; }
+.role-board-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 7px 0 6px; }
+.role-card { min-width: 0; padding: 6px 8px 6px; border-radius: 11px; background: #fffaf0; border: 1px solid #e4cfae; border-top: 5px solid var(--role-color); box-shadow: 0 2px 0 rgba(0, 0, 0, .07); }
+.role-card-top { display: flex; align-items: center; gap: 5px; }
+.role-badge { flex: 0 0 auto; font-size: 8px; font-weight: 900; color: #fff; background: var(--role-color); padding: 2px 6px; border-radius: 99px; }
+.role-card h3 { margin: 0; font-size: 13.5px; line-height: 1.15; font-weight: 900; color: #143946; }
+.role-card h3 small { margin-left: 4px; font-size: 9px; font-weight: 800; color: #667f82; }
+.role-dept { margin: 3px 0 4px; font-size: 8.6px; font-weight: 800; color: #5a747b; }
+.role-block { margin-top: 3px; font-size: 8.7px; line-height: 1.35; }
+.role-block > b { display: block; margin-bottom: 1px; font-size: 8.3px; font-weight: 900; color: #b2531f; letter-spacing: .3px; }
+.role-block ul { margin: 0; padding-left: 12px; }
+.role-block li { margin: 0 0 1px; }
+.role-block.authority p { margin: 0; padding: 3px 5px; border-radius: 6px; background: #eef6f2; border: 1px solid #d3e7dd; font-size: 8.4px; line-height: 1.32; color: #294d58; font-weight: 700; }
+.role-board-foot { padding: 4px 8px; border-radius: 8px; background: #ffedd1; border: 1px solid #f1cb97; font-size: 8.9px; line-height: 1.4; color: #3f5c64; font-weight: 700; }
+.role-board-foot b { color: #a85222; font-weight: 900; }
+/* Fit all six duty cards + footer inside 844×390 without scrolling. */
+.role-board { padding: 4px; }
+.role-board-shell { padding: 6px 11px 6px; max-height: calc(100% - 2px); }
+.role-board-kicker { font-size: 8.2px; }
+.role-board-head h2 { font-size: 18px; margin: 0 0 1px; }
+.role-board-head p { font-size: 9.2px; line-height: 1.25; }
+.role-board-close { height: 29px; padding: 0 10px; font-size: 10px; }
+.role-board-grid { gap: 5px; margin: 5px 0 4px; }
+.role-card { padding: 4px 7px 4px; border-top-width: 4px; }
+.role-badge { font-size: 7.5px; padding: 1px 5px; }
+.role-card h3 { font-size: 12.5px; }
+.role-card h3 small { font-size: 8.5px; }
+.role-dept { margin: 2px 0 3px; font-size: 8.2px; }
+.role-block { margin-top: 2px; font-size: 8.1px; line-height: 1.27; }
+.role-block > b { margin-bottom: 0; font-size: 7.8px; }
+.role-block li { margin-bottom: 0; }
+.role-block.authority p { padding: 2px 4px; font-size: 7.9px; line-height: 1.26; }
+.role-board-foot { padding: 3px 7px; font-size: 8.2px; line-height: 1.3; }
 .ws-coach { display: flex; flex-direction: column; min-height: 0; padding: 10px 11px; border-radius: 17px; background: rgba(255, 248, 232, .97); color: var(--ink); box-shadow: 0 4px 0 rgba(0, 0, 0, .22); overflow: hidden; }
 .ws-eyebrow { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; font-size: 8.5px; font-weight: 800; letter-spacing: .2px; color: #5f7a7e; }
 .ws-eyebrow .eyebrow-dot { width: 6px; height: 6px; flex: 0 0 auto; }

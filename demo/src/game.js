@@ -17,6 +17,50 @@ export const VOYAGE_META = Object.freeze({
   baseSalary: 6200,
 });
 
+// v0.7 role/duty registry. Research: Space Station 14 job prototypes
+// (description + supervisors + access), TG job datums and Goon job datums
+// (role ID card / supervisor requirement). Every named person has explicit
+// duties and authority; tasks carry a dispatcher→executor→on-site→verifier
+// chain so responsibility is visible, not just a post-hoc broadcast.
+export const ROLES = Object.freeze({
+  intern: {
+    id: 'intern', name: '你', title: '实习水手', short: '实习水手', department: '甲板部 · 跟班轮岗', supervisor: 'chiefMate',
+    color: '#f28b3c', badge: '卡带',
+    duties: ['跟随大副/老周/老轨轮岗学习，在带班或旁站下动手协助', '动手前听交底，动作完成后请带班/验收人确认', '完成个人休息与状态调整，保证下一班能站住岗'],
+    authority: '仅可在带班/旁站下协助操作；不独立操作关键设备，不持有船长章或部门复核章，不单独签发交接记录。',
+  },
+  chiefEngineer: {
+    id: 'chiefEngineer', name: '老轨', title: '轮机长', short: '老轨', department: '轮机部', supervisor: 'captain',
+    color: '#3d8fa3', badge: '轮机长',
+    duties: ['对机舱动力、舵机液压与防污染设备负总责', '带教实习水手：先授权、再旁站、最后复核结果', '设备异常时决定是否启用应急操作，并向船长报告'],
+    authority: '授权并旁站应急舵机/油水分离器操作；复核机舱操作结果；离泊时在驾驶台见证。',
+  },
+  chiefMate: {
+    id: 'chiefMate', name: '大副', title: '大副 · 甲板部负责人', short: '大副', department: '甲板部', supervisor: 'captain',
+    color: '#c76a2b', badge: '甲板部',
+    duties: ['编制甲板作业计划，向水手长交底并分配任务', '对货箱绑扎、甲板保养等作业质量负责并验收', '复核交接记录，确认上一班事项清楚后才能放行'],
+    authority: '派工甲板任务（绑扎、除锈刷漆）并验收；复核交接班记录；不代替船长下离泊口令。',
+  },
+  bosun: {
+    id: 'bosun', name: '老周', title: '水手长', short: '水手长', department: '甲板部', supervisor: 'chiefMate',
+    color: '#d99a2b', badge: '水手长',
+    duties: ['带领值班水手和实习生到甲板现场干活', '绑扎时盯受力路线与松紧，保养时交底除锈刷漆顺序', '现场安全看护、纠正动作，完工向大副报验'],
+    authority: '现场带班与动作纠正；不签复核章，不越过船长/大副下令离泊。',
+  },
+  ratedSeafarer: {
+    id: 'ratedSeafarer', name: '阿岚', title: '值班水手', short: '值班水手', department: '甲板部', supervisor: 'bosun',
+    color: '#e26d4f', badge: '值班水手',
+    duties: ['按值班表巡视甲板与舱面，发现异常立即报告', '填写本班交接记录，向接班人和大副交代未了事项', '绑扎/保养时搭手传递工具，协助实习生完成动作'],
+    authority: '填写与交接本班记录；不单独盖复核章，不替代水手长带班或船长指挥。',
+  },
+  captain: {
+    id: 'captain', name: '船长', title: '船长 · 全船总指挥', short: '船长', department: '全船 · 驾驶台', supervisor: null,
+    color: '#173b4b', badge: '全船',
+    duties: ['对全船安全、船期与对外联络负最终责任', '离泊/靠泊等关键节点下达口令并放行', '统筹大副、轮机长等各岗位，最终考核带教成果'],
+    authority: '全船最高指挥权；离泊鸣笛等关键操作必须由船长下令/验收，船长章不由实习水手代盖。',
+  },
+});
+
 export const BEATS = [
   {
     id: 'shift1', badge: '04:00–08:00 班', title: '风暴夜值班', duration: 14, alertAt: 0.5,
@@ -26,12 +70,12 @@ export const BEATS = [
   {
     id: 'storm', badge: '风暴窗口 · 06:10', title: '全船强制协作', duration: 12, alertAt: 0.5,
     scene: 'bridge', task: 'emergency_steer',
-    intro: '广播：横摇 12°，风暴窗口已开启。',
+    intro: '老轨：风暴窗口到了，舵机失压就按应急程序来！',
   },
   {
     id: 'handover', badge: '08:00 交接班', title: '航海日志', duration: 11, alertAt: 0.45,
     scene: 'bridge', task: 'handover_stamp',
-    intro: '交班时间到。老轨把航海日志推到你面前。',
+    intro: '阿岚把交接记录填好，大副复核后递到你面前。',
   },
   {
     id: 'meal', badge: '用餐窗口 · 09:00', title: '十分钟喘息', duration: 11, alertAt: 0.4,
@@ -41,7 +85,7 @@ export const BEATS = [
   {
     id: 'shift3', badge: '20:00–24:00 班', title: '设备告警', duration: 12, alertAt: 0.5,
     scene: 'bridge', task: 'separator_valve',
-    intro: '广播：油水分离器 15ppm 报警，已持续 2 班次。',
+    intro: '老轨：油水分离器 15ppm 报警，已持续 2 班次。',
   },
   {
     id: 'night4', badge: '00:00–04:00 夜班', title: '眼皮打架', duration: 11, alertAt: 0.4,
@@ -51,12 +95,12 @@ export const BEATS = [
   {
     id: 'dawn', badge: '04:00 风暴余波', title: '第 23 天 · 保养', duration: 12, alertAt: 0.45,
     scene: 'corridor', task: 'rust_paint',
-    intro: '广播：风暴过后，走廊护栏底板锈了一片。趁天亮收拾它。',
+    intro: '老周：风暴过后护栏底板锈了一片，大副安排了保养，趁天亮收拾它。',
   },
   {
     id: 'port', badge: '港口窗口 · 04:30', title: '离泊倒计时', duration: 12, alertAt: 0.4,
     scene: 'ship', task: 'port_horn',
-    intro: '引航员已就位，拖轮在左舷待命。',
+    intro: '船长：引航员已就位，拖轮在左舷待命，各就各位。',
   },
 ];
 
@@ -65,24 +109,28 @@ export const BEATS = [
 export const TASKS = {
   lash_cargo: {
     id: 'lash_cargo', action: 'lashing', variant: 'cargo', renderer: '3d',
-    tag: 'L1 风暴抢修', title: '甲板货箱松动', need: '去甲板绑扎加固', alertLine: '横摇 12°，2 号箱开始跳了！',
-    coach: '绑扎不是点一下就好：把绑带拖过三个受力导环，再按住棘轮左右拉紧。',
+    workType: 'role', department: '甲板部 · 货箱绑扎', dispatcher: 'chiefMate', executor: 'intern', onSite: 'bosun', verifier: 'chiefMate',
+    authority: '大副派工 → 老周带班 → 你协助绑扎 → 大副验收；实习生不单独签认。',
+    tag: 'L1 风暴抢修', title: '甲板货箱松动', need: '去甲板绑扎加固', alertLine: '老周：横摇 12°，2 号箱开始跳了！卡带，跟我上甲板把它绑住！',
+    coach: '老周带班交底：把带扣从缠带轴拖过三个受力导环，再按住棘轮左右拉紧到 100%。你在旁协助，完工由大副验收。',
     steps: ['按住带扣，把绑带依次拖过 3 个导环', '按住棘轮手柄左右往复拉紧，直到张力满格'],
     hint: '货箱还在晃——张力越高，它越稳。',
     actionLabel: '绑扎加固 · 甲板货箱',
     good: {
       effects: { fatigue: 9, seasick: 4, sanity: 1, assessment: 1, hidden: { hull: 8 } },
-      broadcast: '大副：绑带吃上劲了！货箱稳了，干得漂亮。',
+      broadcast: '大副（验收）：绑带吃上劲了！货箱稳了，老周带得不错，卡带也干得漂亮。',
     },
     rough: {
       effects: { fatigue: 12, seasick: 6, sanity: -2, assessment: 0, hidden: { hull: 3 } },
-      broadcast: '大副：绑是绑上了，松紧不太匀。再练练手。',
+      broadcast: '大副（验收）：绑是绑上了，松紧不太匀。老周，回头再带他练练手。',
     },
   },
   emergency_steer: {
     id: 'emergency_steer', action: 'wheel', variant: 'steering', renderer: '3d',
-    tag: 'L2 全船告警', title: '应急舵机失压', need: '转动手轮，建立应急油压', alertLine: '舵机压力掉了，驾驶台失稳！',
-    coach: '手指按住手轮外圈，沿圆周顺时针转动，把应急油压打回来。',
+    workType: 'role', department: '轮机部 · 驾驶台协作', dispatcher: 'chiefEngineer', executor: 'intern', onSite: 'chiefEngineer', verifier: 'chiefEngineer',
+    authority: '老轨授权并全程旁站；你只按口令协助转动应急手轮，异常立即报告。',
+    tag: 'L2 全船告警', title: '应急舵机失压', need: '在老轨旁站下转动手轮，建立应急油压', alertLine: '老轨：舵机压力掉了！卡带，过来按住手轮，听我口令顺时针转！',
+    coach: '老轨授权并旁站：按住 3D 橙色手轮外圈，沿圆周顺时针转满 2 圈，把油压打回来；别毛躁，我盯着表。',
     steps: ['按住手轮外圈', '顺时针转满 2 圈，把压力打到绿色区'],
     hint: '顺着轮缘画圈；来回倒转只会白费力气。',
     actionLabel: '应急舵机 · 手轮建压',
@@ -97,98 +145,110 @@ export const TASKS = {
   },
   handover_stamp: {
     id: 'handover_stamp', action: 'stamp', variant: 'log',
-    tag: 'L1 交接班', title: '航海日志待签章', need: '核对航次，在签名线上盖章', alertLine: '交班时间到，老轨把日志推了过来。',
-    coach: '拿起船长章，对准签名线中央，松手盖下。',
+    workType: 'role', department: '甲板部 · 交接班', dispatcher: 'chiefMate', executor: 'intern', onSite: 'ratedSeafarer', verifier: 'chiefMate',
+    authority: '阿岚填写并交班 → 大副复核 → 你只负责协助盖值班交接章；船长章不代盖，交接责任归值班驾驶员/大副。',
+    tag: 'L1 交接班', title: '航海日志待盖交接章', need: '核对交接记录，在交接签名线上盖交接章', alertLine: '阿岚：本班交接记录填好了，大副复核过了。卡带，你来把值班交接章盖正。',
+    coach: '大副复核过了：拿起值班交接章（不是船长章），对准交接签名线中央，松手盖下。',
     steps: ['按住铜章拿起', '拖到签名线中央，松手盖正'],
     hint: '章要盖在签名线上，别盖歪，也别连盖几次。',
-    actionLabel: '交接班 · 核对并盖日志章',
+    actionLabel: '值班交接 · 核对并盖交接章',
     good: {
       effects: { fatigue: 2, seasick: 0, sanity: 2, assessment: 1, hidden: { rating: 1 } },
-      broadcast: '老轨：章盖得端正。交班清楚，下一班好接。',
+      broadcast: '大副：章盖得端正，交接事项清楚。阿岚记录完整，下一班好接。',
     },
     rough: {
       effects: { fatigue: 3, seasick: 0, sanity: 0, assessment: 0, hidden: { rating: 0 } },
-      broadcast: '老轨：章歪了点，事交清了就行。',
+      broadcast: '大副：章歪了点，交接事项清楚就行；阿岚的记录没问题。',
     },
   },
   meal_pour: {
     id: 'meal_pour', action: 'hold', variant: 'pour',
-    tag: '用餐窗口 · 09:00', title: '泡碗热汤面', need: '按住水壶，往泡面杯里注水', alertLine: '风小了，肚子里先叫了一声。',
+    workType: 'personal', department: '生活区 · 个人休息（非岗位）', dispatcher: null, executor: 'intern', onSite: null, verifier: null,
+    authority: '个人用餐与状态调整，不计入岗位派工，不占岗位考核加分。',
+    tag: '个人休息 · 09:00', title: '泡碗热汤面', need: '按住水壶，往泡面杯里注水', alertLine: '风小了，肚子里先叫了一声；十分钟个人休息，先照顾自己。',
     coach: '按住水壶把手别松，等热水注到刻度线。',
     steps: ['按住水壶', '持续注水到满杯，别中途松手'],
     hint: '松手水就停，面条也会硬。',
-    actionLabel: '用餐窗口 · 注水泡面',
+    actionLabel: '个人休息 · 注水泡面',
     good: {
       effects: { fatigue: -10, seasick: -2, sanity: 6, assessment: 0 },
-      broadcast: '热汤面下肚，胃里暖了，人也缓过来了。',
+      broadcast: '（个人休息）热汤面下肚，胃里暖了，人也缓过来了。',
     },
     rough: {
       effects: { fatigue: -4, seasick: 0, sanity: 2, assessment: 0 },
-      broadcast: '面泡得有点硬，好歹垫了垫肚子。',
+      broadcast: '（个人休息）面泡得有点硬，好歹垫了垫肚子。',
     },
   },
   separator_valve: {
     id: 'separator_valve', action: 'wheel', variant: 'separator', renderer: '3d',
-    tag: 'L2 设备告警', title: '油水分离器 15ppm 报警', need: '旋开排污阀，把油水排净', alertLine: '橙灯亮了两个班次，报警声一直在催。',
-    coach: '老轨在旁边看着：握住红色排污阀手轮，顺时针旋开 1.5 圈。',
+    workType: 'role', department: '轮机部 · 防污染设备', dispatcher: 'chiefEngineer', executor: 'intern', onSite: 'chiefEngineer', verifier: 'chiefEngineer',
+    authority: '老轨授权并旁站；你协助旋开排污阀，异常立即回报，不擅自离岗。',
+    tag: 'L2 设备告警', title: '油水分离器 15ppm 报警', need: '在老轨旁站下旋开排污阀，把油水排净', alertLine: '老轨：油水分离器 15ppm 报警了！卡带，握住红色排污阀手轮，听我口令慢慢旋开 1.5 圈！',
+    coach: '老轨授权并在旁边看着：握住红色排污阀手轮，顺时针旋开 1.5 圈，等 ppm 回落；别来回倒转，我盯着表。',
     steps: ['按住排污阀手轮外圈', '顺时针转满 1.5 圈，等压力回落'],
     hint: '稳住节奏，别把手轮来回拧。',
     actionLabel: '设备排故 · 油水分离器排污阀',
     good: {
       effects: { fatigue: 5, seasick: 2, sanity: 1, assessment: 1, hidden: { hull: 2, alert: -1 } },
-      broadcast: '老轨：排污阀关得稳，15ppm 报警落了。',
+      broadcast: '老轨（旁站复核）：排污阀关得稳，15ppm 报警落了。',
     },
     rough: {
       effects: { fatigue: 7, seasick: 3, sanity: -1, assessment: 0, hidden: { hull: 1 } },
-      broadcast: '老轨：报警落了，不过手轮回得急，下次稳一点。',
+      broadcast: '老轨（旁站复核）：报警落了，不过手轮回得急，下次稳一点。',
     },
   },
   wash_face: {
     id: 'wash_face', action: 'hold', variant: 'wash',
-    tag: 'L1 夜班状态', title: '眼皮比船还沉', need: '按住冷水阀，洗把脸', alertLine: '眼皮开始打架，走廊尽头有冷水。',
+    workType: 'personal', department: '个人状态 · 非岗位', dispatcher: null, executor: 'intern', onSite: null, verifier: null,
+    authority: '个人提神与状态调整，不计入岗位派工，不占岗位考核加分。',
+    tag: '个人状态 · 夜班', title: '眼皮比船还沉', need: '按住冷水阀，洗把脸', alertLine: '眼皮开始打架——这是你自己的身体信号，去走廊尽头用冷水洗把脸。',
     coach: '按住红色冷水阀别松，等水把困意冲走。',
     steps: ['按住冷水阀', '持续冲 1.6 秒，别松手'],
     hint: '水声起来就别停，停了更困。',
-    actionLabel: '夜班提神 · 冷水阀冲脸',
+    actionLabel: '个人状态 · 冷水阀冲脸',
     good: {
       effects: { fatigue: -8, seasick: -1, sanity: 4, assessment: 0 },
-      broadcast: '冷水一激灵，最后一班的眼睛睁开了。',
+      broadcast: '（个人状态）冷水一激灵，最后一班的眼睛睁开了。',
     },
     rough: {
       effects: { fatigue: -3, seasick: 0, sanity: 1, assessment: 0 },
-      broadcast: '水溅了一身，困意还在眼皮上打转。',
+      broadcast: '（个人状态）水溅了一身，困意还在眼皮上打转。',
     },
   },
   rust_paint: {
     id: 'rust_paint', action: 'maintenance', variant: 'rail', renderer: '3d',
-    tag: 'L1 维护保养', title: '护栏底板锈蚀掉漆', need: '先除锈，再刷漆', alertLine: '风暴过后，栏杆底板锈了一片，趁天亮快处理。',
-    coach: '两步都别省：先用钢丝刷来回刷掉锈斑，锈净了再换漆刷，把新漆刷匀。',
+    workType: 'role', department: '甲板部 · 维护保养', dispatcher: 'chiefMate', executor: 'intern', onSite: 'bosun', verifier: 'chiefMate',
+    authority: '大副安排保养 → 老周带班交底 → 你动手除锈刷漆 → 大副验收；工具和工序听老周指挥。',
+    tag: 'L1 维护保养', title: '护栏底板锈蚀掉漆', need: '在老周带班下先除锈，再刷漆', alertLine: '老周：风暴过后栏杆底板锈了一片，大副安排了保养。卡带，拿上刷子跟我处理！',
+    coach: '老周带班交底：两步都别省——先用钢丝刷来回刷掉锈斑，锈净了再换漆刷，把新漆刷匀；完工由大副验收。',
     steps: ['钢丝刷来回刷：锈层擦掉露亮钢，覆盖到 94%', '换漆刷拖过底板：湿亮新漆覆盖到 94%'],
     hint: '脏了就刷脏的地方；刷干净再上漆，别在完好的地方空蹭。',
     actionLabel: '除锈刷漆 · 走廊护栏底板',
     good: {
       effects: { fatigue: 8, seasick: 2, sanity: 3, assessment: 1, hidden: { hull: 4 } },
-      broadcast: '大副：锈除净了，新漆也匀。船就得这么养！',
+      broadcast: '大副（验收）：锈除净了，新漆也匀。老周带班到位，船就得这么养！',
     },
     rough: {
       effects: { fatigue: 10, seasick: 3, sanity: 1, assessment: 0, hidden: { hull: 2 } },
-      broadcast: '大副：锈掉了，漆面厚薄不一，下次手稳一点。',
+      broadcast: '大副（验收）：锈掉了，漆面厚薄不一，下次手稳一点；老周再盯他一遍。',
     },
   },
   port_horn: {
     id: 'port_horn', action: 'hold', variant: 'horn',
-    tag: 'L4 港口窗口 · 04:30 倒计时', title: '离泊前鸣笛', need: '按住汽笛拉绳，长鸣一声', alertLine: '拖轮在等信号，船尾在催。',
-    coach: '握住铜汽笛的拉环别松，拉响一声长笛再松手。',
+    workType: 'role', department: '驾驶台 · 全船离泊', dispatcher: 'captain', executor: 'intern', onSite: 'chiefEngineer', verifier: 'captain',
+    authority: '船长下令并验收；老轨在驾驶台见证；你只按船长的鸣笛指令执行拉环，不自行决定离泊。',
+    tag: 'L4 船长令 · 离泊倒计时', title: '离泊前鸣笛', need: '听船长口令，按住汽笛拉环长鸣', alertLine: '船长：拖轮在等信号。卡带，听我口令——握住铜汽笛拉环，长鸣一声！',
+    coach: '船长下令并验收：握住铜汽笛的拉环别松，拉响一声长笛再松手；老轨在旁见证。',
     steps: ['按住汽笛拉环', '稳住拉满，听汽笛响起再松手'],
     hint: '短促点按只会断断续续，稳住一口气拉响。',
-    actionLabel: '港口离泊 · 拉响长笛',
+    actionLabel: '船长令 · 拉响离泊长笛',
     good: {
       effects: { fatigue: 3, seasick: 1, sanity: 3, assessment: 1 },
-      broadcast: '汽笛长鸣，离泊！老轨朝你竖了个大拇指。',
+      broadcast: '船长：笛声响亮，解缆离泊！老轨也朝你竖了个大拇指。',
     },
     rough: {
       effects: { fatigue: 4, seasick: 2, sanity: 1, assessment: 0 },
-      broadcast: '汽笛断断续续，好歹响了。码头在催了。',
+      broadcast: '船长：笛声断断续续，好歹响了。码头在催了，下趟把气拉足。',
     },
   },
 };
@@ -283,6 +343,9 @@ export class GameSession {
     const entry = {
       beat: this.beat.id, taskId: task.id, action: task.action, variant: task.variant || '',
       quality: q, good: q === 'good', label: task.actionLabel, title: task.title,
+      workType: task.workType || 'role', department: task.department || '',
+      roles: { dispatcher: task.dispatcher || null, executor: task.executor || 'intern', onSite: task.onSite || null, verifier: task.verifier || null },
+      authority: task.authority || '',
     };
     this.actions.push(entry);
     this.broadcast = res.broadcast;
@@ -330,7 +393,7 @@ export class GameSession {
       verdict,
       actions: clone(this.actions),
       goodCount,
-      crew: ['你 · 实习水手', '老轨 · 带教', '大副 · 甲板', '阿岚 · 值班水手', '老周 · 水手长'],
+      crew: ['你 · 实习水手', '老轨 · 轮机长（带教）', '大副 · 甲板部负责人', '阿岚 · 值班水手', '老周 · 水手长', '船长 · 全船指挥'],
       shipName: VOYAGE_META.shipName,
     };
   }

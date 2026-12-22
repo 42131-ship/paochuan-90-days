@@ -239,3 +239,26 @@
 | 分层声部 | jsfxr 的包络/滑音 + 真实材料噪声 | 金属棘轮=带通噪脉冲+高频正弦短鸣；钢丝刷=高通噪声刮擦每笔划触发限频；漆刷=低通噪声软扫；水=带通噪声循环+气泡短音；汽笛=双锯齿/三角低频+噪声蒸汽；盖章=低频闷响+纸面噪 |
 | 生命周期 | Howler/Tone 的解锁/静音约定；webaudio-controls 的输入清理 | 首次 pointerdown/keydown 懒创建或 resume AudioContext；muted 写 localStorage 并在启动时应用；工作台关闭/完成/切标题时停止活动循环音；visibilitychange 时挂起/恢复环境音；HUD 增加 🔊/🔇 按钮（aria-pressed） |
 | 自动化验证 | 无扬声器环境也能验证真实行为 | 暴露 `state.audio`；测试检查 AudioContext 解锁为 running、静音阻止发声并持久化、动作事件实际创建声部/活动循环计数；无 console error |
+
+---
+
+## 2026-12-22 深夜第三轮 · 每个职位职责与派工/验收链调研（v0.7）
+
+**本次任务**：用户追问「每个人每个职位的职责分别表现出来了没有？」自查发现只做出了大副/老轨事后广播，老周只出现在名单、船长几乎缺位，且实习水手拿船长章盖值班水手签名、阿岚同时被写成值班水手与实习水手。本轮先建立 **岗位表 ROLES + 任务职责链**，把谁派工、谁执行、谁带班旁站、谁验收写进数据、警报卡、工作站与岗位板，并纠正日志盖章/个人休息混同的问题。
+
+### 检索过程与参考
+
+- GitHub 定向检索并实际读文件：`Space-Wizards/space-station-14`（3,938★）、`tgstation/tgstation`（1,949★）、`goonstation/goonstation`（413★）的岗位原型/岗位代码。
+- `Space-Wizards/space-station-14`：<https://github.com/Space-Wizards/space-station-14>。读 `Resources/Prototypes/Roles/Jobs/Command/captain.yml`、`Engineering/chief_engineer.yml`、`Resources/Locale/en-US/job/job-description.ftl`。岗位不是一句头衔：Captain 有 description「Manage the resources and personnel…」、`supervisors`、`accessGroups: [AllAccess]`、startingGear、CommandStaff special、经验要求；ChiefEngineer 明确 `supervisors: job-supervisors-captain` 与工程部门权限/装备。**可借鉴**：岗位是数据实体，必须包含名称/职责描述/上级/权限；**落地**：我们的 `ROLES` 每项都有 id、name、title、department、supervisor、duties[]、authority；任务有 department、派工/执行/带班/验收角色 id。**不照搬**：SS14 是多人服务器权限与装备系统，我们不实现访问许可/房间权限，只实现岗位职责与流程可见性。
+- `tgstation/tgstation`：<https://github.com/tgstation/tgstation>。读 `code/modules/jobs/job_types/captain.dm` 与 `code/modules/jobs` 目录。Captain 的 `description` 直接写职责（负责全站、管理各部门负责人…）、有 `supervisors`、`departments_list`、`job_flags`、`paycheck_department`。**可借鉴**：职责要写进任务/岗位自身，而不是只靠事后判词；**落地**：每项任务都有 `authority` 授权说明，警报/工作站显示角色链，岗位板显示每岗具体职责与权限边界。**不照搬**：不让实习生执行超出权限的关键操作；游戏化的「你」始终是实习水手，在带班/旁站下协助。
+- `goonstation/goonstation`：<https://github.com/goonstation/goonstation>。读 `code/datums/jobs/job_parent.dm`、`jobs_command.dm`。Job datum 有 name、wages、job_category、`requires_whitelist`、`requires_supervisor_job`、access_string、slot_card/starting gear；Captain 使用专属 ID 卡（access_string="Captain"）。**可借鉴**：岗位自带权限载体（ID/章），且某些岗位必须有上级在场才能上岗；**落地**：站长/关键设备/交接章明确属于相应岗位权限，实习水手只能盖「值班交接章」；任务 `onSite` 必须有合法带班/旁站角色；泡面/洗脸属于个人休息，不算岗位派工/考核。**不照搬**：不引入 whitelist/工资/装备槽等多人系统。
+
+### 落地决定
+
+| 决策 | 依据 | 实施 |
+| --- | --- | --- |
+| 六个岗位数据化 | SS14 job prototype / Goon datum | `ROLES`：intern 你（实习水手）、chiefEngineer 老轨（轮机长/带教）、chiefMate 大副（甲板部负责人）、bosun 老周（水手长）、ratedSeafarer 阿岚（值班水手）、captain 船长（全船指挥）；每项 duties/authority/supervisor 明示 |
+| 每项任务四段职责链 | TG captain description + SS14 supervisors | 每任务 `dispatcher / executor / onSite / verifier` 角色 id + `authority` 授权句；警报卡、工作站`wsDutyChain`、教练文本全部显示；验收与广播用对应岗位口吻 |
+| 权限与身份修正 | Goon `access_string` / `slot_card` / `requires_supervisor_job` | 日志章改为「值班交接章」：阿岚（值班水手）填写交班记录 → 大副复核 → 你（实习水手）只负责盖交接章；船长仅在离泊鸣笛等关键节拍下口令/验收；应急舵机/排污阀为老轨授权并旁站 |
+| 区分岗位与个人 | 用户质疑“每个人每个职位职责” | `workType:'role'|'personal'`：绑扎/舵机/交接章/排污/保养/离泊 6 项为岗位工作，泡面/洗脸 2 项为个人休息（不计岗位考核加分，不进派工链）；日志卡以 [岗位]/[个人] 标识 |
+| 可见性与自动验证 | 前车之鉴：名字≠职责 | HUD 新增岗位职责板（六张角色卡），每拍警报/工作台显示岗位链；自动测试校验六角色有职责/权限、每任务角色有效、岗位/个人分类、无船长章误用、crew 六人 |
