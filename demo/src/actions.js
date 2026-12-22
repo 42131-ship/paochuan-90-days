@@ -109,12 +109,13 @@ function targetPulse(ctx, x, y, r, clock, color = '#ffe08a', label = '') {
 }
 
 export class ActionStation {
-  constructor(canvas, { onComplete } = {}) {
+  constructor(canvas, { onComplete, onSound } = {}) {
     this.canvas = canvas;
     this.canvas.width = W;
     this.canvas.height = H;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.onComplete = onComplete || (() => {});
+    this.onSound = onSound || (() => {});
     this.task = null;
     this.state = null;
     this.open = false;
@@ -164,8 +165,13 @@ export class ActionStation {
       try { if (this.canvas.hasPointerCapture?.(this.pointer.id)) this.canvas.releasePointerCapture(this.pointer.id); } catch { /* ignore */ }
     }
     this.pointer.id = null; this.pointer.down = false;
-    if (this.state) { this.state.grabbing = false; this.state.scrubbing = false; this.state.painting = false; this.state.holding = false; }
+    if (this.state) {
+      if (this.state.holding) this._sound(this.state.variant === 'horn' ? 'hornStop' : 'waterStop');
+      this.state.grabbing = false; this.state.scrubbing = false; this.state.painting = false; this.state.holding = false;
+    }
   }
+
+  _sound(name, detail = {}) { try { this.onSound(name, detail); } catch { /* audio must never break input */ } }
 
   start(task) {
     if (!task) return;
@@ -331,11 +337,14 @@ export class ActionStation {
       if (s.phase === 'idle' || s.phase === 'drag') {
         if (dist(x, y, s.stamp.x, s.stamp.y) <= s.grabRadius) {
           s.phase = 'drag'; s.grabDX = x - s.stamp.x; s.grabDY = y - s.stamp.y; s.wrongFlash = 0;
-        } else s.misses++;
+          this._sound('stampUp');
+        } else { s.misses++; this._sound('stampMiss'); }
       }
     } else if (s.kind === 'hold') {
-      if (s.progress < 1 && dist(x, y, s.hit.x, s.hit.y) <= s.hit.r) { s.holding = true; }
-      else if (s.progress < 1) s.misses++;
+      if (s.progress < 1 && dist(x, y, s.hit.x, s.hit.y) <= s.hit.r) {
+        s.holding = true;
+        this._sound(s.variant === 'horn' ? 'hornStart' : 'waterStart', { variant: s.variant });
+      } else if (s.progress < 1) { s.misses++; this._sound('stampMiss'); }
     } else if (s.kind === 'maintenance') {
       if (s.stage === 'rust') {
         s.scrubbing = true; s.lastX = x; s.lastY = y; this._stampRust(x, y);
@@ -370,8 +379,10 @@ export class ActionStation {
           const dir = Math.sign(dx);
           if (s.lastDir !== 0 && dir !== s.lastDir) { s.strokes++; s.lastClick = this.clock; }
           s.lastDir = dir;
+          this._sound('ratchet', { pitch: s.tension });
           if (s.tension >= 100) {
             s.tension = 100; s.phase = 'locked'; s.grabbing = false; s.lockedAt = this.clock;
+            this._sound('lock');
             this._finish(s.slackDrops <= 2 && s.missedGrabs <= 4 ? 'good' : 'rough');
           }
         }
@@ -384,10 +395,11 @@ export class ActionStation {
       if (Math.abs(d) > 0.75) return; // finger jumped across the hub: ignore that discontinuity
       s.lastAngle = ang;
       const targetRad = s.turns * TAU;
-      s.rotation = clamp(s.rotation + d, 0, targetRad);
-      if (d < 0) s.waste += -d;
+      if (d > 0) { s.rotation = clamp(s.rotation + d, 0, targetRad); this._sound('wheelTick', { pitch: (s.rotation / targetRad) * 12 }); }
+      else { s.waste += -d; this._sound('wheelReverse'); }
       if (s.rotation >= targetRad - 1e-5) {
         s.rotation = targetRad;
+        this._sound('lock');
         this._finish(s.waste <= targetRad * 0.3 && s.missedGrabs <= 5 ? 'good' : 'rough');
       }
     } else if (s.kind === 'stamp') {
@@ -403,6 +415,7 @@ export class ActionStation {
           const pts = strokePoints(s.lastX, s.lastY, x, y, 7);
           for (const pt of pts) { this._stampRust(pt.x, pt.y); if (s.stage !== 'rust') break; }
           s.lastDirX = x - s.lastX; s.lastDirY = y - s.lastY;
+          this._sound('scratch', { pitch: s.lastDirX });
           this._maybeFinishRustStage();
         }
         s.lastX = x; s.lastY = y;
@@ -415,6 +428,7 @@ export class ActionStation {
             if (s.stage !== 'paint') break;
           }
           s.lastDirX = x - s.lastX; s.lastDirY = y - s.lastY;
+          this._sound('paint', { pitch: s.lastDirY });
           this._maybeFinishPaintStage();
         }
         s.lastX = x; s.lastY = y;
@@ -434,13 +448,16 @@ export class ActionStation {
       if (s.phase === 'drag') {
         if (!cancelled && dist(s.stamp.x, s.stamp.y, s.target.x, s.target.y) <= s.hitRadius) {
           s.phase = 'stamping'; s.press = 0; s.stamp.x = s.target.x; s.stamp.y = s.target.y;
+          this._sound('stampThud');
         } else {
+          if (!cancelled) this._sound('stampMiss');
           if (!cancelled) { s.misses++; s.wrongFlash = 1; }
           s.phase = 'idle'; s.stamp.x = s.home.x; s.stamp.y = s.home.y;
         }
       }
     } else if (s.kind === 'hold') {
       if (s.holding && s.progress > 0.01 && s.progress < 1 && !cancelled) s.breaks++;
+      if (s.holding) this._sound(s.variant === 'horn' ? 'hornStop' : 'waterStop');
       s.holding = false;
     } else if (s.kind === 'maintenance') {
       if (s.scrubbing && s.rustCleared > 0 && s.stage === 'rust' && !cancelled) { /* partial progress persists */ }
@@ -482,6 +499,7 @@ export class ActionStation {
       s.rustCtx.clearRect(0, 0, W, H);
       s.stage = 'paint'; s.stageFlash = 1; s.stageFlashText = '锈除净了！换漆刷 →';
       s.scrubbing = false; s.painting = false; s.lastX = null; s.lastY = null;
+      this._sound('stageSwap');
       this._releasePointer();
     }
   }
@@ -559,6 +577,9 @@ export class ActionStation {
         s.lastSpawn += dt;
         if (s.lastSpawn > spawn) {
           s.lastSpawn = 0;
+          if (s.variant === 'pour') this._sound('bubble');
+          else if (s.variant === 'wash') this._sound('ripple');
+          else if (s.variant === 'horn') this._sound('hornSteam');
           if (s.particles.length < 90) {
             if (s.variant === 'pour') s.particles.push({ x: 456 + (Math.random() - .5) * 18, y: 318, vx: (Math.random() - .5) * 30, vy: -35 - Math.random() * 30, life: .8, age: 0, size: 6 + Math.random() * 7, color: 'rgba(255,255,255,.45)' });
             else if (s.variant === 'wash') s.particles.push({ x: 472 + (Math.random() - .5) * 70, y: 388, vx: (Math.random() - .5) * 160, vy: -70 - Math.random() * 130, life: .45, age: 0, size: 3 + Math.random() * 4, color: '#d8fbff' });
@@ -570,6 +591,7 @@ export class ActionStation {
           }
         }
         if (s.progress >= 1) {
+          if (s.holding) this._sound(s.variant === 'horn' ? 'hornStop' : 'waterStop');
           s.holding = false;
           this._finish(s.breaks <= 2 ? 'good' : 'rough');
           this._releasePointer();

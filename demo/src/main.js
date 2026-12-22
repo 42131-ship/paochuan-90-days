@@ -6,6 +6,7 @@ import { GameSession, TASKS, VOYAGE_META } from './game.js';
 import { RIG, LIMITS } from './rigMath.js';
 import { ActionStation } from './actions.js';
 import { Work3DStation } from './work3d.js';
+import { GameAudio } from './audioscape.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -16,6 +17,7 @@ const state = {
   lib: null,
   materials: null,
   stage: null,
+  audio: null,
   session: null,
   cameraMode: 'first',
   galleryTab: 'ship',
@@ -85,16 +87,19 @@ async function boot() {
       $('loadingText').textContent = `正在装载 Sculta 船坞… ${Math.round(p * 100)}%`;
     });
     state.lib = lib;
+    state.audio = new GameAudio();
     const canvas = $('scene');
     state.stage = new Stage(canvas, lib, state.materials);
-    state.actions = new ActionStation($('actionCanvas'), { onComplete: handleActionComplete });
+    state.actions = new ActionStation($('actionCanvas'), { onComplete: handleActionComplete, onSound: handleActionSound });
     try {
-      state.work3d = new Work3DStation($('action3dCanvas'), lib, state.materials, { onComplete: handleActionComplete });
+      state.work3d = new Work3DStation($('action3dCanvas'), lib, state.materials, { onComplete: handleActionComplete, onSound: handleActionSound });
     } catch (err) {
       console.warn('3D workstation unavailable, using 2D gestures', err);
       state.work3d = null;
     }
     bindUI();
+    $('btnSound').addEventListener('click', toggleSound);
+    updateSoundButton();
     resize();
     new ResizeObserver(resize).observe($('app'));
     window.addEventListener('resize', resize);
@@ -171,6 +176,10 @@ function openTitle() {
   state.actions?.reset();
   state.work3d?.reset();
   state.workEngine = null;
+  state.audio?.stopAllLoops();
+  state.audio?.setAmbient(false);
+  state.audio?.setDuck(false);
+  updateSoundButton();
   $('wsDoneBanner').classList.add('hidden');
   state.settlementShownFor = null;
   closeSheet();
@@ -209,6 +218,9 @@ function startRun() {
   $('workstation').classList.add('hidden');
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
+  state.audio?.setDuck(false);
+  state.audio?.setAmbient(true);
+  state.audio?.sfx('ui');
   showOnly(['hud']);
   applyScene();
   updateHud();
@@ -221,7 +233,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.5`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v0.6`;
     }
   } catch { /* localStorage may be unavailable */ }
 }
@@ -319,6 +331,7 @@ function syncAlert() {
     $('alertTitle').textContent = task.title;
     $('alertLine').textContent = task.alertLine;
     $('alertNeed').textContent = task.need;
+    state.audio?.sfx('alert');
   }
   const started = (state.actions?.task?.id === task.id && state.actions.clock > 0.05 && !state.actions.completed)
     || (state.work3d?.task?.id === task.id && state.work3d.clock > 0.05 && !state.work3d.completed);
@@ -364,6 +377,7 @@ function openWorkstation() {
   if (state.mode !== 'play' || !session || !session.taskActive || session.finished || state.workOpen) return;
   if (!state.actions && !state.work3d) return;
   state.workOpen = true;
+  state.audio?.setDuck(true);
   state.actionDone = false;
   releaseAllInputs();
   closeSheet();
@@ -391,9 +405,39 @@ function openWorkstation() {
 
 function handleActionComplete(result) {
   state.actionDone = true;
+  state.audio?.sfx(result?.quality === 'rough' ? 'rough' : 'success');
   $('btnWsClose').classList.add('hidden');
   $('btnTaskDone').classList.remove('hidden');
   refreshActionUI(true);
+}
+
+function handleActionSound(name, detail = {}) {
+  const a = state.audio; if (!a) return;
+  if (name === 'waterStart') { a.startLoop('water', detail.variant || ''); return; }
+  if (name === 'waterStop') { a.stopLoop('water'); return; }
+  if (name === 'hornStart') { a.startLoop('horn'); return; }
+  if (name === 'hornStop') { a.stopLoop('horn'); return; }
+  a.sfx(name, detail);
+}
+
+function updateSoundButton() {
+  const btn = $('btnSound'); if (!btn) return;
+  const muted = !state.audio || state.audio.muted || !state.audio.supported;
+  btn.textContent = muted ? '🔇' : '🔊';
+  btn.setAttribute('aria-pressed', String(muted));
+  btn.setAttribute('aria-label', muted ? '开启音效' : '关闭音效');
+  btn.title = muted ? '音效已关闭' : '音效已开启';
+  btn.classList.toggle('is-muted', muted);
+}
+
+function toggleSound() {
+  if (state.mode === 'play' && !state.workOpen) closeSheet();
+  const a = state.audio; if (!a || !a.supported) return;
+  a.unlock();
+  const muted = a.toggleMuted();
+  updateSoundButton();
+  a.setAmbient(state.mode === 'play' && !state.workOpen);
+  if (!muted) a.sfx('ui');
 }
 
 function refreshActionUI(force = false) {
@@ -443,6 +487,10 @@ function finishTask() {
   state._coachKey = '';
   engine.reset();
   state.workEngine = null;
+  state.audio?.stopAllLoops();
+  state.audio?.setDuck(false);
+  state.audio?.sfx('collect');
+  state.audio?.setAmbient(true);
   state.alertTaskId = null;
   $('wsDoneBanner').classList.add('hidden');
   $('actionCanvas').classList.remove('hidden');
@@ -460,6 +508,8 @@ function closeWorkstationToBridge() {
   state._coachKey = '';
   state.workEngine?.close();
   state.workEngine = null;
+  state.audio?.stopAllLoops();
+  state.audio?.setDuck(false);
   $('wsDoneBanner').classList.add('hidden');
   $('workstation').classList.add('hidden');
   updateHud();
@@ -665,6 +715,9 @@ function showSettlement() {
   state.actions?.reset();
   state.work3d?.reset();
   state.workEngine = null;
+  state.audio?.stopAllLoops();
+  state.audio?.setAmbient(false);
+  state.audio?.setDuck(false);
   $('wsDoneBanner').classList.add('hidden');
   const s = session.summary;
   $('stamp').textContent = s.passed ? '考核通过' : '待改进 · 软重来';
@@ -710,6 +763,9 @@ function openGallery(returnTo = 'title') {
   state.actions?.close();
   state.work3d?.close();
   state.workEngine = null;
+  state.audio?.stopAllLoops();
+  state.audio?.setAmbient(false);
+  state.audio?.setDuck(false);
   $('wsDoneBanner').classList.add('hidden');
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
@@ -759,6 +815,8 @@ function setGalleryRig(mode) {
 function galleryBack() {
   if (state.galleryReturn === 'play' && state.session && !state.session.finished) {
     state.mode = 'play';
+    state.audio?.setDuck(false);
+    state.audio?.setAmbient(true);
     showOnly(['hud']);
     applyScene();
     updateHud();

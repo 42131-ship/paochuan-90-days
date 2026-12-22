@@ -68,6 +68,8 @@ async function wheel(capture, label) {
   const a0 = -Math.PI / 2;
   const r = s.r * (s.is3d ? 0.92 : 1);
   await touch('touchStart', [map(s.cx + Math.cos(a0) * r, s.cy + Math.sin(a0) * r)]); await sleep(30);
+  // One tiny counter-clockwise nudge: real reverse drag should play the low reverse sound and add waste.
+  await touch('touchMove', [map(s.cx + Math.cos(a0 - 0.05) * r, s.cy + Math.sin(a0 - 0.05) * r)]); await sleep(20);
   const step = s.is3d ? 0.48 : 0.62; // below Work3D's 0.8 rad teleport guard
   const n = Math.ceil(s.turns * Math.PI * 2 / step);
   for (let i = 1; i <= n; i++) { const a = a0 + i * step; await touch('touchMove', [map(s.cx + Math.cos(a) * r, s.cy + Math.sin(a) * r)]); if (s.is3d) await sleep(16); }
@@ -142,6 +144,16 @@ try {
   await waitFor("window.__poachuan && window.__poachuan.state.mode === 'title'", 25000);
   await realClick('#btnStart');
   await sleep(200);
+  // ---- v0.6: WebAudio unlocks on the first real gesture and drives all 8 work actions ----
+  await waitFor("window.__poachuan.state.audio && window.__poachuan.state.audio.isRunning && window.__poachuan.state.audio.ambientActive", 3500);
+  const so = await evalJS("(()=>{const a=window.__poachuan.state.audio;return {supported:a.supported,unlocked:a.unlocked,running:a.isRunning,ambient:a.ambientActive,total:a.totalVoices,aria:document.getElementById('btnSound').getAttribute('aria-pressed'),text:document.getElementById('btnSound').textContent,ui:a.sfxCounts.ui||0};})()");
+  check('first gesture unlocks WebAudio; ambient bed starts; HUD sound button shows on', so.supported && so.unlocked && so.running && so.ambient && so.total >= 1 && so.aria === 'false' && so.text === '🔊' && so.ui >= 1, JSON.stringify(so));
+  await realClick('#btnSound'); await sleep(120);
+  const mutedState = await evalJS("(()=>{const a=window.__poachuan.state.audio;const before=a.totalVoices;a.sfx('ui');return {muted:a.muted,gain:a.master.gain.value,aria:document.getElementById('btnSound').getAttribute('aria-pressed'),text:document.getElementById('btnSound').textContent,before,after:a.totalVoices,mutedEvents:a.mutedEvents,ambient:a.ambientActive,loops:a.activeLoops(),stored:localStorage.getItem('pc90-muted-v1')};})()");
+  check('HUD mute button silences master gain, blocks new voices, stops ambient, persists to localStorage and updates aria', mutedState.muted && Math.abs(mutedState.gain) < 1e-6 && mutedState.aria === 'true' && mutedState.text === '🔇' && mutedState.after === mutedState.before && mutedState.mutedEvents >= 1 && mutedState.ambient === false && mutedState.loops === 0 && mutedState.stored === '1', JSON.stringify(mutedState));
+  await realClick('#btnSound'); await sleep(260);
+  const unm = await evalJS("(()=>{const a=window.__poachuan.state.audio;return {muted:a.muted,gain:a.master.gain.value,aria:document.getElementById('btnSound').getAttribute('aria-pressed'),text:document.getElementById('btnSound').textContent,ambient:a.ambientActive,stored:localStorage.getItem('pc90-muted-v1')};})()");
+  check('second tap unmutes, restores master gain/ambient and clears persisted flag', !unm.muted && unm.gain > 0.5 && unm.aria === 'false' && unm.text === '🔊' && unm.ambient === true && unm.stored === '0', JSON.stringify(unm));
   const kinds = ['lash_cargo', 'emergency_steer', 'handover_stamp', 'meal_pour', 'separator_valve', 'wash_face', 'rust_paint', 'port_horn'];
   const expectAssessment = [1, 2, 3, 3, 4, 4, 5, 6];
   const expectStats = [[51, 42, 73], [56, 45, 75], [58, 45, 77], [48, 43, 83], [53, 45, 84], [45, 44, 88], [53, 46, 91], [56, 47, 94]];
@@ -177,6 +189,8 @@ try {
   check('action-log PNG export blob works', blobOk);
   const dataUrl = await evalJS("document.getElementById('logCardImage').src");
   fs.writeFileSync(path.join(SHOTS, 'actions-log-card.png'), Buffer.from(dataUrl.split(',')[1], 'base64'));
+  const aud = await evalJS("(()=>{const a=window.__poachuan.state.audio;const need=['ui','alert','hook','ratchet','lock','scratch','paint','stageSwap','wheelTick','wheelReverse','stampUp','stampThud','bubble','ripple','hornSteam','collect','success'];return {total:a.totalVoices,active:a.activeVoices,counts:a.sfxCounts,loops:a.loopStarts,missing:need.filter(k=>!(a.sfxCounts[k]>0)),ambient:a.ambientActive,openLoops:a.activeLoops(),supported:a.supported};})()");
+  check('all 8 actions trigger distinct synthesized sounds (hook/ratchet/scratch/paint/wheel/water/horn/stamp/Chimes); loops cleaned up', aud.supported && aud.missing.length === 0 && aud.total >= 50 && aud.loops.water >= 2 && aud.loops.horn >= 1 && aud.openLoops === 0 && aud.ambient === false, JSON.stringify({ total: aud.total, loops: aud.loops, missing: aud.missing, openLoops: aud.openLoops, counts: aud.counts }));
   // Replay hygiene: "再跑一条船期" must hand back a fresh, unfinished lashing task.
   await realClick('#btnRunAgain');
   await waitFor("window.__poachuan.state.mode === 'play' && window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 10000);

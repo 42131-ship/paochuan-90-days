@@ -27,11 +27,12 @@ function rr(ctx, x, y, w, h, r) {
 }
 
 export class Work3DStation {
-  constructor(canvas, lib, materials, { onComplete } = {}) {
+  constructor(canvas, lib, materials, { onComplete, onSound } = {}) {
     this.canvas = canvas;
     this.lib = lib;
     this.materials = materials;
     this.onComplete = onComplete || (() => {});
+    this.onSound = onSound || (() => {});
     this.task = null;
     this.state = null;
     this.open = false;
@@ -90,6 +91,7 @@ export class Work3DStation {
   }
 
   _model(id, opts = {}) { return createModel(this.lib, id, this.materials, opts); }
+  _sound(name, detail = {}) { try { this.onSound(name, detail); } catch { /* audio must never break input */ } }
 
   // ---------------------------------------------------------------- geometry
   _buildCargo() {
@@ -538,7 +540,7 @@ export class Work3DStation {
       if (!hit) return;
       if (s.phase === 'route') {
         const end = s.points[s.points.length - 1];
-        if (dist2(hit.x, hit.z, end.x, end.z) <= 0.46) { s.dragging = true; s.livePoint = { x: hit.x, y: -1.16, z: hit.z }; }
+        if (dist2(hit.x, hit.z, end.x, end.z) <= 0.46) { s.dragging = true; s.livePoint = { x: hit.x, y: -1.16, z: hit.z }; this._sound('stampUp'); }
         else s.missedGrabs++;
       } else if (s.phase === 'tension') {
         const hx = 2.45 + s.handleOffsetX;
@@ -550,14 +552,15 @@ export class Work3DStation {
       const dx = lx - s.centerScreen.sx, dy = ly - s.centerScreen.sy; const d = Math.hypot(dx, dy);
       if (d >= s.radiusPx * 0.25 && d <= s.outerRadiusPx * 1.30) {
         s.grabbing = true; s.lastAngle = Math.atan2(dy, dx);
-      } else s.missedGrabs++;
+        this._sound('wheelTick', { pitch: 0 });
+      } else { s.missedGrabs++; this._sound('stampMiss'); }
     } else if (s.kind === 'maintenance') {
       const p = this._pointerToPanel(lx, ly);
       if (!p) return;
       if (s.stage === 'rust') {
-        if (p.x >= 0 && p.x <= PW && p.y >= 0 && p.y <= PH) { s.scrubbing = true; s.lastX = p.x; s.lastY = p.y; this._stampRust(p.x, p.y); this._maybeFinishRust(); }
+        if (p.x >= 0 && p.x <= PW && p.y >= 0 && p.y <= PH) { s.scrubbing = true; s.lastX = p.x; s.lastY = p.y; this._stampRust(p.x, p.y); this._sound('scratch', { pitch: 2 }); this._maybeFinishRust(); }
       } else if (s.stage === 'paint') {
-        if (p.x >= 0 && p.x <= PW && p.y >= 0 && p.y <= PH) { s.painting = true; s.lastX = p.x; s.lastY = p.y; this._stampPaint(p.x, p.y); this._maybeFinishPaint(); }
+        if (p.x >= 0 && p.x <= PW && p.y >= 0 && p.y <= PH) { s.painting = true; s.lastX = p.x; s.lastY = p.y; this._stampPaint(p.x, p.y); this._sound('paint', { pitch: 4 }); this._maybeFinishPaint(); }
       }
     }
   }
@@ -571,19 +574,22 @@ export class Work3DStation {
         const cp = s.checkpoints[s.next];
         if (cp && dist2(hit.x, hit.z, cp.x, cp.z) <= 0.40) {
           s.points.push({ x: cp.x, y: cp.y, z: cp.z }); s.next++;
+          this._sound('hook');
           if (s.next >= s.checkpoints.length) { s.phase = 'tension'; s.dragging = false; s.livePoint = null; s.handleOffsetX = 0; s.lastDir = 0; }
         }
       } else if (s.phase === 'tension' && s.grabbing && down) {
         const off = clamp(s.grabHandleOff + (hit.x - s.grabX), -s.handleSpan, s.handleSpan);
         const dx = off - s.handleOffsetX; s.handleOffsetX = off;
-        if (Math.abs(dx) > 0.0005) {
+          if (Math.abs(dx) > 0.0005) {
           s.tension = clamp(s.tension + Math.abs(dx) * 45, 0, 100);
           const dir = Math.sign(dx);
           if (s.lastDir !== 0 && dir !== s.lastDir) s.strokes++;
-          s.lastDir = dir;
-          if (s.tension >= 100) {
-            s.tension = 100; s.phase = 'locked'; s.grabbing = false; s.lockedAt = this.clock;
-            this._finish(s.slackDrops <= 2 && s.missedGrabs <= 4 ? 'good' : 'rough');
+            s.lastDir = dir;
+            this._sound('ratchet', { pitch: s.tension });
+            if (s.tension >= 100) {
+              s.tension = 100; s.phase = 'locked'; s.grabbing = false; s.lockedAt = this.clock;
+              this._sound('lock');
+              this._finish(s.slackDrops <= 2 && s.missedGrabs <= 4 ? 'good' : 'rough');
           }
         }
       }
@@ -596,10 +602,14 @@ export class Work3DStation {
       while (delta < -Math.PI) delta += TAU;
       s.lastAngle = angle;
       if (Math.abs(delta) > 0.8) return; // ignore pointer teleports / wrapping jumps
-      if (delta > 0) s.rotation += delta; else s.waste += -delta;
+      if (delta > 0) {
+        s.rotation += delta;
+        this._sound('wheelTick', { pitch: (s.rotation / s.targetRad) * 14 });
+      } else { s.waste += -delta; this._sound('wheelReverse'); }
       s.strokes++;
       if (s.rotation >= s.targetRad) {
         s.rotation = s.targetRad; s.grabbing = false; s.lastAngle = null; s.lockedAt = this.clock;
+        this._sound('lock');
         this._finish(s.waste <= s.targetRad * 0.3 && s.missedGrabs <= 5 ? 'good' : 'rough');
       }
     } else if (s.kind === 'maintenance') {
@@ -615,6 +625,7 @@ export class Work3DStation {
             if (s.stage !== 'rust') break;
           }
           s.lastDirX = p.x - s.lastX; s.lastDirY = p.y - s.lastY;
+          this._sound('scratch', { pitch: s.lastDirX });
           s.lastX = p.x; s.lastY = p.y;
           this._maybeFinishRust();
         }
@@ -628,6 +639,7 @@ export class Work3DStation {
             if (s.stage !== 'paint') break;
           }
           s.lastDirX = p.x - s.lastX; s.lastDirY = p.y - s.lastY;
+          this._sound('paint', { pitch: s.lastDirY });
           s.lastX = p.x; s.lastY = p.y;
           this._maybeFinishPaint();
         }
@@ -674,6 +686,7 @@ export class Work3DStation {
       this.rustCtx.clearRect(0, 0, PW, PH);
       s.stage = 'paint'; s.scrubbing = false; s.painting = false; s.lastX = null; s.lastY = null; s.lastY = null; s.dirty = true;
       this.wireTool.visible = false; this.paintTool.visible = true;
+      this._sound('stageSwap');
       this._releasePointer();
     }
   }

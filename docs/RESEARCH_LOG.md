@@ -217,3 +217,25 @@
 | 圆周手势，不是上下滑 | 3d-knobs 的线性拖动不符合真手轮 | pointerdown 须命中轮缘投影半径；pointermove 用 `atan2(dy,dx)` 角度差，>0.75 rad 跳变忽略；顺时针累加 rotation，逆时针累积 waste；达到目标圈数锁定，质量规则沿用 2D 引擎 |
 | 仪表由数值→角度映射 | revolve.js RadialAxis | Sculta 表盘+指针+警告灯，指针绕局部 Y 轴旋转；舵机压力 0→100%，分离器 ppm 15→5 且旁通条/报警灯转绿；无 2D 贴字假仪表 |
 | 保持输入清理与防绕过 | webaudio-controls / 现有 2D 引擎 | 沿用 pointer capture、取消/失焦归位；完成前 reward 仍不回写，收工才结算；2D wheel 引擎保留作无 WebGL 回退 |
+
+---
+
+## 2026-12-22 夜 · 八项真实动作的音效反馈调研（v0.6）
+
+**本次任务**：用户再次说「继续」。3D 工位已覆盖 4 项主要动作，但所有手势仍无声音反馈。本轮加 **零依赖 WebAudio 程序化音效层**：首次触摸/按键解锁、主增益与静音持久化、环境底噪；棘轮咔嗒、钢丝刷沙沙、漆刷、手轮咯吱、盖章闷响、注水/水花、汽笛长鸣、完成提示音都与真实手势事件同步；不引入外部音频文件或网络请求。
+
+### 检索过程与参考
+
+- GitHub Repository Search / 已知项目定向核对：`KilledByAPixel/ZzFX`（856★，读 `ZzFX.js`）、`chr15m/jsfxr`（536★，读 README 库用法）、`goldfire/howler.js`（25.5k★，读 README 定位）、`Tonejs/Tone.js`（15.1k★，读 README 定位）。
+- `KilledByAPixel/ZzFX`：<https://github.com/KilledByAPixel/ZzFX>。纯代码合成短音效、无需资源文件；核心是 `AudioContext.createBuffer` / `createBufferSource` / `createGain` 生成波形（含噪声种子与频率包络）。可借鉴：零资源短音效用包络（attack/decay）+音高滑变做出「咔嗒/叮/咚」；不照搬其逐样本大缓冲区生成所有声音，连续水流/棘轮需要实时参数更新，改用 WebAudio 节点图（Oscillator/BufferSource + Gain + BiquadFilter）逐声部连接。
+- `chr15m/jsfxr`：<https://github.com/chr15m/jsfxr>。参数化生成复古 8-bit 音效（waveform、frequency slide、duty、noise）；其 README 展示 `sfxr.generate('pickupCoin')` 等预设。可借鉴：不同事件用不同音高/包络/滑音（成功音上行、粗糙完成音下行）；但 jsfxr 偏 8-bit 游戏音，若全部使用会很假，刷具/水/棘轮等更应叠过滤噪声；且引入整个库/generate 资源不符合零构建轻量目标，本轮不引。
+- `goldfire/howler.js`：<https://github.com/goldfire/howler.js>、`Tonejs/Tone.js`：<https://github.com/Tonejs/Tone.js>。都提供成熟 WebAudio 封装、自动解锁与全局静音，但体积与功能远超本 P0 需要（无外链音频/音乐调度）；本轮只借其产品级约定——**首次手势解锁、统一 master gain、mute 持久化、页签隐藏/暂停时降音或停循环**，自己写约 250 行的 `audioscape.js`。
+
+### 本次落地决定
+
+| 决策 | 依据 | 实施 |
+| --- | --- | --- |
+| 零外部音频资源 | ZzFX 证明代码可合成；保持 H5 单包离线 | 全部 WebAudio 节点合成：振荡器/噪声缓冲+BiquadFilter+Gain 包络；不添加 mp3/wav，不引库 |
+| 分层声部 | jsfxr 的包络/滑音 + 真实材料噪声 | 金属棘轮=带通噪脉冲+高频正弦短鸣；钢丝刷=高通噪声刮擦每笔划触发限频；漆刷=低通噪声软扫；水=带通噪声循环+气泡短音；汽笛=双锯齿/三角低频+噪声蒸汽；盖章=低频闷响+纸面噪 |
+| 生命周期 | Howler/Tone 的解锁/静音约定；webaudio-controls 的输入清理 | 首次 pointerdown/keydown 懒创建或 resume AudioContext；muted 写 localStorage 并在启动时应用；工作台关闭/完成/切标题时停止活动循环音；visibilitychange 时挂起/恢复环境音；HUD 增加 🔊/🔇 按钮（aria-pressed） |
+| 自动化验证 | 无扬声器环境也能验证真实行为 | 暴露 `state.audio`；测试检查 AudioContext 解锁为 running、静音阻止发声并持久化、动作事件实际创建声部/活动循环计数；无 console error |

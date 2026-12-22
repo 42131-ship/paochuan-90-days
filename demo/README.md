@@ -1,10 +1,10 @@
-# 跑船90天 · P0 手机横屏 H5 试玩 Demo v0.5
+# 跑船90天 · P0 手机横屏 H5 试玩 Demo v0.6
 
-**手机横屏优先、事件必须亲手干活**的可玩垂直切片：风暴夜 8 个航次节拍；事件触发后**不再弹 A/B 选择题**，而是在右上角弹出不挡视野的「现场警报」，玩家判断下一步该做什么，再进入工作台用真实手势完成**绑扎、转手轮、盖日志章、注水泡面、除锈、刷漆、冲冷水脸、拉长笛**。**v0.4 起绑扎与除锈→刷漆，v0.5 起应急舵机、油水分离器也升级为 Sculta Rattle 建模的 Three.js 3D 工位**：3D 货箱/导环/棘轮/绑带链节、3D 护栏底板/钢丝刷/漆刷、3D 舵机控制台/压力表/橙手轮、3D 油水分离器机柜/电子屏/红手轮，灯光阴影与透视可见。
+**手机横屏优先、事件必须亲手干活**的可玩垂直切片：风暴夜 8 个航次节拍；事件触发后**不再弹 A/B 选择题**，而是在右上角弹出不挡视野的「现场警报」，玩家判断下一步该做什么，再进入工作台用真实手势完成**绑扎、转手轮、盖日志章、注水泡面、除锈、刷漆、冲冷水脸、拉长笛**。**v0.4 起绑扎与除锈→刷漆，v0.5 起应急舵机、油水分离器也升级为 Sculta Rattle 建模的 Three.js 3D 工位**：3D 货箱/导环/棘轮/绑带链节、3D 护栏底板/钢丝刷/漆刷、3D 舵机控制台/压力表/橙手轮、3D 油水分离器机柜/电子屏/红手轮，灯光阴影与透视可见。**v0.6 起八项动作都有零资源 WebAudio 合成音效**（不引音频库、不加 mp3/wav）：手势一动就有声，并新增 HUD 🔊/🔇 静音开关与持久化。
 
 > 交互界面全部按横屏设计（844×390 为最紧验收尺寸）。竖屏仅旋转提示降级；1080×1920 竖版日志卡是分享物料。
 
-![v0.5 横屏标题页](../docs/assets/demo/p0-title.jpg)
+![v0.6 横屏标题页](../docs/assets/demo/p0-title.jpg)
 
 ![事件触发：右上角现场警报，不给选择题](../docs/assets/demo/p0-alert-rail.jpg)
 
@@ -60,6 +60,7 @@ python -m http.server 8765 --bind 127.0.0.1
 | **右上现场警报卡** | 点按打开工作台；同一时间只有一个现场任务，不可用选项绕过 |
 | **工作台画布** | 左侧 16:9 Canvas 手势区，右侧动作要领/两步清单/进度/实时提示/收工按钮；支持鼠标与触摸 Pointer Events + pointer capture；手指滑出画布仍跟手，抬起/取消自动收尾 |
 | **← 先回驾驶台** | 未完成时可离开思考，进度保留；警报仍在右上显示「继续动作」；完成后只剩「收工」按钮，收集结果才关闭工单 |
+| **🔊 / 🔇（HUD 右上）** | 零资源 WebAudio 音效总开关；首次指针/触摸/按键自动解锁 AudioContext；关闭时主增益归 0 并停掉环境/连续循环音，不新建声部；状态写 `localStorage['pc90-muted-v1']`，`aria-pressed` 同步；重开页面保持 |
 | **🎥 镜头 / ☰ 菜单** | 延续 v0.2：第一人称/固定/第三人称/截图模式；右侧暂停面板，计时冻结；横屏全屏；切后台释放输入并暂停 |
 | **第三人称走动** | 左下 58px 拇指键 `▼/▲`，按住滑动仍保持（pointer capture），长按中旋转自动松手且模拟冻结 |
 | **角色/场景验收** | 整船 / 机舱 / 驾驶台 / 走廊 / 宿舍 / 角色动作六页签单行；信息左下、动作按钮右下 |
@@ -81,6 +82,12 @@ python -m http.server 8765 --bind 127.0.0.1
   - `rust_paint`：Sculta 框体+底板+工具，ray/plane 命中底板换算 1024×512 CanvasTexture；锈层离屏擦除/漆层沉积，Three 灯光呈现钢面/湿亮新漆；钢丝刷/漆刷贴在命中点随手指移动。
   - `emergency_steer` / `separator_valve`（v0.5）：Sculta 控制台/机柜 + 3D 手轮（`work_wheel_orange` / `work_wheel_red`）+ 通用表盘/金圈刻度/指针 + 状态灯；屏幕坐标绕手轮投影圆心用 `atan2` 角度差累计顺时针旋转（超过 0.8 rad 跳变忽略），逆时针倒转记 waste；指针按 progress 绕局部 Y 轴旋转（舵机 −135°→+135°，分离器 15→5 ppm），状态灯材质红→绿；分离器 Sculta 屏幕面板用 CanvasTexture 实时显示 ppm、旁通百分比、进度条与「排油正常」；所有几何均来自 Sculta，运行时只做透视/光照/UV/刚体旋转与材质更新。
 - **其余 4 项（日志章、注水泡面、冲脸、汽笛）仍为 Canvas2D 第一人称手势特写**（`src/actions.js`）；`ActionStation` 与 `Work3DStation` 暴露同一 `start/close/reset/update/coach` 接口，由 `main.js` 按 `task.renderer` 调度；2D 手轮引擎保留作无 WebGL 回退。
+- **v0.6 `src/audioscape.js`（零资源程序化音效）**：全部为 WebAudio 节点图合成，不加载任何音频文件、不引用外部库。首次 `pointerdown/keydown/touchstart` 捕获解锁；`master` 增益 0.82；环境底噪=低频棕噪过 340Hz 低通 + 55Hz/82.4Hz 机舱嗡鸣，进入工作台时 Duck 到 32%，离开播放/结算/标题时停；切后台自动 suspend/resume。动作声部：
+  - 绑扎：挂钩双音+金属噪点（`hook`）、限频棘轮咔嗒（`ratchet` 42ms 限频，音高随张力）、锁死低频闷响+金属回响（`lock`）
+  - 除锈/刷漆：高频带通噪声刮擦（`scratch` 52ms 限频，钢丝束沙沙）、低通噪声软扫（`paint` 58ms 限频）、换工具提示（`stageSwap`）
+  - 3D 手轮：每一步轮齿咯吱（`wheelTick` 62ms 限频，带通噪声+三角波，音高随进度）、倒转变低沉反向声（`wheelReverse`）、到位锁止（`lock`）
+  - 日志盖章：拖章纸面声（`stampUp`）、落章闷响（`stampThud`）、盖歪提示（`stampMiss`）；泡面注水循环（`water` 带通/高通噪声）+ 气泡短音（`bubble`）；冷水洗脸循环（更高频 `water`）+ 水珠声（`ripple`）；汽笛双锯齿+三角波低频长鸣（`horn` 循环）+ 蒸汽噪声（`hornSteam`）
+  - 完成上行三音（`success`）/粗糙下行两音（`rough`）、收工提示（`collect`）、警报提示（`alert`）、界面点击（`ui`）
 - **角色骨骼**：阿岚仍为刚性分段骨骼 + 关节限位，无软蒙皮权重，主角色不接自由布娃娃；`rig.test.mjs` 38,262 条断言不变。
 - **技术**：无构建 ES Modules + vendored Three.js v0.170.0；无外网请求；打开工作台时冻结主 Stage 的 Three 渲染，由 `Work3DStation`（另一个按需渲染的 WebGLRenderer，DPR≤1.5、阴影1024、按需刷新贴图）或 2D ActionStation 接管当前动作；无外部网络/字体/纹理请求。
 
@@ -101,12 +108,13 @@ node demo/tests/actions-smoke.mjs
 
 - `game.test.mjs`：8 拍/8 真实动作任务、无 `options`；全 good → 考核 6 / ¥7,280 / 通过；全 rough → 考核 0 / ¥6,200 / 软重来；混合质量中间分；`skip()` 不能绕过待办任务（只把警报提前/完成后进入下一拍）；用餐拍真实切宿舍；未知质量按 rough 处理；状态 0–100。通过。
 - `rig.test.mjs`：**38,262 断言通过**。
-- `browser-smoke.mjs`（v0.5）：**43/43 通过**。在 844×390 横屏验证 3D 绑扎工位：`workEngine===work3d`、3D 画布位于工作台左侧、警报与教练布局；真实触摸由相机投影点驱动：按住缠带轴拖过第 1 个 3D 导环 → 回驾驶台再继续（3D 进度保留）→ 拖过 3 个受力点 → 按住 3D 棘轮在张力左右端点间往复拉到 100% 锁定；收工才写入疲劳 51/晕船 42/心理 73、考核 1。其余横屏/触控/暂停/第三人称/下一拍警报/多尺寸回归保持通过，无 console error。
-- `actions-smoke.mjs`：**35/35 通过**。真实 CDP `Input.dispatchTouchEvent` 一路做完 8 个任务（4 项为 3D 工位）：
+- `browser-smoke.mjs`（v0.6）：**43/43 通过**。在 844×390 横屏验证 3D 绑扎工位：`workEngine===work3d`、3D 画布位于工作台左侧、警报与教练布局（HUD 含 🔊/🎥/☰ 三按钮不遮挡警报）；真实触摸由相机投影点驱动：按住缠带轴拖过第 1 个 3D 导环 → 回驾驶台再继续（3D 进度保留）→ 拖过 3 个受力点 → 按住 3D 棘轮在张力左右端点间往复拉到 100% 锁定；收工才写入疲劳 51/晕船 42/心理 73、考核 1。其余横屏/触控/暂停/第三人称/下一拍警报/多尺寸回归保持通过，无 console error。
+- `actions-smoke.mjs`：**39/39 通过**。真实 CDP `Input.dispatchTouchEvent` 一路做完 8 个任务（4 项为 3D 工位）并验证 WebAudio：
   - **3D 绑扎**：相机投影出的带扣/导环/棘轮屏幕位置做真实拖动；拖过 3 个 3D 受力点 + 棘轮在左右端点往复拉到 100%。
   - **3D 除锈→刷漆**：通过 `projectPanelToScreen` 把纹理像素映射到 3D 面板屏幕点；钢丝刷真实往返 6 行扫刷使 184/184 锈点全清（自动进 paint、换成漆刷模型），再用漆刷扫 7 行使 702/702 漆点全覆盖，overspray=0、quality=good。
   - **3D 舵机 / 排污阀**（v0.5）：用相机投影出的手轮圆心与半径做真实圆周触摸——舵机顺时针 2.0 圈、排污阀顺时针 1.5 圈，均一次完成 quality=good、waste=0、percent=100%（最终收工后统计与 v0.4 完全一致）。
   - 其余 4 项 2D 真实手势照旧：拖章落线；三次按住 2.1s/1.6s/1.5s；真实触摸。
+  - **音效（v0.6）**：首次真实点击后 AudioContext `running`、环境底噪启动、HUD 按钮 `aria-pressed=false/🔊`；真实点击静音按钮后 `gain=0`、`aria-pressed=true/🔇`、ambient=false/loops=0、`localStorage=1`，调用 `sfx('ui')` 不新建声部只记 `mutedEvents`；再点恢复 `gain≈0.82/ambient=true/stored=0`。整局共创建 **269** 个短声部，全部 17 种动作音效均命中（`hook:3, ratchet:5, lock:3, scratch:10, paint:12, stageSwap:1, wheelTick:49, wheelReverse:2, stampThud:1, bubble:14, ripple:16, hornSteam:15, success:8, collect:8 …`），连续循环 water 启动 2 次、horn 1 次，结束时 `openLoops=0, ambient=false`；无 console error。
   - 每拍完成前 actions=0、完成后尚未收工仍 actions=0，收工才加上对应分数/状态；逐拍终态：考核 1,2,3,3,4,4,5,6；状态按序为 (51,42,73) → … → (56,47,94)。
   - 最终 8/8 good、考核 6、薪津 ¥7,280、通过、结算可见、1080×1920 日志卡列出全部 8 个动作、PNG blob 有效；点「再跑一条船期」后工作台复位为未完成的新绑扎任务（next=0/tension=0/completed=false）；无 console error。
 - 证据截图：`docs/assets/demo/`（31 张）。详细数据与未验证项见 [`docs/DEMO_ACCEPTANCE.md`](../docs/DEMO_ACCEPTANCE.md)。
@@ -122,6 +130,7 @@ demo/
 │  ├─ game.js          # 纯规则：8 节拍、TASKS(good/rough)、resolveTask、skip 语义
 │  ├─ actions.js       # Canvas2D 真实动作引擎：2D 手轮回退/盖章/注水/冲脸/汽笛
 │  ├─ work3d.js        # Three.js 3D 工位：货箱/绑带 + 3D 面板/刷具 + 两个 3D 手轮台/表盘
+│  ├─ audioscape.js    # 零资源 WebAudio 合成：环境底噪/Duck、静音持久化、17 种动作音效与水流/汽笛循环
 │  ├─ stage.js         # Three 场景、宽/窄镜头、背景冻结优化
 │  ├─ character.js     # 刚性分段角色骨骼
 │  ├─ rigMath.js       # 步态/动作数学与限位（Node 可测）
@@ -131,10 +140,11 @@ demo/
 └─ tests/              # game / rig / browser-smoke / actions-smoke
 ```
 
-## 当前边界（Demo v0.5）
+## 当前边界（Demo v0.6）
 
 - **绑扎、除锈→刷漆、应急舵机、油水分离器已完成 Sculta 3D 工位**：货箱/导环/棘轮/绑带链节、护栏底板/钢丝刷/漆刷、舵机台/橙手轮/表盘/指针/状态灯、分离器机柜/红手轮/表盘/电子屏均为真实 Sculta OBJ；锈层/漆层与电子屏文字是运行时 CanvasTexture 交互材质。当前没有单独的 3D 船员手部骨骼动画，工具/手轮由刚体变换随手指驱动；其余 4 项辅助动作仍是 2D 手势特写。
 - 8 张任务达到 P0 最小内容集；考试、岸上培训、匹配联机、好友房、经济/赌桌不在本 Demo。完整 v2 班次 15 分钟节奏/74 卡全量仍待后续。
-- 暂无 BGM/音效；真机 iOS Safari / Android WebView / bilibilitoy / TapTap 性能、全屏/方向锁定与音频解锁待用户给打包 CLI 后验收。
+- **音效已接入但需真机验收**：全部为 WebAudio 实时合成，无 mp3/wav/BGM/语音；桌面 Edge headless 已验 AudioContext `running`、静音持久化与声部生命周期；iOS Safari/Android WebView 首次手势解锁策略、静音键/蓝牙输出与音量平衡仍需真机试听。音量相对比例硬编码在 `audioscape.js`，可按试玩反馈细调。
+- 真机 iOS Safari / Android WebView / bilibilitoy / TapTap 性能、全屏/方向锁定与音频解锁待用户给打包 CLI 后验收。
 - 已知品控：桌面 headless SwiftShader 下 Canvas2D/3D 软件渲染较慢（全量 8 动作自动化数分钟）；真机 GPU 帧率、移动端双 WebGL 上下文内存/热与按需重绘优化待实测。
-- 标题页 `localStorage` 只存「已跑船期数」；不采集遥测、不上传。
+- `localStorage` 只存「已跑船期数」与音效静音标志；不采集遥测、不上传。

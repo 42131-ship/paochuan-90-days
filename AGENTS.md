@@ -13,6 +13,7 @@
 - **Demo 入口**：[`demo/README.md`](demo/README.md)；验收证据 [`docs/DEMO_ACCEPTANCE.md`](docs/DEMO_ACCEPTANCE.md)；风格与骨骼红线 [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md)。
 - **v0.4 3D 工位（2026-12-22 深夜）**：绑扎与除锈→刷漆已由 `demo/src/work3d.js`（Three.js，几何全部来自 Sculta `work3d` 19 个 OBJ）实现，该版其余 6 项仍由 `src/actions.js` Canvas2D 手势层承担（v0.5 再把其中两项手轮动作升级为 3D）；`main.js` 按 `task.renderer === '3d'` 在 `state.work3d` / `state.actions` 间切换 `state.workEngine`。后续改测试请读 `state.workEngine`，勿假设所有任务都是 `state.actions`。
 - **v0.5 双 3D 手轮（2026-12-22 深夜第二轮）**：应急舵机与油水分离器也由 `Work3DStation` 的 `kind:'wheel'` 实现（Sculta 新增 13 个 OBJ：舵机台/面板/铭牌、通用表盘/刻度/指针/状态灯、橙/红各一手轮、分离器机柜/嵌板/电子屏/安全条；`work3d` 共 32 个）。真实手势为按住 3D 手轮投影轮缘做圆周 `atan2` 顺时针拖动，舵机 2.0 圈 / 排污阀 1.5 圈，倒转记 waste；指针/状态灯/分离器电子屏随动。当前 4 项 3D + 4 项 2D（日志章、泡面、冲脸、汽笛）。
+- **v0.6 程序化动作音效（2026-12-22 夜）**：新增 `demo/src/audioscape.js`（`GameAudio`，零外部音频/零依赖）：首次 pointerdown/keydown/touchstart 解锁，master 0.82，muted 持久化 `localStorage['pc90-muted-v1']`，环境底噪 + 3D 工作台 Duck；`ActionStation`/`Work3DStation` 接 `onSound` 回调，`main.js:handleActionSound` 分派短音与 `water`/`horn` 循环。HUD 新增 `#btnSound`（🔊/🔇、aria-pressed）。测试 `actions-smoke` 现为 39/39（含真实 AudioContext running、静音阻断声部/持久化、269 声部、17 类音效命中、循环零残留）。
 - 修改 Demo 后至少跑 `node demo/tests/rig.test.mjs`、`node demo/tests/game.test.mjs`；涉及 DOM/渲染/场景再跑 `node demo/tests/browser-smoke.mjs`，涉及完整 8 动作再跑 `node demo/tests/actions-smoke.mjs`（均需先起本地 HTTP 服务）。角色动作不得放开关节限位或给主角接自由布娃娃；保持 H5 相对路径、无外网请求、**移动端横屏优先**。
 
 ## 建模与构建：统一使用 Sculta Rattle

@@ -1,7 +1,7 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v0.5（手机横屏 + 现场警报 + 真实手势，绑扎/除锈刷漆/应急舵机/油水分离器 4 项为 Sculta 3D 工位）** · 8 节拍 / 8 项工作 / 单机 · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
+范围：`demo/` 静态 H5 原型 **v0.6（手机横屏 + 现场警报 + 真实手势，4 项 Sculta 3D 工位 + 八项动作零资源 WebAudio 音效与静音开关）** · 8 节拍 / 8 项工作 / 单机 · 未打包到 bilibilitoy / TapTap（等用户提供打包 CLI）。
 
 ## 1. 本轮用户纠偏与硬规则
 
@@ -26,6 +26,8 @@
 **v0.4 追加调研（仍先于写 3D 代码）**：`ceramicSoda/TexturePaint`（raycaster.intersectObject→`intersect.uv` 连续笔刷写入 DataTexture + marker 跟随；WIP，不照搬其整张 RGBA 逐 texel 循环）、`dgreenheck/threejs-3d-paint`（setFromCamera/intersectObjects 拾取；仅离散换色）、`benpurdy/threejs-decals`（动态贴花技术较老，不适用于实时擦除/覆盖）。结论：绑带用 Sculta 建模的刚性链节沿 3D 路径排布；维护面板用 Sculta 网格 + 运行时 UV + CanvasTexture 动态擦除/沉积；工具为 Sculta 网格刚体贴手。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) 深夜条目。
 
 **v0.5 追加调研（先于写手轮 3D 代码）**：`neongloom/3d-knobs`（Three.js Raycaster 选中旋钮→`rotation.y`、上下限裁剪；但它是纵向拖动线性映射且自述 WIP，不照搬）、`g200kg/webaudio-controls`（pointerdown/move/up 起点与值、preventDefault、统一清理 mouse/touch/cancel；线性拖动只借输入生命周期）、`hacksalot/revolve.js`（`RadialAxis` 将数值范围线性映射到角度范围；只借角度映射，不引 2D 库）。结论：真手轮用 `atan2` 圆周拖动、跳变阈值、waste 质量；仪表指针由 Sculta 建模，progress→角度旋转。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) 深夜第二轮条目。
+
+**v0.6 追加调研（先于写音效代码）**：`KilledByAPixel/ZzFX`（`AudioContext.createBuffer`/`createBufferSource`/`createGain` 纯代码合成，无资源短音效；不照搬逐样本大缓冲，改用振荡器+噪声节点实时合成）、`chr15m/jsfxr`（波形/频率滑变/包络设计；偏 8-bit，全用会假且不引库）、`goldfire/howler.js`、`Tonejs/Tone.js`（成熟库的超集，仅借首次手势解锁/master mute/切页暂停约定）。详见 [`RESEARCH_LOG.md`](RESEARCH_LOG.md) v0.6 条目。
 
 ## 2. 资产口径（延续）
 
@@ -70,6 +72,20 @@
 - 手势：同样按住 3D 红色手轮投影轮缘做真实圆周顺时针拖动；目标 **1.5 圈 = 3π rad**（实测圆心 `(655.2,313.4)`、`radiusPx=67.76`、`outerRadiusPx=78.41`）。指针按 `-135° + 270°×(ppm/20)` 从 15 ppm 的高右位回转到 5 ppm 的高左位；报警灯红橙→绿。质量规则同舵机。
 - 实测（真实触摸）：24 步圆周拖动完成 1.5 圈：`rotation=9.42478`、`waste=0`、`quality=good`、`percent=100%`、hint「排污阀到位，油水分离器回落 5 ppm，绿灯亮起。」；电子屏可见 `15 → 12 → 5 ppm`、旁通从 100% 回落；收工后累计 actions=5、assessment=4、stats=(53,45,84)。
 - 说明：在 v0.5 自动化中，舵机与排污阀均使用真实 CDP touchMove 沿相机投影轮的圆周驱动；旧 2D 手轮引擎仍保留为无 WebGL 回退，但 `TASKS` 中两者 `renderer:'3d'`。
+
+## 2d. v0.6 零资源 WebAudio 动作音效验收
+
+- **实现**：`demo/src/audioscape.js` 的 `GameAudio` 类，约 280 行；不使用任何 mp3/wav/ogg、不 fetch 外部音频、不引第三方音频库。全部通过 `AudioContext.createOscillator` / `createBufferSource`（程序生成棕噪声缓冲）/ `createBiquadFilter` / `createGain` 包络连接 `master`（0.82）→destination。
+- **解锁**：构造函数监听 `window pointerdown/keydown/touchstart`（capture，passive），首次真实手势懒创建 AudioContext 并 `resume()`；主试玩和静音按钮也会显式 `unlock()`。`state.audio.isRunning` 在首次真实点击后为 true。
+- **环境底噪**：`startAmbient` 在 `startRun` 调用；棕噪声过 340Hz 低通 + 55Hz 正弦 + 82.41Hz 三角波，极低音量；进入工作台 `setDuck(true)` 目标电平降为 32%；关闭工作台恢复；结算/标题/图鉴停；HUD 静音时拆除环境节点，取消静音后在 play 中重建。
+- **HUD 静音开关**：`#btnSound` 位于 HUD 右上（与 🎥、☰ 同区，不压警报栏）。点击 `toggleSound()`：`audio.toggleMuted()` → `master.gain.value=0`、停所有活动循环并拆环境节点，写 `localStorage['pc90-muted-v1']='1'`，按钮变 🔇、`aria-pressed='true'`、`aria-label='开启音效'`；再点恢复 `master=0.82`/重建环境/写 `'0'`/按钮 🔊/`aria-pressed='false'`。静音期间 `sfx()` 只累加 `mutedEvents` 并返回 false，**不创建任何 WebAudio 声部**。
+- **动作声部映射（17 类短音 + 2 类循环）**：见 [`demo/README.md`](../demo/README.md) 的 v0.6 音效节；`ActionStation` 与 `Work3DStation` 均接收 `onSound` 回调，由 `main.js:handleActionSound` 分派短音与 `water/horn` 循环。所有音频异常被隔离（audio 失败不影响手势/结算）。
+- **自动化实测（`actions-smoke.mjs` 39/39，Edge headless + Swiftshader，真实 CDP 触摸）**：
+  - 首次点击开始后：`{supported:true, unlocked:true, running:true, ambient:true, total:1, aria:'false', text:'🔊', ui:1}`。
+  - 点击 HUD 静音后：`{muted:true, gain:0, aria:'true', text:'🔇', before:3, after:3, mutedEvents:1, ambient:false, loops:0, stored:'1'}`。
+  - 再点取消静音：`{muted:false, gain:0.81999999, aria:'false', text:'🔊', ambient:true, stored:'0'}`。
+  - 完成 8 个动作+音效流程后：共创建 **269** 个短声部；`missing:[]`；计数 `ui:2, alert:8, stampUp:2, hook:3, ratchet:5, lock:3, success:8, collect:8, wheelTick:49, wheelReverse:2, stampThud:1, bubble:14, ripple:16, scratch:10, stageSwap:1, paint:12, hornSteam:15`；循环启动 `water:2, horn:1`，结束时 `openLoops:0, ambient:false`（进入结算环境音停止），无 console error。
+- **边界**：验证的是 WebAudio 图与可观察状态/声部生命周期，不替代人耳试听；音量比例/音色可在真机试听后调。无 BGM/人声/音效文件；iOS Safari 首次触摸解锁与静音键行为需真机复验。
 
 ## 3. 新交互流程与防绕过
 
@@ -125,7 +141,7 @@
 11. 进入下一拍：出现不同工作警报「应急舵机失压 / 转动手轮，建立应急油压」，仍无选项。
 12. 915×412 与 896×414 视口不溢出、警报卡在视口内；无 console error。
 
-### 5.3 八项动作全流程 `node demo/tests/actions-smoke.mjs`（35/35 通过）
+### 5.3 八项动作 + 音效全流程 `node demo/tests/actions-smoke.mjs`（39/39 通过）
 
 用真实 CDP touchStart / touchMove / touchEnd 逐项完成：
 
@@ -141,14 +157,15 @@
 | 8 | 汽笛离泊 | hold 1.5s | 6 | 56 / 47 / 94 |
 
 - 每项都检查：工作台 2 个步骤、0 个 `.option-btn`、开始前 actions=0；完成后 percent=100%、quality=good，**但收工前 session.actions 仍为 i**；收工后才变 i+1 且统计精确等于上表；skip 仅在该项完成后推进到下一拍。
-- 3D 手轮实测（`actions-smoke` 走真实触摸+相机投影）：舵机与排污阀由 `workEngine===work3d`、`state.kind==='wheel'` 驱动，分别顺时针 2.0 / 1.5 圈，真实手势均一次 quality=good、percent=100%，收工前无奖励，收工后统计精确；`actions-smoke` 日志摘要 35/35 通过。驱动端细测 waste=0、rotation 精确到 12.56637 / 9.42478。
+- 3D 手轮实测（`actions-smoke` 走真实触摸+相机投影）：舵机与排污阀由 `workEngine===work3d`、`state.kind==='wheel'` 驱动，分别顺时针 2.0 / 1.5 圈，真实手势均一次 quality=good、percent=100%，收工前无奖励，收工后统计精确；`actions-smoke` 日志摘要 39/39 通过（含 v0.6 音效四项）。驱动端细测 waste=0、rotation 精确到 12.56637 / 9.42478。
+- v0.6 音效实测：`actions-smoke` 现为 **39/39**；新增 4 项——首次手势解锁 AudioContext/环境启动/HUD🔊、HUD 静音（gain=0、阻断声部、停 ambient/loops、localStorage=1、aria 更新）、再次点击恢复（gain≈0.82、ambient=true、stored=0）、整局声部统计（269 次短声部、17 种均命中、water 循环2/horn循环1、结束 openLoops=0、结算 ambient=false）。详见 2d。
 - 3D 维护扫刷实测（`actions-smoke` 走真实触摸+相机投影）：钢丝刷一趟横扫 6 行 → 3D 面板锈点 184/184 全部清除，自动进 paint 阶段并换成 Sculta 漆刷，`wastedScrub=3588`；漆刷 7 行 → 702/702 点全覆盖、`overspray=0`、quality=good、Three 面板变湿亮高光。
 - 最终：8/8 good、考核 6、薪津 ¥7,280、通过、结算可见、日志卡 1080×1920、8 条动手记录全部 `:good`、PNG blob 有效；点「再跑一条船期」后工作台复位为全新未完成的绑扎任务（`completed=false, next=0, tension=0, actions=0, assessment=0`，防重玩沿用上一局完成态）；无 console error。
 - 说明：SwiftShader 软件渲染下 2D/3D 动作全流程耗时数分钟，属于测试环境性能特征；工作台打开时已冻结主 Stage 的 Three 渲染，仅 `Work3DStation` 按当前动作渲染，仍待真机 GPU 性能验收与进一步按需重绘优化。
 
 ## 6. 实拍证据（31 张，均位于 `docs/assets/demo/`）
 
-- **现场警报**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（右上警报、HUD 可见、「先处理现场警报」禁用按钮）。
+- **现场警报**：[`p0-alert-rail.jpg`](assets/demo/p0-alert-rail.jpg)（v0.6 更新：HUD 右上 🔊/🎥/☰ 三按钮、右上警报、HUD 可见、「先处理现场警报」禁用按钮）。
 - **Sculta 3D 绑扎**：[`p0-work-lash-initial.jpg`](assets/demo/p0-work-lash-initial.jpg)（3D 货箱/导环/缠带轴/棘轮）→ [`p0-work-lashing-route.jpg`](assets/demo/p0-work-lashing-route.jpg)（绑带链节铺过两个 3D 导环、棘轮手柄待命、32%）→ [`p0-work-lashing-done.jpg`](assets/demo/p0-work-lashing-done.jpg)（手柄拉满、货箱停稳、100%、绿色横幅）。
 - **Sculta 3D 应急舵机（v0.5）**：[`p0-work-steering-initial.jpg`](assets/demo/p0-work-steering-initial.jpg)（3D 台体+表盘+橙手轮，指针 0%、灯未转绿）→ [`p0-work-steering-mid.jpg`](assets/demo/p0-work-steering-mid.jpg)（手轮已实际旋转、指针抬起）→ [`p0-work-steering-done.jpg`](assets/demo/p0-work-steering-done.jpg)（指针回稳、绿灯、100%、绿色横幅）。
 - **交接班盖章**：[`p0-work-stamp-initial.jpg`](assets/demo/p0-work-stamp-initial.jpg) → [`p0-work-stamp-done.jpg`](assets/demo/p0-work-stamp-done.jpg)（铜章已抬起归位，露出红色合格章）。
@@ -164,6 +181,6 @@
 
 - **4 项主工作已完成 Sculta 3D 工位**：绑扎、除锈→刷漆、应急舵机、油水分离器由 `Work3DStation` 渲染真实 Sculta 模型（货箱/导环/棘轮/绑带链节/护栏底板/钢丝刷/漆刷、舵机台/橙手轮/表盘/指针/状态灯、分离器机柜/红手轮/表盘/电子屏），带 Three 光照/阴影/透视；工具/手轮随手指刚体移动或旋转，**暂无独立船员手部骨骼动画**，锈/漆/电子屏为动态贴图材质而非独立几何；其余 4 项（日志章、泡面注水、冷水冲脸、汽笛）仍是 Canvas2D 真实手势特写，后续可继续升级为 Sculta 3D 工位。
 - **真机**：iOS/Android WebView、bilibilitoy/TapTap 触摸精度、帧率与发热；当前只在 Edge headless 验收；Canvas 每帧重绘可在真机数据后做脏区/按需重绘优化。
-- **音频**：绑带棘轮声、钢丝刷沙沙声、刷漆声、汽笛/水声均未接入；建议后续作为动作反馈的重要组成，首次手势里同步解锁 AudioContext，并做首次点击/触摸解锁与静音开关。
+- **音频边界**：v0.6 已接入零资源 WebAudio 合成音效、环境底噪、Duck、静音持久化、连续水流/汽笛循环清理，并在 Edge headless 自动验证；**仍未做真机 iOS Safari/Android WebView 的首次手势解锁、静音键/蓝牙路由、音量平衡与人耳试听**；无 BGM/语音/外置音频文件。
 - **内容量和数值**：8 个任务为首轮真实动作样片，数值/质量阈值需试玩校准；终版 15 分钟节奏、完整 74 卡池、更多动作类型（阀门、消防、厨房、系解缆等）待后续。
 - **打包**：等用户提供 bilibilitoy/TapTap 打包 CLI 后验证真机包体、方向锁定与全屏。
