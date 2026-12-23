@@ -394,7 +394,7 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 
 ## 11. 交付核对清单
 
-- [x] v1.7 本地提交已完成（`798547b`）、v1.8 本地提交已完成（，随后文档提交记录该哈希）、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
+- [x] v1.7 本地提交已完成（`798547b`）、v1.8 本地提交已完成（`bba1e80`，随后文档提交记录该哈希）、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs` 通过。
 - [x] `actions-smoke.mjs` 46/46、`browser-smoke.mjs` 单独 44/44、`flow-audit.mjs` 26/26（v1.8 流程闭环）。
