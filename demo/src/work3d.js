@@ -467,7 +467,13 @@ export class Work3DStation {
     );
     this.handStamp.scale.setScalar(HAND.stampScale);
     root.add(this.handStamp);
-    root.add(this._model('work_hand_pen', { castShadow: true }));
+    // The pen is authored around its own origin (like the stamp), so it has to
+    // be placed on the desk beside the inkpad — otherwise it sits on the floor
+    // at the room origin, in plain view below the desk.
+    this.handPen = this._model('work_hand_pen', { castShadow: true, receiveShadow: true });
+    this.handPen.position.set(0.34, -0.60, 1.255);
+    this.handPen.rotation.z = 0.14;
+    root.add(this.handPen);
     this.handLamp = this._model('work_hand_lamp');
     this.handLamp.position.set(-2.08, 0.34, HAND.deskTopZ);
     root.add(this.handLamp);

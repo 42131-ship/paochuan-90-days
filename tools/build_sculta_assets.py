@@ -517,6 +517,95 @@ def skyline_roof_steps():
     return steps
 
 
+# ---------------------------------------------------------------------------
+# v1.7 port dressing: high-mast lights along the land/quay boundary, a tank
+# farm + bund on the north plateau, shed roof vents and loading canopies,
+# container trucks in the apron lanes and a north container block.
+# Quay/land top surface is z=3.10, so every ground-standing part starts there.
+# ---------------------------------------------------------------------------
+PORT_MASTS_Y = (-108.0, -57.0, -6.0, 45.0, 96.0)
+PORT_TANKS = ((-126.0, 58.0), (-126.0, 82.0), (-143.0, 58.0), (-143.0, 82.0))
+PORT_TRUCKS = ((-40.8, -6.0), (-50.0, 14.0), (-40.8, 46.0))
+
+
+def port_mast_pole_steps():
+    steps = []
+    steps.append(C("cylinder", [0.85, 1.3], (-93.5, PORT_MASTS_Y[0], 3.75), n=5, pitch=[0, 51.0, 0], seg=16))
+    steps.append(C("cylinder", [0.30, 24.6], (-93.5, PORT_MASTS_Y[0], 16.7), n=5, pitch=[0, 51.0, 0], seg=14))
+    steps.append(C("cylinder", [1.5, 0.35], (-93.5, PORT_MASTS_Y[0], 29.25), n=5, pitch=[0, 51.0, 0], seg=20))
+    steps.append(C("sphere", [0.55], (-93.5, PORT_MASTS_Y[0], 29.62), n=5, pitch=[0, 51.0, 0],
+                   scale=(1.0, 1.0, 0.6), seg=16))
+    return steps
+
+
+def port_mast_lamp_steps():
+    steps = []
+    for k in range(6):
+        a = math.radians(60 * k)
+        dx, dy = 0.98 * math.cos(a), 0.98 * math.sin(a)
+        steps.append(C("sphere", [0.42], (round(-93.5 + dx, 4), round(PORT_MASTS_Y[0] + dy, 4), 28.95),
+                       n=5, pitch=[0, 51.0, 0], seg=12))
+    return steps
+
+
+def port_tank_steps():
+    steps = []
+    for tx, ty in PORT_TANKS:
+        steps.append(S("cylinder", [7.5, 0.5], (tx, ty, 3.35), seg=32))
+        steps.append(S("cylinder", [7.2, 12.4], (tx, ty, 9.8), seg=32))
+    return steps
+
+
+def port_tank_roof_steps():
+    steps = []
+    for tx, ty in PORT_TANKS:
+        steps.append(S("sphere", [7.35], (tx, ty, 16.0), scale=(1.0, 1.0, 0.34), seg=28))
+        steps.append(S("cylinder", [0.55, 1.1], (tx, ty, 18.7), seg=14))
+        steps.append(S("torus", [7.3, 0.12], (tx, ty, 16.05), seg=32))
+        steps.append(S("box", [0.12, 0.6, 12.8], (tx + 7.22, ty, 9.75)))
+    return steps
+
+
+def port_shed_vent_steps():
+    steps = []
+    for sy in (-92.0, -8.0):
+        for oy in (-24.0, -8.0, 8.0, 24.0):
+            steps.append(S("cylinder", [1.15, 1.5], (-118.0, sy + oy, 23.3), seg=20))
+            steps.append(S("cylinder", [1.5, 0.32], (-118.0, sy + oy, 24.18), seg=20))
+    return steps
+
+
+def port_shed_canopy_steps():
+    steps = []
+    for sy in (-92.0, -8.0):
+        steps.append(S("round_box", [4.4, 46.0, 0.55, 0.18], (-102.8, sy, 13.9), seg=16))
+        for oy in (-22.0, -11.0, 0.0, 11.0, 22.0):
+            steps.append(S("cylinder", [0.26, 10.6], (-101.05, sy + oy, 8.4), seg=14))
+    return steps
+
+
+def port_truck_cab_steps():
+    steps = []
+    for tx, ty in PORT_TRUCKS:
+        steps.append(S("round_box", [2.4, 2.05, 2.35, 0.3], (tx, ty + 1.55, 5.42), seg=16))
+        steps.append(S("box", [2.2, 5.6, 0.42], (tx, ty - 0.1, 4.10)))
+    return steps
+
+
+def port_truck_dark_steps():
+    steps = []
+    for tx, ty in PORT_TRUCKS:
+        for ax in (1.9, -1.1, -10.3, -11.6):
+            for sx in (-1.12, 1.12):
+                steps.append(S("cylinder", [0.52, 0.36], (tx + sx, ty + ax, 3.62), rot=(0, 90, 0), seg=14))
+        steps.append(S("box", [2.5, 11.6, 0.32], (tx, ty - 7.0, 4.24)))
+        steps.append(S("cylinder", [0.085, 2.6], (tx + 1.0, ty + 0.38, 5.0), seg=10))
+        steps.append(S("box", [2.0, 0.10, 0.78], (tx, ty + 2.56, 5.95)))
+        steps.append(S("box", [0.06, 0.9, 0.65], (tx - 1.2, ty + 1.7, 5.95)))
+        steps.append(S("box", [0.06, 0.9, 0.65], (tx + 1.2, ty + 1.7, 5.95)))
+    return steps
+
+
 PORT = [
     asset("port_land", "port", "container_cream", chain(
         S("round_box", [60.6, 284.0, 5.2, 1.8], (-121.7, -10.0, 0.5), seg=24),
@@ -666,6 +755,52 @@ PORT = [
         S("sphere", [66.0], (-390.0, 40.0, -10.0), scale=(1.1, 2.9, 0.62), seg=24),
         S("sphere", [52.0], (-350.0, 180.0, -8.0), scale=(1.2, 2.2, 0.5), seg=24),
     ), note="极远景薄荷色低缓山体"),
+    # v1.7 port dressing: ground-level life between the quay and the plateau.
+    asset("port_mast_poles", "port", "trim_teal", seq(port_mast_pole_steps()),
+          note="港区 5 座高杆灯（x=-93.5，y=-108…96 步距 51 m，顶高约 30 m）：基座+灯杆+灯盘+顶帽"),
+    asset("port_mast_lamps", "port", "warm_light", seq(port_mast_lamp_steps()),
+          note="高杆灯灯盘下 6 盏暖光灯球 ×5 座"),
+    asset("port_tanks", "port", "cream", seq(port_tank_steps()),
+          note="北侧罐区 4 座奶油色立式储罐（r 7.2 m，顶 z=16.0）"),
+    asset("port_tank_roofs", "port", "trim_teal", seq(port_tank_roof_steps()),
+          note="储罐青绿拱顶+顶栏+呼吸阀+侧梯"),
+    asset("port_tank_bund", "port", "floor_slate", chain(
+        S("box", [0.5, 45.6, 1.0], (-151.7, 70.0, 3.6)),
+        S("box", [0.5, 45.6, 1.0], (-116.3, 70.0, 3.6)),
+        S("box", [35.9, 0.5, 1.0], (-134.0, 47.2, 3.6)),
+        S("box", [35.9, 0.5, 1.0], (-134.0, 92.8, 3.6)),
+    ), note="罐区防火围堰（35.9×45.6 m，高 1 m）"),
+    asset("port_shed_vents", "port", "trim_teal", seq(port_shed_vent_steps()),
+          note="两座仓库屋脊通风帽（每座 4 个）"),
+    asset("port_shed_canopy", "port", "trim_teal", seq(port_shed_canopy_steps()),
+          note="仓库东侧装卸雨棚（46 m 长）+ 每座 5 根立柱"),
+    asset("port_truck_cab", "port", "container_yellow", seq(port_truck_cab_steps()),
+          note="码头集卡牵引车：黄色驾驶室+牵引底盘（3 辆，车道 x=-40.8/-50.0）"),
+    asset("port_truck_dark", "port", "dash_navy", seq(port_truck_dark_steps()),
+          note="集卡深青件：每辆 8 轮+挂车底架+排气管+前挡/侧窗"),
+    asset("port_truck_cargo_coral", "port", "container_coral", chain(
+        S("round_box", [2.46, 12.4, 2.6, 0.2], (-40.8, -13.0, 5.68), seg=8),
+    ), note="集卡 1 上的珊瑚色 40 尺箱（车道 x=-40.8, y=-6）"),
+    asset("port_truck_cargo_teal", "port", "container_teal", chain(
+        S("round_box", [2.46, 12.4, 2.6, 0.2], (-50.0, 7.0, 5.68), seg=8),
+    ), note="集卡 2 上的青绿 40 尺箱（两轨之间 x=-50.0, y=14）"),
+    asset("port_truck_cargo_cream", "port", "container_cream", chain(
+        S("round_box", [2.46, 12.4, 2.6, 0.2], (-40.8, 39.0, 5.68), seg=8),
+    ), note="集卡 3 上的奶油色 40 尺箱（车道 x=-40.8, y=46）"),
+    asset("port_yard_north_teal", "port", "container_teal", seq([
+        yard_stack(-63.0, 0, 16.5, 2), yard_stack(-63.0, 1, 16.5, 1),
+        yard_stack(-68.4, 0, 29.5, 1), yard_stack(-68.4, 1, 16.5, 1),
+        yard_stack(-76.4, 0, 29.5, 1), yard_stack(-84.2, 0, 16.5, 1),
+    ]), note="堆场北区青绿箱组（y 10.4–35.7，接在既有堆场北端）"),
+    asset("port_yard_north_coral", "port", "container_coral", seq([
+        yard_stack(-65.7, 0, 29.5, 1), yard_stack(-65.7, 1, 16.5, 1),
+        yard_stack(-71.1, 0, 16.5, 2),
+        yard_stack(-79.0, 0, 29.5, 1), yard_stack(-81.7, 0, 16.5, 1),
+    ]), note="堆场北区珊瑚色箱组"),
+    asset("port_yard_north_cream", "port", "container_cream", seq([
+        yard_stack(-73.8, 0, 16.5, 2), yard_stack(-76.4, 0, 16.5, 1),
+        yard_stack(-86.8, 0, 29.5, 1), yard_stack(-84.2, 1, 29.5, 1),
+    ]), note="堆场北区奶油色箱组"),
 ]
 
 
@@ -757,6 +892,29 @@ ENGINE = [
 # Bridge: P0 main playable space. Local room x[-3.4,3.4], y[-3,3], z[0,2.95].
 # Camera looks toward +Y through the open front window.
 # ---------------------------------------------------------------------------
+def bridge_binocular_steps():
+    """Twin-barrel binoculars resting on the sloped port console top.
+
+    The console top slab is tilted -8 deg about X, so the barrels lie along
+    that slope (tangent to the surface) with the eyepieces toward the officer
+    and the larger objective rings toward the window.
+    """
+    tilt = math.radians(8.0)
+    uy, uz = -math.cos(tilt), math.sin(tilt)   # along the slope, toward viewer
+    cx, cy, cz = -2.25, 1.560, 1.148            # centre of the barrel pair
+
+    def at(d, dx=0.0):
+        return (round(cx + dx, 4), round(cy + uy * d, 4), round(cz + uz * d, 4))
+
+    steps = []
+    for dx in (-0.08, 0.08):
+        steps.append(S("cylinder", [0.075, 0.30], at(0.0, dx), rot=(82, 0, 0), seg=18))
+        steps.append(S("cylinder", [0.088, 0.07], at(-0.10, dx), rot=(82, 0, 0), seg=18))
+        steps.append(S("cylinder", [0.045, 0.08], at(0.18, dx), rot=(82, 0, 0), seg=14))
+    steps.append(S("round_box", [0.20, 0.14, 0.10, 0.03], (cx, cy, cz), rot=(-8, 0, 0), seg=12))
+    return steps
+
+
 BRIDGE = [
     asset("bridge_floor", "bridge", "floor_slate", chain(
         S("round_box", [6.8, 6.0, 0.22, 0.08], (0, 0, -0.11), seg=20),
@@ -839,6 +997,10 @@ BRIDGE = [
         C("round_box", [1.05, 0.36, 0.07, 0.028], (-1.8, 0.25, 2.91), n=3, pitch=[1.8, 0, 0], seg=20),
         S("round_box", [0.55, 0.55, 0.06, 0.025], (0.0, 1.55, 2.91), seg=20),
     )),
+    # v1.7 bridge dressing: twin-barrel binoculars resting on the port console
+    # top (tangent to its -8 deg slope), eyepieces toward the watch officer.
+    asset("bridge_binoculars", "bridge", "dash_navy", seq(bridge_binocular_steps()),
+          note="驾驶台左控制台顶的双筒望远镜（镜筒+铰接桥+物镜圈+目镜，沿台面 8° 斜面摆放）"),
 ]
 
 
@@ -896,6 +1058,56 @@ CORRIDOR = [
     asset("corridor_lights", "corridor", "warm_light", chain(
         C("round_box", [0.48, 0.72, 0.055, 0.025], (0, -2.7, 2.305), n=5, pitch=[0, 1.35, 0], seg=20),
     )),
+    # v1.7 corridor dressing: wall-mounted extinguisher (port wall, beside the
+    # near cabin door), lifebuoy + watch notice board (starboard wall) and a
+    # cream label / band set so every prop reads at corridor eye height.
+    asset("corridor_extinguisher", "corridor", "hull_red", chain(
+        S("cylinder", [0.095, 0.42], (-0.685, -1.15, 1.44), seg=20),
+        S("sphere", [0.095], (-0.685, -1.15, 1.65), scale=(1.0, 1.0, 0.55), seg=20),
+        S("cylinder", [0.103, 0.04], (-0.685, -1.15, 1.215), seg=20),
+    ), note="走廊左墙挂式灭火器：红瓶身+半球顶+底箍（z 1.19–1.70，扶手以上）"),
+    asset("corridor_fittings_navy", "corridor", "dash_navy", seq([
+        # extinguisher valve, squeeze lever, hose, nozzle, two wall straps
+        S("cylinder", [0.036, 0.11], (-0.685, -1.15, 1.745), seg=14),
+        S("box", [0.045, 0.20, 0.03], (-0.685, -1.10, 1.82)),
+        S("cylinder", [0.024, 0.48], (-0.605, -1.07, 1.47), seg=12),
+        S("cylinder", [0.034, 0.11], (-0.605, -1.07, 1.195), seg=12),
+        S("box", [0.12, 0.055, 0.05], (-0.745, -1.15, 1.56)),
+        S("box", [0.12, 0.055, 0.05], (-0.745, -1.15, 1.33)),
+        # notice-board lettering + pins
+        S("box", [0.010, 0.46, 0.024], (0.702, -0.42, 1.72)),
+        S("box", [0.010, 0.46, 0.024], (0.702, -0.42, 1.64)),
+        S("box", [0.010, 0.46, 0.024], (0.702, -0.42, 1.56)),
+        S("box", [0.010, 0.46, 0.024], (0.702, -0.42, 1.48)),
+        S("box", [0.010, 0.30, 0.024], (0.702, -0.50, 1.38)),
+        S("sphere", [0.018], (0.696, -0.83, 1.775), seg=12),
+        S("sphere", [0.018], (0.696, -0.83, 1.525), seg=12),
+        S("sphere", [0.018], (0.696, -0.93, 1.885), seg=12),
+        S("sphere", [0.018], (0.696, -0.42, 1.745), seg=12),
+    ]), note="走廊深青小件：灭火器阀门/压把/软管/喷嘴/抱箍 + 公告板文字线与图钉"),
+    asset("corridor_lifebuoy", "corridor", "hull_orange", chain(
+        S("torus", [0.27, 0.075], (0.755, -1.75, 1.62), rot=(0, 90, 0), seg=32),
+    ), note="走廊右墙救生圈（橙色环，z 1.28–1.97，扶手以上）"),
+    asset("corridor_notice_board", "corridor", "wood_warm", chain(
+        S("box", [0.07, 1.06, 0.78], (0.765, -0.55, 1.62)),
+    ), note="走廊右墙值班/安全公告板木框（1.06×0.78 m）"),
+    asset("corridor_board_notes", "corridor", "container_yellow", chain(
+        S("box", [0.012, 0.86, 0.065], (0.703, -0.55, 1.885)),
+        S("box", [0.014, 0.22, 0.19], (0.701, -0.83, 1.70)),
+        S("box", [0.014, 0.22, 0.17], (0.701, -0.83, 1.46)),
+    ), note="公告板黄色标题条+两张便签"),
+    asset("corridor_accents_cream", "corridor", "cream", seq([
+        # extinguisher instruction label
+        S("box", [0.012, 0.10, 0.15], (-0.592, -1.15, 1.46)),
+        # lifebuoy four white bands + top mounting stub
+        S("box", [0.175, 0.085, 0.05], (0.755, -1.75, 1.89)),
+        S("box", [0.175, 0.085, 0.05], (0.755, -1.75, 1.35)),
+        S("box", [0.175, 0.05, 0.085], (0.755, -1.48, 1.62)),
+        S("box", [0.175, 0.05, 0.085], (0.755, -2.02, 1.62)),
+        S("box", [0.16, 0.07, 0.075], (0.73, -1.75, 1.975)),
+        # notice-board backing paper
+        S("box", [0.024, 0.94, 0.66], (0.722, -0.55, 1.62)),
+    ]), note="走廊奶油色小件：灭火器说明牌、救生圈四道白带+挂座、公告板底纸"),
 ]
 
 
@@ -974,6 +1186,92 @@ CABIN = [
     asset("cabin_light", "cabin", "warm_light", chain(
         S("round_box", [0.7, 0.4, 0.06, 0.025], (0, 0.4, 2.33), seg=20),
     )),
+    # v1.7 cabin dressing: wall clock, shelf above the desk, bedside nightstand
+    # with a small lamp, a round stool tucked under the desk, wall hooks + towel
+    # and a framed route chart above the bed. Coordinates stay inside the
+    # x[-2.1,2.1] y[-1.9,2.2] z[0,2.35] room and clear of the bed/porthole.
+    asset("cabin_wood_furniture", "cabin", "wood_warm", seq([
+        # wall shelf above the desk + two block brackets
+        S("box", [1.04, 0.30, 0.055], (-1.36, 2.04, 1.52)),
+        S("box", [0.05, 0.26, 0.10], (-1.76, 2.03, 1.44)),
+        S("box", [0.05, 0.26, 0.10], (-0.96, 2.03, 1.44)),
+        # bedside nightstand body, top, drawer front and four stub legs
+        S("round_box", [0.50, 0.42, 0.46, 0.05], (0.86, 1.80, 0.27), seg=16),
+        S("box", [0.56, 0.46, 0.045], (0.86, 1.80, 0.5225)),
+        S("box", [0.42, 0.03, 0.22], (0.86, 1.578, 0.28)),
+        C("cylinder", [0.03, 0.06], (0.65, 1.63, 0.03), n=2, pitch=[0.42, 0, 0], seg=10),
+        C("cylinder", [0.03, 0.06], (0.65, 1.97, 0.03), n=2, pitch=[0.42, 0, 0], seg=10),
+        # hook strip + three pegs on the starboard wall
+        S("box", [0.07, 0.72, 0.07], (2.065, 1.35, 1.72)),
+        C("cylinder", [0.022, 0.10], (2.015, 1.14, 1.72), n=3, pitch=[0, 0.21, 0], rot=(0, 90, 0), seg=12),
+        # framed route chart above the bed
+        S("box", [0.07, 1.16, 0.78], (2.065, 0.10, 1.86)),
+    ]), note="宿舍木作家具：书桌上墙搁板+托块、床头柜+抽屉面板+四脚、右墙挂钩条、床上海图木框"),
+    asset("cabin_teal_details", "cabin", "trim_teal", seq([
+        # wall clock rim + four hour ticks
+        S("torus", [0.235, 0.04], (1.45, 2.165, 1.95), rot=(90, 0, 0), seg=28),
+        S("box", [0.018, 0.014, 0.05], (1.63, 2.142, 1.95)),
+        S("box", [0.018, 0.014, 0.05], (1.27, 2.142, 1.95)),
+        S("box", [0.05, 0.014, 0.018], (1.45, 2.142, 2.13)),
+        S("box", [0.05, 0.014, 0.018], (1.45, 2.142, 1.77)),
+        # bedside lamp base + stem (shade is warm_light)
+        S("cylinder", [0.085, 0.03], (0.95, 1.86, 0.56), seg=20),
+        S("cylinder", [0.022, 0.20], (0.95, 1.86, 0.665), seg=12),
+        # round stool post, weighted base disc and foot ring
+        S("cylinder", [0.04, 0.36], (-1.18, 1.16, 0.27), seg=14),
+        S("cylinder", [0.21, 0.045], (-1.18, 1.16, 0.0225), seg=24),
+        S("torus", [0.14, 0.018], (-1.18, 1.16, 0.20), seg=24),
+    ]), note="宿舍青绿小件：挂钟外圈+四刻度、床头灯座/灯杆、圆凳立柱+底盘+踏环"),
+    asset("cabin_cream_textiles", "cabin", "cream", seq([
+        # clock face
+        S("cylinder", [0.235, 0.05], (1.45, 2.175, 1.95), rot=(90, 0, 0), seg=28),
+        # chart paper
+        S("box", [0.024, 1.04, 0.66], (2.022, 0.10, 1.86)),
+        # hanging towel: cloth + fold over the middle peg
+        S("box", [0.075, 0.34, 0.56], (1.985, 1.35, 1.405)),
+        S("box", [0.10, 0.34, 0.06], (2.0, 1.35, 1.705)),
+        # enamel mug on the shelf + handle
+        S("cylinder", [0.052, 0.11], (-0.98, 2.03, 1.6025), seg=20),
+        S("torus", [0.036, 0.012], (-0.925, 2.03, 1.605), rot=(0, 90, 0), seg=16),
+    ]), note="宿舍奶油/布艺小件：钟面、海图纸、墙上毛巾+挂折、搁板搪瓷杯"),
+    asset("cabin_navy_details", "cabin", "dash_navy", seq([
+        # clock hub + hour / minute hands
+        S("sphere", [0.022], (1.45, 2.135, 1.95), seg=12),
+        S("box", [0.034, 0.018, 0.13], (1.407, 2.142, 1.984), rot=(0, -52, 0)),
+        S("box", [0.026, 0.018, 0.19], (1.52, 2.138, 1.997), rot=(0, 56, 0)),
+        # route chart: title bar, dashed track, two port dots
+        S("box", [0.010, 0.30, 0.024], (2.006, -0.24, 2.04)),
+        S("box", [0.012, 0.075, 0.026], (2.005, -0.30, 1.66), rot=(28, 0, 0)),
+        S("box", [0.012, 0.075, 0.026], (2.005, -0.16, 1.74), rot=(28, 0, 0)),
+        S("box", [0.012, 0.075, 0.026], (2.005, -0.02, 1.82), rot=(30, 0, 0)),
+        S("box", [0.012, 0.075, 0.026], (2.005, 0.12, 1.90), rot=(24, 0, 0)),
+        S("box", [0.012, 0.075, 0.026], (2.005, 0.26, 1.96), rot=(14, 0, 0)),
+        S("box", [0.012, 0.075, 0.026], (2.005, 0.40, 2.00), rot=(12, 0, 0)),
+        S("box", [0.012, 0.075, 0.026], (2.005, 0.54, 2.03), rot=(4, 0, 0)),
+        S("sphere", [0.022], (2.005, -0.35, 1.63), seg=12),
+        S("sphere", [0.022], (2.005, 0.59, 2.035), seg=12),
+        # nightstand drawer pull
+        S("box", [0.13, 0.025, 0.025], (0.86, 1.556, 0.28)),
+    ]), note="宿舍深青小件：钟针+轴帽、海图标题/虚线航线/两端港口点、床头柜拉手"),
+    asset("cabin_books_blue", "cabin", "container_blue", seq([
+        # three upright books + one leaning on the shelf
+        S("box", [0.035, 0.17, 0.24], (-1.80, 2.04, 1.6675)),
+        S("box", [0.030, 0.16, 0.21], (-1.762, 2.04, 1.6525)),
+        S("box", [0.042, 0.175, 0.26], (-1.722, 2.04, 1.6775)),
+        S("box", [0.035, 0.16, 0.22], (-1.66, 2.04, 1.653), rot=(0, 18, 0)),
+        # flat stack of two books beside the mug
+        S("box", [0.24, 0.17, 0.04], (-1.34, 2.05, 1.5675)),
+        S("box", [0.21, 0.15, 0.035], (-1.335, 2.045, 1.605), rot=(0, 0, 7)),
+    ]), note="宿舍搁板上的蓝色书列（三立一倚+两本平叠）"),
+    asset("cabin_stool_seat", "cabin", "container_coral", chain(
+        S("round_box", [0.46, 0.46, 0.10, 0.04], (-1.18, 1.16, 0.50), seg=20),
+    ), note="书桌前的珊瑚色圆凳坐垫（z 0.45–0.55，桌沿前 0.28 m）"),
+    asset("cabin_coral_details", "cabin", "container_coral", chain(
+        S("box", [0.08, 0.34, 0.05], (1.985, 1.35, 1.17)),
+    ), note="墙上毛巾的珊瑚色织带"),
+    asset("cabin_lamp_glow", "cabin", "warm_light", chain(
+        S("sphere", [0.15], (0.95, 1.86, 0.80), scale=(1.0, 1.0, 0.78), seg=20),
+    ), note="床头灯暖光灯罩（落在地灯杆上，和宿舍顶灯同一暖光材质）"),
 ]
 
 

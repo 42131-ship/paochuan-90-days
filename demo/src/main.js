@@ -147,8 +147,12 @@ const CAMERA_MODES = [
   { id: 'third', label: '第三人称 · 可走动' },
   { id: 'photo', label: '截图模式 · 隐藏 HUD' },
 ];
-const SCENE_LABELS = { bridge: '驾驶台', corridor: '走廊', cabin: '宿舍', ship: '整船 · 港口窗口' };
+const SCENE_LABELS = { bridge: '驾驶台', corridor: '走廊', cabin: '宿舍', ship: '整船 · 离泊港区' };
 const GALLERY_VIEWS = { ship: 'ship', engine: 'engine', bridge: 'bridge-photo', corridor: 'corridor', cabin: 'cabin', character: 'stage' };
+// Framing nudges for the ship/port view (fractions of the half-frame, see
+// Stage._panView): in play the alert card sits top-right, so the ship and port
+// slide left; in the gallery a small lift clears the bottom-left info card.
+const SHIP_PAN = { play: [0.26, 0.0], gallery: [0.0, -0.08] };
 const activePointers = new Map();
 
 function fatal(message) {
@@ -252,7 +256,8 @@ function reapplyLayoutView() {
       state.stage.rig.root.position.set(g.x, 0, state.stage.stageBaseZ);
       state.stage.rig.root.rotation.set(0, 0, g.currentYaw);
     } else {
-      state.stage.setView(GALLERY_VIEWS[tab]);
+      const view = GALLERY_VIEWS[tab];
+      state.stage.setView(view, tab === 'ship' ? { pan: SHIP_PAN.gallery } : undefined);
     }
   }
 }
@@ -291,6 +296,7 @@ function openTitle() {
   $('thirdControls').classList.add('hidden');
   $('hud').classList.remove('photo');
   showOnly(['titleScreen']);
+  state.stage.setCrewBeat(null);
   state.stage.setView('title');
   updateOrientationMode();
   refreshRunCount();
@@ -335,7 +341,7 @@ function refreshRunCount() {
     const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
     if (Number.isFinite(n) && n > 0) {
       const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v1.1`;
+      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v1.7`;
     }
   } catch { /* localStorage may be unavailable */ }
 }
@@ -366,7 +372,7 @@ function applyScene() {
     state.stage.setView('bridge-third', { charY: state.player.y, rigMode: 'idle' });
     state.stage.setCharacterY(state.player.y, state.player.yaw);
   } else {
-    state.stage.setView(view);
+    state.stage.setView(view, view === 'ship' ? { pan: SHIP_PAN.play } : undefined);
   }
   $('hudScene').textContent = SCENE_LABELS[scene] || '驾驶台';
   $('thirdControls').classList.toggle('hidden', !isThird);
@@ -375,7 +381,7 @@ function applyScene() {
   $('controlHint').textContent = isThird
     ? '按住 ▲▼ 走动 · 端点、控制台与墙壁都有限位'
     : scene === 'ship'
-      ? '船外镜头 · 港口窗口压缩演示'
+      ? '船外镜头 · 3D 离泊港区：岸桥、堆场、灯塔与拖轮'
       : scene === 'cabin'
         ? '宿舍 · 豆芽盆、泡面与家人照片都在这里'
         : scene === 'corridor'
@@ -882,6 +888,10 @@ function triFor(group) {
   return state.lib.entries.filter((e) => e.group === group).reduce((a, e) => a + e.triangles, 0);
 }
 
+function libEntries(group) {
+  return state.lib.entries.filter((e) => e.group === group).length;
+}
+
 function openGallery(returnTo = 'title') {
   state.mode = 'gallery';
   state.galleryReturn = returnTo;
@@ -901,6 +911,8 @@ function openGallery(returnTo = 'title') {
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   $('thirdControls').classList.add('hidden');
+  // Gallery shows the full default roster, never the roster of the last beat played.
+  state.stage.setCrewBeat(null);
   showOnly(['galleryUI']);
   setGalleryTab('ship');
 }
@@ -920,15 +932,15 @@ function setGalleryTab(tab) {
     state.stage.rig.root.rotation.set(0, 0, g.currentYaw);
     document.querySelectorAll('#characterActions button').forEach((b) => b.classList.toggle('active', b.dataset.rig === 'walk'));
   } else {
-    state.stage.setView(viewMap[tab]);
+    state.stage.setView(viewMap[tab], tab === 'ship' ? { pan: SHIP_PAN.gallery } : undefined);
   }
   const info = {
-    ship: ['整船外观 · 215 m 级 Q 化集装箱船 + 离泊港区', '橙色圆角船壳、奶油上建、四艘橙色救生艇、圆角集装箱与甲板栏杆、船首护栏/锚/绞缆机；背景是 3D 离泊港区：岸壁码头、三台岸桥、堆场、仓库、调度塔、防波堤灯塔、两艘拖轮与带窗带天际线的远景港城。整船与机舱、驾驶台、工位共用同一套色板与倒角语言。', `ship · ${triFor('ship').toLocaleString()} + 港口 ${triFor('port').toLocaleString()} 个三角面 · 19 个整船 OBJ + 36 个港口 OBJ · 船首朝向 +Y`],
-    engine: ['机舱剖面 · 主机与辅机统一套系', '橙色六缸缸盖、深青主机、奶油锅炉/辅机/储气罐、黄色检修吊轨与扶手、薄荷管线；为验收方便切开了右侧与前侧。', `engine · ${triFor('engine').toLocaleString()} 个三角面 · 13 个 Sculta OBJ`],
-    bridge: ['P0 主空间 · 驾驶台', '圆润大表盘、粗拨杆、橙色舵轮、警示灯、咖啡杯与暖色顶灯；A 层仪表随船轻晃，B 层 HUD 钉屏不晃。', `bridge · ${triFor('bridge').toLocaleString()} 个三角面 · 14 个 Sculta OBJ · 6.8 × 6.0 × 2.95 m`],
-    corridor: ['P0 连接空间 · 走廊', '奶油下墙 + 薄荷上墙、珊瑚色舱门、青色扶手与圆舷窗；所有物件来自同一色板与圆角语言。', `corridor · ${triFor('corridor').toLocaleString()} 个三角面 · 11 个 Sculta OBJ · 1.7 × 8.0 × 2.45 m`],
-    cabin: ['P0 生活空间 · 宿舍', '铺位、木桌、圆窗、豆芽盆、泡面、家人照片与橙色海报；汇款/生活感反哺心理 SAN 的落点。', `cabin · ${triFor('cabin').toLocaleString()} 个三角面 · 16 个 Sculta OBJ · 4.2 × 4.1 × 2.35 m`],
-    character: ['六名船员 · 同款刚性分段骨架与岗位外观', '你（橙帽奶白衫·实习水手）、阿岚（奶油帽橙衫·值班水手）、老轨（橙安全帽+工具袋·轮机长）、大副（白安全帽+金肩章·甲板部负责人）、老周（黄安全帽+橙背心·水手长）、船长（白帽金徽+金肩章·全船总指挥）。同一套 Q 版 Sculta 身体骨架，无软蒙皮；头顶始终显示名字+职位。', '129 个 Sculta OBJ · 角色/装备 30 个 · Idle/Walk/Carry 三态限位不变'],
+    ship: ['整船外观 · 215 m 级 Q 化集装箱船 + 离泊港区', '橙色圆角船壳、奶油上建、四艘橙色救生艇、圆角集装箱与甲板栏杆、船首护栏/锚/绞缆机；背景是 3D 离泊港区：岸壁码头、三台岸桥、南北堆场、两座带装卸雨棚与通风帽的仓库、调度塔、五座高杆灯、罐区、三辆集卡、防波堤灯塔、两艘拖轮与带窗带天际线的远景港城。整船与机舱、驾驶台、工位共用同一套色板与倒角语言。', `ship · ${triFor('ship').toLocaleString()} + 港口 ${triFor('port').toLocaleString()} 个三角面 · ${libEntries('ship')} 个整船 OBJ + ${libEntries('port')} 个港口 OBJ · 船首朝向 +Y`],
+    engine: ['机舱剖面 · 主机与辅机统一套系', '橙色六缸缸盖、深青主机、奶油锅炉/辅机/储气罐、黄色检修吊轨与扶手、薄荷管线；为验收方便切开了右侧与前侧。', `engine · ${triFor('engine').toLocaleString()} 个三角面 · ${libEntries('engine')} 个 Sculta OBJ`],
+    bridge: ['P0 主空间 · 驾驶台', '圆润大表盘、粗拨杆、橙色舵轮、警示灯、咖啡杯、左控制台的双筒望远镜与暖色顶灯；A 层仪表随船轻晃，B 层 HUD 钉屏不晃。', `bridge · ${triFor('bridge').toLocaleString()} 个三角面 · ${libEntries('bridge')} 个 Sculta OBJ · 6.8 × 6.0 × 2.95 m`],
+    corridor: ['P0 连接空间 · 走廊', '奶油下墙 + 薄荷上墙、珊瑚色舱门、青色扶手与圆舷窗；左墙挂着灭火器，右墙有救生圈与值班公告板，所有物件来自同一色板与圆角语言。', `corridor · ${triFor('corridor').toLocaleString()} 个三角面 · ${libEntries('corridor')} 个 Sculta OBJ · 1.7 × 8.0 × 2.45 m`],
+    cabin: ['P0 生活空间 · 宿舍', '铺位、木桌、圆窗、豆芽盆、泡面、家人照片与橙色海报；墙上挂钟、书桌上方搁板与书、床头柜台灯、圆凳、挂毛巾与航线图，汇款/生活感反哺心理 SAN 的落点。', `cabin · ${triFor('cabin').toLocaleString()} 个三角面 · ${libEntries('cabin')} 个 Sculta OBJ · 4.2 × 4.1 × 2.35 m`],
+    character: ['六名船员 · 同款刚性分段骨架与岗位外观', '你（橙帽奶白衫·实习水手）、阿岚（奶油帽橙衫·值班水手）、老轨（橙安全帽+工具袋·轮机长）、大副（白安全帽+金肩章·甲板部负责人）、老周（黄安全帽+橙背心·水手长）、船长（白帽金徽+金肩章·全船总指挥）。同一套 Q 版 Sculta 身体骨架，无软蒙皮；头顶始终显示名字+职位。', `character · ${libEntries('character')} 个 Sculta OBJ（含 6 件岗位装备）· Idle/Walk/Carry 三态限位不变`],
   }[tab];
   $('galleryInfo').innerHTML = `<b>${info[0]}</b>${info[1]}<small>${info[2]}</small>`;
 }

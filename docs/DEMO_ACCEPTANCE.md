@@ -1,11 +1,26 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚 — 2026-12-23 凌晨（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v1.6（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
+范围：`demo/` 静态 H5 原型 **v1.7（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区 + 玩法/HTML 一致性复核 + 30 件细节道具与摆放修正）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
 
-## v1.6 验收（2026-12-23 07:15，最新）
+## v1.7 验收（2026-12-23 07:52，最新）
 
-范围：`demo/` 静态 H5 原型 **v1.6**（手机横屏 + 真实手势 + 8 个 3D 工位 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio + 平滑法线 + 整船/港区 3D 外景） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 TapTap。下方 v0.x–v1.5 各节保留为历史验收记录。
+范围：用户要求「检查玩法和 html 是否一致，然后继续推进和优化细节和道具摆放」。本轮不动八拍规则、八项动作、职责链、CREW_SCHEDULE 数值与骨骼，只做一致性复核、细节资产扩充与摆放/构图修正。
+
+- **一致性核对**：`main.js` 中 75 个 `$('id')` 全部在 `demo/index.html` 存在；HTML 中另有 `statFatigue`/`barFatigue`/`statSeasick`/`barSeasick`/`statSanity`/`barSanity`/`settlementTitle` 为静态 ID、不被 `$()` 直接引用，无缺失。`game.js` 八拍（shift1/storm/handover/meal/shift3/night4/dawn/port）与八任务一一对应，scene/task/place/station 一致；`work3d.js:_showCrewFor` 与 `CREW_SCHEDULE` 的 station 匹配；`VIEWS` 与 `SCENE_LABELS`/`GALLERY_VIEWS` 对应。
+- **修掉的不一致**：标题页 `P0 v1.1` → `P0 v1.7`、`refreshRunCount` chip `P0 v1.1` → `P0 v1.7`；工作台注释与 eyebrow 由 Canvas2D 特写改为 Sculta 3D 岗位工位；`SCENE_LABELS.ship` 与 `controlHint` 由「港口窗口压缩演示」改为 3D 离泊港区；角色图鉴信息行硬编码 `129 个 Sculta OBJ · 角色/装备 30 个` → `character · 30 个 Sculta OBJ（含 6 件岗位装备）`，六页图鉴 OBJ 数改 `libEntries()` 动态；`openGallery` 与 `openTitle` 增加 `setCrewBeat(null)`，图鉴/标题不再残留上一拍排班。
+- **摆放与站位**：`work3d.js` 交接桌 `work_hand_pen` 定位 `(0.34,-0.60,1.255)`、`rotation.z=0.14`（原来躺在桌下地板）；`stage.js:CREW_SLOTS.bridge.captain` 从 `(0.69,0.35)` 移到 `(1.42,0.70, yaw π-0.52)` 让开四个表盘与车钟杆；`_layoutCrew` 无排班时按 `x|y` 对共用槽位去重（老轨与阿岚不再叠位）。
+- **构图避让**：新增 `Stage._panView([fx,fy])`，用 `halfH = tan(fov/2)*dist` 与 `aspect` 把半画幅比例换算成世界位移，只挪 `lookAt` 目标，不动相机位置/投影矩阵（保证 `camera.project` 与 3D 工位手势命中、头顶名牌投影链一致）；`main.js:SHIP_PAN` 试玩 `[0.26,0]` 左移让开右上 254px 警报卡、图鉴 `[0,-0.08]` 上移避开左下信息卡。
+- **新增 30 件 Sculta 资产**（`--only bridge_ corridor_ cabin_ port_` 构建、全部 `sculta_inspect` 闭合通过）：bridge 1（`bridge_binoculars`）、corridor 6（`corridor_extinguisher`/`corridor_lifebuoy`/`corridor_notice_board`/`corridor_board_notes`/`corridor_fittings_navy`/`corridor_accents_cream`）、cabin 8（`cabin_wood_furniture`/`cabin_teal_details`/`cabin_cream_textiles`/`cabin_navy_details`/`cabin_books_blue`/`cabin_stool_seat`/`cabin_coral_details`/`cabin_lamp_glow`）、port 15（高杆灯杆/灯头、集卡车头/挂车/三色箱、储罐/罐顶/围堰、仓库雨棚/通风帽、北堆场三色箱）。`port_truck`/`port_yard_north` 首次构建因 `round_box` 圆角半径与悬空件不合 Sculta 校验失败，已调整尺寸/贴合码头面后重建通过。
+- **规模**：全库 **319 OBJ / 297,942 三角面 / 11,551,961 B（约 11.02 MiB）**；分组 character 30 / ship 19 / engine 13 / bridge 15 / corridor 17 / cabin 24 / work3d 150 / port 51。
+- **测试实测**：`game.test.mjs` 通过；`rig.test.mjs` 38,262 断言通过；`actions-smoke.mjs` **46/46**（含夜班走廊只有阿岚、绑扎现场老周+阿岚、八拍主场景真身与职责链、`再跑一条船期` 复位）；`browser-smoke.mjs` **44/44**；`view-audit.mjs` 六页图鉴 + 标题 + 离泊船外镜头无 console error，`port-audit.mjs` 港区近景四机位、`handover-shot.mjs` 交接章真实手势仍 100% good。
+- **实拍**：重拍 `p0-title`、`p0-gallery-{ship,character-walk,bridge,corridor,cabin,engine}`、`p0-crew-gallery`、`p0-work-handover-{initial,mid,done}`，新增 `p0-departure-ship`、`p0-port-apron`、`p0-port-trucks`、`p0-port-tanks`（均为 1266×585 JPEG），`docs/assets/demo/` 现共 **50 张**实拍。
+
+---
+
+## v1.6 验收（2026-12-23 07:15，历史；数值已被 v1.7 覆盖）
+
+范围：`demo/` 静态 H5 原型 **v1.6**（手机横屏 + 真实手势 + 8 个 3D 工位 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio + 平滑法线 + 整船/港区 3D 外景） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 TapTap。下方 v0.x–v1.6 各节保留为历史验收记录。
 
 - **触发与根因**：用户反馈「人物建模和其他资产建模还有港口建模似乎都有棱有角的，没有 3D 渲染和实时」。查证：`demo/assets/models/*.obj` 全部没有 `vn` 行（`grep -c "^vn "` = 0），`assets.js:buildGeometryFromOBJ` 只按顶点位置算面法线并做 48° 折痕合并，但面对 `round_box` 圆角/球极点处的大小面用等权求和，法线偏向小面一侧；外景原本只有 13 件整船资产、无港口。
 - **平滑法线（`demo/src/assets.js`）**：邻面贡献从 1.0 改为该邻面在当前顶点处的内角（角加权），仍保留 48° 折痕阈值；只改运行时法线，不改 OBJ 顶点。角色（30 件）、整船、港区、工位设备共 289 件一次生效；标题/角色图鉴/驾驶台/宿舍/整船实拍确认圆润且硬边保留。

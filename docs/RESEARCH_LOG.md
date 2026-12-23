@@ -464,3 +464,24 @@
 - **天空薄云（`demo/src/environment.js`）**：非风暴（`uStorm` 低）时在片元着色器用现有 `fbm` 叠一层低对比暖白云带，随 `uTime` 缓慢漂移；不新增 RenderTarget/采样贴图（沿用 v1.5 对 `Sky.js` 体积云的拒绝结论）。
 - **构建脚本**：`chain()` 的数组基座在 `n=2` 时不再产生 `copies=1` 的非法线性阵列，改为普通 union；Sculta `sculta_compose` 单次上限 64 步，天际线窗带改用每立面 1 步线性阵列（整个 `port_skyline_windows` 仅 21 步）。
 - 规模与测试：289 件 / 269,934 三角面 / 10,224 KiB（port 36）；`game.test` 通过、`rig.test` 38,262、`browser-smoke` 44/44、`actions-smoke` 46/46。
+
+---
+
+## 2026-12-23 晨第十轮 · 固定 HUD 下的构图偏移与细节摆放调研（v1.7）
+
+**本次任务**：用户要求「检查玩法和 html 是否一致，然后继续推进和优化细节和道具摆放」。本轮：核对 HTML/玩法口径并修正；补 30 件 Sculta 细节资产（驾驶台/走廊/宿舍/港区）；修签字笔落位、船长站位、共用槽位叠位；解决 `ship` 视图右侧被 254px 警报卡遮挡的构图问题。
+
+### 参考核对（实际读取源码与讨论）
+
+| 仓库 / 文件 | 读到的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `mrdoob/three.js` 路 `src/cameras/PerspectiveCamera.js`：`setViewOffset(fullWidth,fullHeight,x,y,width,height)` / `clearViewOffset()` | 把 `view` 结构写进相机，`updateProjectionMatrix()` 里用 `left += offsetX*width/fullWidth`、`top -= offsetY*height/fullHeight` 平移并缩放视锥窗口；`aspect` 被改为 `fullWidth/fullHeight`；典型用途是多显示器/多窗口拼接子视口，需 `updateProjectionMatrix()` 重算 `projectionMatrixInverse` | **拒绝**：本项目 3D 工位真实手势用实时相机投影（`wheelScreen`/`ringScreen`/`handleScreen` 等）、头顶名牌用 `camera.project`，改投影矩阵会让两套换算都带偏移，且 `view.enabled` 需与 `clearViewOffset()` 严格配对、切视图易残留。**采用更轻的 `_panView`**：只把 `lookAt` 目标沿相机 right/up 平移，相机位置与投影矩阵完全不变 |
+| `donmccurdy/three-gltf-viewer` 路 `src/viewer.js`：`setContent()` | `new Box3().setFromObject(object)` 求包围盒 `size`/`center`，把内容居中后按 `size` 推 `defaultCamera.position`（`x += size/2`、`y += size/5`、`z += size/2`）、`near = size/100`、`far = size*100`，再 `lookAt(center)`；three.js forum 中 Mugen87 多次推荐该做法 | **拒绝自动包围盒构图**：`ship` 视图是手工标定的展示角度（船首朝 +Y、右侧警报卡、左下信息卡都要避让），纳入远景天际线/防波堤/远山后包围盒暴涨会把船缩成小点。**借鉴其半画幅换算**：`halfH = tan(fov*π/360)*dist` 与 `aspect` 把 `pan` 的「半画幅比例」换算成世界位移（`_panView`），参数 `SHIP_PAN.play=[0.26,0]`、`gallery=[0,-0.08]` 按半画幅给值，横屏尺寸变化不失效 |
+| three.js forum「How to build a HUD in a single scene with a single camera?」与「Make mesh not moving with the camera」 | 常见解法是 `camera.add(object3D)` 把 HUD 挂到相机下（始终同相机朝向），或叠两个 scene / `@react-three/drei` 的 `<Hud>` 做第二渲染层 | **拒绝**：本项目 HUD 是 DOM/CSS 层（`.alert-rail`、图鉴信息卡），不进 3D 场景、不叠渲染 pass；构图避让改 3D 侧朝向即可，不动 HUD 层结构 |
+
+### 本轮决定（v1.7）
+
+- **口径统一**：`P0 v1.7`、工作台 eyebrow「Sculta 3D 岗位工位 · 亲手完成」、`ship` 场景标签「3D 离泊港区」、图鉴计数改 `libEntries()` 动态；`openGallery`/`openTitle` 调 `setCrewBeat(null)`。
+- **摆放修正**：`work_hand_pen` 定位桌面 `(0.34,-0.60,1.255)`；`CREW_SLOTS.bridge.captain=(1.42,0.70,yaw π-0.52)`；`_layoutCrew` 无排班时按 `x|y` 去重共用槽位。
+- **细节资产**：`BRIDGE`+1、`CORRIDOR`+6、`CABIN`+8、`PORT`+15，共 30 件；`port_truck`/`port_yard_north` 首轮因 `round_box` 半径/悬空件未过 `sculta_inspect`，调整贴合码头面后重建通过。
+- **验证**：`game.test`、`rig.test` 38,262、`browser-smoke` 44/44、`actions-smoke` 46/46；`view-audit`/`port-audit`/`handover-shot` 无 console error，50 张实拍。

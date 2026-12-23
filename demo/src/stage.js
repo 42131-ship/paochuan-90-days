@@ -22,7 +22,9 @@ const CREW_SLOTS = {
     // so she uses the port log/handover position.
     ratedSeafarer: { x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.28, scale: 0.68 },
     chiefMate: { x: -1.85, y: 0.65, z: 0, yaw: Math.PI + 0.50, scale: 0.68 },
-    captain: { x: 0.69, y: 0.35, z: 0, yaw: Math.PI - 0.40, scale: 0.70 },
+    // ...master stands to starboard of the console — clear of the four dials
+    // and the engine-order levers, still inside the first-person view.
+    captain: { x: 1.42, y: 0.70, z: 0, yaw: Math.PI - 0.52, scale: 0.70 },
   },
   corridor: {
     bosun: { x: -0.42, y: 0.15, z: 0, yaw: Math.PI + 0.16, scale: 0.72 },
@@ -298,12 +300,30 @@ export class Stage {
 
     if (v.cam) {
       this.camera.position.set(...v.cam);
-      this.camera.lookAt(this.tmpLook.set(...v.look));
+      this.tmpLook.set(...v.look);
+      this.camera.lookAt(this.tmpLook);
+      if (Array.isArray(opts.pan)) this._panView(opts.pan);
     } else if (v.camLocal) {
       const c = toWorld(...v.camLocal);
       this.camera.position.copy(c);
       this.camera.lookAt(this.tmpLook.copy(toWorld(...v.lookLocal)));
     }
+  }
+
+  // Slide the look target inside the image plane without moving the camera.
+  // pan = [fx, fy] in fractions of the half-frame; +fx slides the scene left,
+  // +fy slides it down. Lets fixed HUD cards sit beside (not on top of) the
+  // ship/port showcase.
+  _panView([fx, fy]) {
+    const dir = this.tmpLook.clone().sub(this.camera.position);
+    const dist = dir.length();
+    if (dist < 1e-6) return;
+    dir.divideScalar(dist);
+    const right = new THREE.Vector3().crossVectors(dir, this.camera.up).normalize();
+    const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+    const halfH = Math.tan((this.camera.fov * Math.PI) / 360) * dist;
+    this.tmpLook.addScaledVector(right, fx * halfH * this.camera.aspect).addScaledVector(up, fy * halfH);
+    this.camera.lookAt(this.tmpLook);
   }
 
   _layoutCrew(viewName) {
@@ -324,11 +344,20 @@ export class Stage {
     const zone = viewName.startsWith('bridge') ? 'bridge' : viewName;
     const slots = CREW_SLOTS[zone]; if (!slots) return;
     const schedule = this.crewBeat ? CREW_SCHEDULE[this.crewBeat] : null;
+    const used = new Set();
     for (const [role, slot] of Object.entries(slots)) {
-      // Without a beat (title/boot) keep the fixed watch roster; in play only
+      // Without a beat (title/gallery) keep the fixed watch roster; in play only
       // people whose schedule places them in this room appear here.
       const onSite = schedule ? !!schedule[role] && schedule[role].place === zone : true;
-      if (onSite) place(role, slot);
+      if (!onSite) continue;
+      if (!schedule) {
+        // 老轨 and 阿岚 share the port watch spot in different beats; without a
+        // schedule (gallery) only the first occupant stands there, never both.
+        const key = `${slot.x}|${slot.y}`;
+        if (used.has(key)) continue;
+        used.add(key);
+      }
+      place(role, slot);
     }
   }
 
