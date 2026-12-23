@@ -485,3 +485,34 @@
 - **摆放修正**：`work_hand_pen` 定位桌面 `(0.34,-0.60,1.255)`；`CREW_SLOTS.bridge.captain=(1.42,0.70,yaw π-0.52)`；`_layoutCrew` 无排班时按 `x|y` 去重共用槽位。
 - **细节资产**：`BRIDGE`+1、`CORRIDOR`+6、`CABIN`+8、`PORT`+15，共 30 件；`port_truck`/`port_yard_north` 首轮因 `round_box` 半径/悬空件未过 `sculta_inspect`，调整贴合码头面后重建通过。
 - **验证**：`game.test`、`rig.test` 38,262、`browser-smoke` 44/44、`actions-smoke` 46/46；`view-audit`/`port-audit`/`handover-shot` 无 console error，50 张实拍。
+
+---
+
+## 2026-12-23 上午第十一轮 · GitHub 同类玩法/流程对照与竖切跑通自查（v1.8）
+
+**本次任务**：用户要求「查看 GitHub 上同类型游戏玩法以及流程，先自己跑通一遍查看是否有 bug 或者未完善的地方，再根据 GitHub 针对性修缮」。本轮：用 CDP 真实点击完整跑通标题 → 8 拍 8 工位 → 结算 → 再跑 → 图鉴 → 回标题，逐步记录状态/console；再对照 5 个 GitHub 同类仓库的玩法闭环做针对性修缮。
+
+### 参考核对（实际读取仓库 README / 结构）
+
+| 仓库 | 玩法与流程要点 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `andersnygaard/Ship-Happens`（TS + Three.js + Vite，Ports of Call 1986 复刻） | How to Play 7 步：建公司 → 买船 → 接租船合同 → 装货航行 → 靠港操纵小游戏 → 办公室管财务 → 扩船队；`Simulation Time` 周/年推进、`Travel Events` 海上随机遭遇、`Save/Load System` localStorage、`Tutorial & Help System`（`H` 键）、`Statistics & Leaderboard`、`News Ticker`、`Game Over` 条件 | **采用**：显式引导/帮助入口、存档续玩、随完成船期推进的时间刻度；**拒绝**：随机事件/经济系统与胜负条件——P0 是固定 8 拍竖切，加入随机会破坏 46 项确定性手势回归 |
+| `playdeezgames/seafarers-of-splorr`（Odin/wasm，SPLORR!! Classic 移植） | 13 phase 计划与 vault 设计决策；`game/` 纯规则 + `save.odin` 版本化存档，浏览器每动作存档；教程逐段带第一段航程（市场/口粮/送货/帆/海盗/倾船/海图）；四种航程长度各有最佳分；`?seed=N` 生成可重复世界且不加载/覆盖存档；季节风、风暴、污底、鼠患、8 技能船员学校 | **采用**：版本化快照 + 纯规则/浏览器分层、教程式引导、`seed` 可复现 QA 思路（本项目无随机源，暂不引参）；**拒绝**：多系统长线经营（超出竖切） |
+| `OrtheSnowJames/voyage`（LÖVE2D/Lua + love.js） | 循环 Fish → Upgrade → Fight → Expand；`Jonas's Journal` 每日里程碑 + 短记 + 统计（鱼/币/船员/敌人/步数），醒来自动翻到刚结束的一天；船员饥饿随时间衰减、归零死亡；风暴约 1/10 且越远越频繁、夜间 9 点生成；`persistent.lua` 防篡改持久状态 | **采用**：「每日/每航次小结」由结算日志卡 + 8 条动作清单承担（已有，不重复造）；**拒绝**：hunger/死亡/随机风暴——与本项目「软重来、不死亡不清零」的验收口径冲突 |
+| `cprieststephens/cruise-ships-gui`（JS/HTML/CSS + Jest） | Add 港口 → `Set Sail!` 离港 → 当前港/下一港信息随船更新；航行中禁用 Add 与 Set Sail 按钮 | **采用**：状态相关按钮禁用（本项目 `btnSkip` 在警报/结算时禁用已实现）；**拒绝**：把状态推进做成纯文字按钮流——本项目核心是 3D 工位亲手动作 |
+| `mblode/tiller` / `heldeneye/storm-passage` / `seahoy.com` 索引（含 `storm-devs/storm-engine`） | `docs/sailing-spec.md` 先写规范再实现，`no-go` 半角/速度极曲线逐课教学；Storm Passage 用 WebGL2 + WASD/移动虚拟摇杆并支持 `E` 稀有遭遇切换；SeaHoy 聚合开源航海项目清单 | **借鉴**：规范先行与快捷键/设置可见性；不引入真实帆船物理或 3D 自由航行（P0 镜头与工位是标定好的展示角度） |
+
+### 自查结果（`.work/playthrough-audit.mjs`，8 拍逐帧快照）
+
+- 8 拍的 `beatIndex / scene / crewBeat / view / hudTime / alertStep / alertTitle / skip 状态 / stats / assessment` 全链路一致，结算 `assessment 6 / salary 7280 / goodCount 8`、日志卡导出、再跑一局复位均正常，无 console error；`menu-probe` 确认菜单/帮助类按钮稳定态可点（走查脚本首版的瞬时 `covered element` 属点击节奏误报，加等待重试后消除）。
+- **真实瑕疵**：`refreshActionUI` 用 `info.progress` 画进度条，当引擎已完成但内部手势计数未跟上时会出现「✓ 动作到位」横幅与 `0%` 进度条并存；`startRun()` 只隐藏 DOM 未清文本，重开一局后隐藏层仍带着上一拍的 `alertStep/wsTitle/toast`。
+- **结算页遮挡**：走查截图发现 `#crewLabels`（z-index 7 的屏幕空间头顶名牌）会浮在结算卡「返回标题」按钮上；根因是 `updateCrewLabels` 的隐藏条件只看 mode/workOpen/photo，结算时仍按 play 处理。
+- **流程未完善**（与 GitHub 对照）：无引导/帮助说明；无存档，刷新即丢整局；`航次 23/90 天 · 合同倒计时 67 天` 永远静止，跑完船期只有标题计数变化。
+
+### 本轮决定（v1.8）
+
+- **帮助闭环**：新增 opt-in `#howto`（4 步值班循环 + 快捷键 + 软重来说明），入口为标题「怎么玩」链接、暂停菜单「操作帮助」、`H` 键，`Esc` 优先关闭；**不自动弹出**，避免遮挡首次点击与自动化手势链路；帮助打开时暂停节拍时钟（并入 `updatePlay` 的 `sheetOpen` 判定）。
+- **断点续玩**：`GameSession.serialize()` / `GameSession.restore(snap)` 版本化快照（`v:1`），只存纯规则状态；`main.js` 用 `paochuan90.save.v1` 在开局/收工/下班/切后台/`openTitle` 写检查点，结算经 `recordRun()` 清除。快照若停在动作进行中，恢复时**重放该警报开头**（不给免费完成、8 项动作仍需亲手做）。标题页 `#btnStart` 变「继续值班 · 第 NN / 08 班」，另给「重开一条船期（放弃断点）」，刷新/回标题不丢进度。`game.test.mjs` 增加快照/恢复/损坏快照拒绝/天数推进单测。
+- **合同时钟推进**：`GameSession({ dayOffset })` 由已完成船期数驱动，`hudContract`、标题 chip（`已跑 n 条船期 · 第 X 天`）、结算 `summary.day/daysRemaining`、日志卡天数一致；首局仍为 23/90 与倒计时 67，既有断言不变。
+- **防御性修复**：完成态进度条钉 100%；`startRun()` 清隐藏层文本与 toast 定时器；`updateCrewLabels` 在有结算/菜单/职责板/帮助任一全屏 overlay 时隐藏名牌层，遮罩层级与 GitHub 同类的 modal 规范一致。
+- **明确拒绝**：随机事件/风暴概率、船员死亡与硬重来、包围盒自动构图、改投影矩阵做 HUD 避让（后两项见第十轮）；保持 8 拍固定剧本与确定性回归。

@@ -252,6 +252,48 @@ assert.ok(NPC_ROLES.every((id) => ['working', 'onWatch'].includes(CREW_SCHEDULE.
 assert.equal(CREW_SCHEDULE.port.captain.station, 'horn');
 assert.equal(CREW_SCHEDULE.port.chiefEngineer.station, 'horn');
 
+// v1.8: versioned checkpoint + restore (browser persistence lives in main.js).
+{
+  const s = new GameSession({ dayOffset: 3 });
+  s.tick(2); s.skip(); s.resolveTask('good'); s.skip();
+  const snap = JSON.parse(JSON.stringify(s.serialize()));
+  assert.equal(snap.v, 1);
+  assert.equal(snap.dayOffset, 3);
+  assert.equal(snap.actions.length, 1);
+  const r = GameSession.restore(snap);
+  assert.ok(r, 'valid snapshot restores');
+  assert.equal(r.beatIndex, s.beatIndex);
+  assert.equal(r.assessment, s.assessment);
+  assert.deepEqual(r.stats, s.stats);
+  assert.deepEqual(r.actions, s.actions);
+  assert.equal(r.dayOffset, 3);
+  assert.equal(r.finished, false);
+  // A snapshot taken mid-alert must replay the alert from its start, never
+  // grant a free completion: the action still has to be done with the hands.
+  const mid = new GameSession();
+  mid.skip();
+  const midSnap = JSON.parse(JSON.stringify(mid.serialize()));
+  assert.equal(midSnap.taskActive, true);
+  const midR = GameSession.restore(midSnap);
+  assert.equal(midR.taskActive, false);
+  assert.equal(midR.taskShown, false);
+  assert.equal(midR.actions.length, 0);
+  assert.ok(midR.beatElapsed < midR.beat.alertAt, 'restored alert starts before its trigger');
+  // Corrupt / foreign snapshots are rejected, never crash the title screen.
+  assert.equal(GameSession.restore(null), null);
+  assert.equal(GameSession.restore({ v: 99 }), null);
+  assert.equal(GameSession.restore({ v: 1, beatIndex: 99 }), null);
+  assert.equal(GameSession.restore({ v: 1, beatIndex: 1, actions: [{ taskId: 'not_a_task' }] }).actions.length, 0);
+  // The 90-day contract clock advances by completed voyages, not by ticks.
+  const late = new GameSession({ dayOffset: 5 });
+  let guard = 0;
+  while (!late.finished && guard++ < 4000) {
+    if (late.taskActive) { late.resolveTask('good'); late.skip(); } else late.tick(0.2);
+  }
+  assert.equal(late.summary.day, 28);
+  assert.equal(late.summary.daysRemaining, 62);
+}
+
 console.log('game tests passed:', {
   beats: BEATS.length, tasks: Object.keys(TASKS).length,
   gestureEngines: 5,

@@ -1,9 +1,22 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚 — 2026-12-23 凌晨（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v1.7（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区 + 玩法/HTML 一致性复核 + 30 件细节道具与摆放修正）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
+范围：`demo/` 静态 H5 原型 **v1.8（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区 + 玩法/HTML 一致性复核 + 30 件细节道具与摆放修正 + GitHub 同类流程对照/引导/断点续玩/合同时钟）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
 
-## v1.7 验收（2026-12-23 07:52，最新）
+## v1.8 验收（2026-12-23 上午，最新）
+
+范围：用户要求「查看 GitHub 上同类型游戏玩法以及流程，先自己跑通一遍查看是否有 bug 或者未完善的地方，再根据 GitHub 针对性修缮」。本轮**不改八拍规则、八项动作、职责链、CREW_SCHEDULE 数值与骨骼，不新增 OBJ**（仍 319 件 / 297,942 tris / 11,551,961 B），只做完整流程走查 + 对照修缮 + 防御性修复。
+
+- **跑通自查**：`.work/playthrough-audit.mjs` 用真实 UI 点击逐拍快照 8 拍，核对 `beatIndex/scene/crewBeat/view/hudTime/alertStep/alertTitle/skip 状态/stats/assessment`，结算 `assessment 6 / salary 7280 / goodCount 8` 与日志卡导出、再跑一局复位均正常，无 console error。GitHub 对照见 `docs/RESEARCH_LOG.md` 第十一轮（5 个仓库）。
+- **修掉的瑕疵**：`refreshActionUI` 完成态进度条钉 100%（原可能「✓ 动作到位」横幅与 0% 并存）；`startRun` 清隐藏层文本与 toast 定时器；`updateCrewLabels` 在结算/菜单/职责板/帮助任一全屏 overlay 时隐藏名牌层（原 `#crewLabels` z-index 7 会浮在结算「返回标题」按钮上）。
+- **流程闭环**：opt-in `#howto`（标题链接 / 菜单「操作帮助」 / `H` 键 / `Esc` 优先关闭 / 打开时暂停节拍）；`GameSession.serialize()/restore()` 版本化 `v:1` 快照 + `paochuan90.save.v1` 断点续玩（刷新后「继续值班 · 第 NN / 08 班」，另有「重开一条船期（放弃断点）」；动作中途快照重放警报开头，不给免费完成）；`dayOffset` 由完成船期数推进 90 天合同时钟（首局 23/90、第二局 24/90 与倒计时 66，HUD/标题 chip/结算 summary 一致）。
+- **测试实测**：`game.test.mjs`（新增快照/恢复/损坏快照拒绝/天数推进单测）通过；`rig.test.mjs` 38,262；`browser-smoke.mjs` **44/44**；`actions-smoke.mjs` **46/46**；`.work/flow-audit.mjs` **26/26**（含刷新恢复、帮助暂停时钟、完成态 100%、菜单帮助、返回标题与放弃断点），无 console error。
+- **实拍**：新增 `p0-flow-howto`、`p0-title-resume`、`p0-flow-settlement`，重拍 `p0-title`（1266×585 JPEG，quality 88）；`docs/assets/demo/` 现共 **53 张实拍**。
+
+---
+
+## v1.7 验收（2026-12-23 07:52，历史；数值已被 v1.8 覆盖）
+
 
 范围：用户要求「检查玩法和 html 是否一致，然后继续推进和优化细节和道具摆放」。本轮不动八拍规则、八项动作、职责链、CREW_SCHEDULE 数值与骨骼，只做一致性复核、细节资产扩充与摆放/构图修正。
 
@@ -18,7 +31,7 @@
 
 ---
 
-## v1.6 验收（2026-12-23 07:15，历史；数值已被 v1.7 覆盖）
+## v1.6 验收（2026-12-23 07:15，历史；数值已被 v1.7/v1.8 覆盖）
 
 范围：`demo/` 静态 H5 原型 **v1.6**（手机横屏 + 真实手势 + 8 个 3D 工位 + 八拍工作作息 + 头顶名牌 + 零资源 WebAudio + 平滑法线 + 整船/港区 3D 外景） · 8 节拍 / 8 项工作 / 单机（联机未实现） · 未打包到 TapTap。下方 v0.x–v1.6 各节保留为历史验收记录。
 

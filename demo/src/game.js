@@ -323,7 +323,10 @@ const clamp = (v, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 export class GameSession {
-  constructor() {
+  // dayOffset advances the 90-day contract clock after each completed voyage
+  // (main.js feeds the persisted run count). Pure rules stay deterministic.
+  constructor({ dayOffset = 0 } = {}) {
+    this.dayOffset = clamp(Math.round(dayOffset || 0), 0, VOYAGE_META.daysRemaining);
     this.stats = { ...INITIAL_STATS };
     this.peaks = { fatigue: this.stats.fatigue, seasick: this.stats.seasick, sanityMin: this.stats.sanity };
     this.hidden = { hull: 76, temp: 72, alert: 1, rating: 0 };
@@ -424,6 +427,70 @@ export class GameSession {
     return this.lastOutcome;
   }
 
+  // v1.8 checkpoint: a compact, versioned snapshot of the pure rules state.
+  // localStorage persistence itself lives in main.js (DOM/browser side).
+  serialize() {
+    return {
+      v: 1,
+      dayOffset: this.dayOffset,
+      stats: { ...this.stats },
+      peaks: { ...this.peaks },
+      hidden: { ...this.hidden },
+      assessment: this.assessment,
+      beatIndex: this.beatIndex,
+      beatElapsed: this.beatElapsed,
+      taskShown: this.taskShown,
+      taskActive: this.taskActive,
+      taskResolved: this.taskResolved,
+      finished: this.finished,
+      actions: clone(this.actions),
+      broadcast: this.broadcast,
+      summary: this.summary ? clone(this.summary) : null,
+    };
+  }
+
+  static restore(snap) {
+    if (!snap || snap.v !== 1) return null;
+    const s = new GameSession({ dayOffset: snap.dayOffset });
+    if (!Number.isInteger(snap.beatIndex) || snap.beatIndex < 0 || snap.beatIndex >= s.beats.length) return null;
+    s.beatIndex = snap.beatIndex;
+    s.beatElapsed = clamp(Number(snap.beatElapsed) || 0, 0, s.beat.duration * 2);
+    for (const k of ['fatigue', 'seasick', 'sanity']) {
+      const v = Number(snap.stats?.[k]);
+      if (Number.isFinite(v)) s.stats[k] = clamp(v);
+    }
+    for (const k of ['fatigue', 'seasick', 'sanityMin']) {
+      const v = Number(snap.peaks?.[k]);
+      if (Number.isFinite(v)) s.peaks[k] = clamp(v);
+    }
+    for (const k of Object.keys(s.hidden)) {
+      const v = Number(snap.hidden?.[k]);
+      if (Number.isFinite(v)) s.hidden[k] = clamp(v, -5, 130);
+    }
+    const a = Number(snap.assessment);
+    s.assessment = Number.isFinite(a) ? clamp(a, 0, 8) : 0;
+    s.actions = Array.isArray(snap.actions)
+      ? snap.actions.filter((x) => x && TASKS[x.taskId]).map((x) => clone(x))
+      : [];
+    s.taskShown = !!snap.taskShown;
+    s.taskActive = !!snap.taskActive;
+    s.taskResolved = !!snap.taskResolved;
+    s.finished = !!snap.finished;
+    s.summary = snap.summary ? clone(snap.summary) : null;
+    s.broadcast = typeof snap.broadcast === 'string' ? snap.broadcast : s.beat.intro;
+    s.lastOutcome = null;
+    // A hands-on action cannot be serialized mid-gesture: restart the alert
+    // from its beginning so the restored player physically completes it again.
+    if (s.taskActive) {
+      s.taskActive = false;
+      s.taskShown = false;
+      s.taskResolved = false;
+      s.beatElapsed = Math.min(s.beatElapsed, Math.max(0, s.beat.alertAt - 0.01));
+      s.broadcast = s.beat.intro;
+    }
+    return s;
+  }
+
   _finishBeat() {
     if (this.beatIndex >= this.beats.length - 1) {
       this._finalize();
@@ -443,9 +510,9 @@ export class GameSession {
     const goodCount = this.actions.filter((a) => a.good).length;
     this.summary = {
       seed: VOYAGE_META.seed,
-      day: VOYAGE_META.day,
+      day: VOYAGE_META.day + this.dayOffset,
       totalDays: VOYAGE_META.totalDays,
-      daysRemaining: VOYAGE_META.daysRemaining,
+      daysRemaining: VOYAGE_META.daysRemaining - this.dayOffset,
       lostContactDays: VOYAGE_META.lostContactDays,
       fatiguePeak: Math.round(this.peaks.fatigue),
       seasickPeak: Math.round(this.peaks.seasick),

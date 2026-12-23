@@ -709,3 +709,29 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
   .ws-coach { max-height: 300px; overflow-y: auto; }
   #actionCanvas { width: 100%; height: auto; max-height: 100%; }
 }
+
+/* ---------- v1.8 flow: help overlay, resume affordances ---------- */
+/* The ghost button is designed for the cream sheet card; on the dark title
+   backdrop it needs its own light treatment to stay readable. */
+#btnNewRun { color: #f6e6c8; border-color: rgba(255, 241, 210, .38); background: rgba(9, 34, 46, .38); font-size: 10.5px; padding: 6px 10px; min-height: 30px; border-radius: 12px; }
+.link-btn { pointer-events: auto; background: none; border: 0; padding: 0; color: #ffe2a8; font: inherit; font-weight: 900; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.link-btn:active { color: #fff; }
+.sheet-foot { display: grid; grid-template-columns: .85fr 1.15fr; gap: 8px; }
+.sheet-foot .btn { width: 100%; font-size: 12.5px; padding: 10px 8px; }
+.howto { position: absolute; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+.howto-shade { position: absolute; inset: 0; background: rgba(3, 19, 27, .74); backdrop-filter: blur(5px); }
+.howto-card { position: relative; width: min(600px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: auto; background: var(--paper); border: 2px solid #fff; border-radius: 22px; padding: 12px 16px 14px; box-shadow: 0 12px 0 rgba(3, 19, 27, .24), 0 20px 50px rgba(0, 0, 0, .4); animation: card-rise .22s ease both; }
+.howto-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.howto-kicker { font-size: 9.5px; font-weight: 900; letter-spacing: .5px; color: #c76a2b; }
+.howto-head h2 { margin: 3px 0 8px; font-size: 19px; }
+.howto-steps { display: grid; gap: 5px; margin: 0 0 8px; padding-left: 18px; font-size: 12px; line-height: 1.5; color: #2c4a52; }
+.howto-steps b { color: #173b4b; }
+.howto-note { margin: 0 0 8px; padding: 7px 10px; border-radius: 12px; background: #ffedd1; color: #8a4a20; font-size: 10.5px; line-height: 1.5; font-weight: 700; }
+.howto-keys { display: flex; flex-wrap: wrap; gap: 6px; }
+.howto-keys span { background: #dcefe8; color: #1d5d55; border-radius: 99px; padding: 4px 9px; font-size: 10px; font-weight: 800; }
+@media (orientation: landscape) {
+  .howto-card { width: min(640px, 74vw); padding: 10px 14px 12px; }
+  .howto-head h2 { font-size: 17px; margin-bottom: 6px; }
+  .howto-steps { font-size: 11.5px; gap: 3px; }
+  .howto-note { font-size: 10px; margin-bottom: 6px; }
+}

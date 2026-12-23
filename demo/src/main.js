@@ -92,7 +92,12 @@ function updateWorkCrewLabels() {
 // appended to Stage.getCrewLabelData() with { roleId, name, nx, ny, visible }.
 function updateCrewLabels() {
   const layer = $('crewLabels'); if (!layer) return;
-  const hide = state.mode !== 'play' || state.workOpen || state.cameraMode === 'photo' || !state.stage?.getCrewLabelData;
+  // Screen-space crew tags belong to the live 3D view: hide them behind any
+  // full-screen overlay (settlement, menu, duty board, help), otherwise the
+  // z-index:7 tag layer floats on top of the settlement card's buttons.
+  const overlayOpen = ['menuSheet', 'roleBoard', 'howto', 'settlement']
+    .some((id) => !$(id).classList.contains('hidden'));
+  const hide = state.mode !== 'play' || state.workOpen || overlayOpen || state.cameraMode === 'photo' || !state.stage?.getCrewLabelData;
   layer.classList.toggle('hidden', hide);
   if (hide) return;
   const rect = layer.getBoundingClientRect();
@@ -273,6 +278,7 @@ async function enterLandscapeFullscreen() {
 // Navigation
 // ---------------------------------------------------------------------------
 function openTitle() {
+  saveCheckpoint();
   state.mode = 'title';
   state.session = null;
   state.workOpen = false;
@@ -295,6 +301,7 @@ function openTitle() {
   $('roleBoard').classList.add('hidden');
   $('thirdControls').classList.add('hidden');
   $('hud').classList.remove('photo');
+  $('howto').classList.add('hidden');
   showOnly(['titleScreen']);
   state.stage.setCrewBeat(null);
   state.stage.setView('title');
@@ -302,8 +309,8 @@ function openTitle() {
   refreshRunCount();
 }
 
-function startRun() {
-  state.session = new GameSession();
+function startRun(opts = {}) {
+  state.session = opts.session || new GameSession({ dayOffset: completedRuns() });
   state.mode = 'play';
   state.cameraMode = 'first';
   state.lastBeat = -1;
@@ -326,31 +333,91 @@ function startRun() {
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   $('roleBoard').classList.add('hidden');
+  $('howto').classList.add('hidden');
+  // A fresh run must not inherit hidden text from the previous voyage.
+  clearTimeout(toastTimer);
+  $('outcomeToast').textContent = '';
+  $('alertStep').textContent = '';
+  $('wsTitle').textContent = '';
+  $('wsPercent').textContent = '0%';
+  $('wsDoneBanner').textContent = '';
   state.audio?.setDuck(false);
   state.audio?.setAmbient(true);
   state.audio?.sfx('ui');
   showOnly(['hud']);
   applyScene();
   updateHud();
+  writeSave();
 }
 
-function refreshRunCount() {
-  // P0 keeps a tiny local counter to make repeated run intent visible to the
-  // player and to the test harness (no telemetry, no server).
+// v1.8 flow closure (GitHub peers: SPLORR saves after every action,
+// Ship-Happens save/load, Voyage persistent state): a versioned checkpoint of
+// the pure GameSession + a local completed-voyage counter that advances the
+// 90-day contract clock. No telemetry, no server.
+const RUNS_KEY = 'paochuan90.runs.v1';
+const SAVE_KEY = 'paochuan90.save.v1';
+const TITLE_VERSION = 'P0 v1.8';
+
+function completedRuns() {
   try {
-    const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
-    if (Number.isFinite(n) && n > 0) {
-      const chip = document.querySelector('.title-meta span:last-child');
-      if (chip) chip.textContent = `已跑 ${n} 条船期 · P0 v1.7`;
-    }
+    const n = parseInt(localStorage.getItem(RUNS_KEY) || '0', 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch { return 0; }
+}
+
+function readSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const snap = JSON.parse(raw);
+    return snap && !snap.finished && GameSession.restore(snap) ? snap : null;
+  } catch { return null; }
+}
+
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* unavailable */ } }
+
+function writeSave() {
+  try {
+    const s = state.session;
+    if (!s || s.finished) { clearSave(); return; }
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s.serialize()));
   } catch { /* localStorage may be unavailable */ }
 }
 
+function saveCheckpoint() {
+  if (state.mode === 'play' && state.session && !state.session.finished) writeSave();
+}
+
+function refreshRunCount() {
+  const n = completedRuns();
+  const chip = document.querySelector('.title-meta span:last-child');
+  if (chip) chip.textContent = n > 0
+    ? `已跑 ${n} 条船期 · 第 ${VOYAGE_META.day + n} 天 · ${TITLE_VERSION}`
+    : TITLE_VERSION;
+  updateTitleSaveUI();
+}
+
+function updateTitleSaveUI() {
+  const save = readSave();
+  const start = $('btnStart'), again = $('btnNewRun');
+  if (!start || !again) return;
+  again.classList.toggle('hidden', !save);
+  start.innerHTML = save
+    ? `<span>⚓</span> 继续值班 · 第 ${String((save.beatIndex || 0) + 1).padStart(2, '0')} / 08 班`
+    : '<span>⚓</span> 开始值班';
+  start.title = save ? '从上次离开的班次与状态继续（动作需重新亲手完成）' : '';
+}
+
 function recordRun() {
-  try {
-    const n = parseInt(localStorage.getItem('paochuan90.runs.v1') || '0', 10);
-    localStorage.setItem('paochuan90.runs.v1', String((Number.isFinite(n) ? n : 0) + 1));
-  } catch { /* ignore */ }
+  try { localStorage.setItem(RUNS_KEY, String(completedRuns() + 1)); } catch { /* ignore */ }
+  clearSave();
+}
+
+function resumeRun() {
+  const snap = readSave();
+  const restored = snap ? GameSession.restore(snap) : null;
+  if (!restored) { clearSave(); startRun(); return; }
+  startRun({ session: restored, resumed: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -394,7 +461,8 @@ function updateHud() {
   if (!session) return;
   const s = session.stats;
   $('hudTime').textContent = session.timeLabel;
-  $('hudContract').textContent = `航次 ${VOYAGE_META.day}/${VOYAGE_META.totalDays} 天 · 合同倒计时 ${VOYAGE_META.daysRemaining} 天`;
+  const contractDay = VOYAGE_META.day + session.dayOffset;
+  $('hudContract').textContent = `航次 ${contractDay}/${VOYAGE_META.totalDays} 天 · 合同倒计时 ${VOYAGE_META.daysRemaining - session.dayOffset} 天`;
   $('broadcastText').textContent = session.broadcast;
   $('beatProgress').style.width = `${Math.round(session.progress * 100)}%`;
   const map = [['fatigue', 'statFatigue', 'barFatigue'], ['seasick', 'statSeasick', 'barSeasick'], ['sanity', 'statSanity', 'barSanity']];
@@ -556,7 +624,9 @@ function refreshActionUI(force = false) {
   if (!state.workOpen || !engine?.task) return;
   const info = engine.coach();
   const task = engine.task;
-  const pct = Math.round(info.progress * 100);
+  // Completion is authoritative: a finished action always shows 100%, even if
+  // an engine's internal gesture counters lag behind its completed flag.
+  const pct = state.actionDone ? 100 : Math.round(info.progress * 100);
   const key = `${task.id}|${pct}|${info.step}|${info.hint}|${info.done}|${info.quality}|${info.stage}|${state.actionDone}`;
   if (!force && key === state._coachKey) return;
   state._coachKey = key;
@@ -611,6 +681,7 @@ function finishTask() {
   $('alertRail').classList.add('hidden');
   applyScene();
   updateHud();
+  saveCheckpoint();
   showToast(`<b>${outcome.good ? '动作到位' : '动作完成'} · ${outcome.title}</b><br>${outcome.broadcast}`, 4800);
 }
 
@@ -631,6 +702,7 @@ function skipBeat() {
   if (!state.session || state.mode !== 'play' || state.workOpen) return;
   state.session.skip();
   updateHud();
+  saveCheckpoint();
 }
 
 // ---------------------------------------------------------------------------
@@ -655,6 +727,16 @@ function openSheet() {
   releaseAllInputs();
 }
 function closeSheet() { $('menuSheet').classList.add('hidden'); }
+
+// v1.8 short guided checklist. Opt-in only (title link, menu entry, H key):
+// it never auto-pops, so the landing flow and automated gesture runs are intact.
+function openHowto() {
+  closeSheet();
+  $('howto').classList.remove('hidden');
+  releaseAllInputs();
+  state.audio?.sfx('ui');
+}
+function closeHowto() { $('howto').classList.add('hidden'); }
 
 function openRoleBoard() {
   if (state.workOpen || state.mode !== 'play') return;
@@ -908,6 +990,7 @@ function openGallery(returnTo = 'title') {
   state.audio?.setDuck(false);
   $('wsDoneBanner').classList.add('hidden');
   $('roleBoard').classList.add('hidden');
+  $('howto').classList.add('hidden');
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   $('thirdControls').classList.add('hidden');
@@ -997,7 +1080,12 @@ function releaseAllInputs() {
 }
 
 function bindUI() {
-  $('btnStart').addEventListener('click', startRun);
+  $('btnStart').addEventListener('click', () => { if (readSave()) resumeRun(); else startRun(); });
+  $('btnNewRun').addEventListener('click', () => { clearSave(); startRun(); });
+  $('btnHowto').addEventListener('click', openHowto);
+  $('btnMenuHowto').addEventListener('click', openHowto);
+  $('btnHowtoClose').addEventListener('click', closeHowto);
+  document.querySelectorAll('[data-close-howto]').forEach((el) => el.addEventListener('click', closeHowto));
   $('btnGallery').addEventListener('click', () => openGallery('title'));
   $('btnGalleryBack').addEventListener('click', galleryBack);
   $('btnSkip').addEventListener('click', skipBeat);
@@ -1060,10 +1148,16 @@ function bindUI() {
       if (e.code === 'ArrowDown' || e.code === 'KeyS') { state.player.keys.down = true; e.preventDefault(); }
     }
     if (e.code === 'KeyC' && state.mode === 'play') cycleCamera();
-    if (e.code === 'Escape' && state.mode === 'play') {
-      if (state.workOpen) closeWorkstationToBridge();
-      else if (!$('roleBoard').classList.contains('hidden')) closeRoleBoard();
-      else if ($('menuSheet').classList.contains('hidden')) openSheet(); else closeSheet();
+    if (e.code === 'KeyH' && !state.workOpen) {
+      if ($('howto').classList.contains('hidden')) openHowto(); else closeHowto();
+    }
+    if (e.code === 'Escape') {
+      if (!$('howto').classList.contains('hidden')) { closeHowto(); return; }
+      if (state.mode === 'play') {
+        if (state.workOpen) closeWorkstationToBridge();
+        else if (!$('roleBoard').classList.contains('hidden')) closeRoleBoard();
+        else if ($('menuSheet').classList.contains('hidden')) openSheet(); else closeSheet();
+      }
     }
   });
   window.addEventListener('keyup', (e) => {
@@ -1075,6 +1169,7 @@ function bindUI() {
     state.lastTime = performance.now() / 1000;
     if (document.hidden) {
       releaseAllInputs();
+      saveCheckpoint();
     } else if (state.mode === 'play' && state.session && !state.session.finished && !state.workOpen && $('roleBoard').classList.contains('hidden')) {
       // Returning from background never fast-forwards the shift: pause behind the menu sheet.
       openSheet();
@@ -1092,7 +1187,7 @@ function updatePlay(dt) {
     updateHud();
     return;
   }
-  const sheetOpen = !$('menuSheet').classList.contains('hidden') || !$('roleBoard').classList.contains('hidden');
+  const sheetOpen = !$('menuSheet').classList.contains('hidden') || !$('roleBoard').classList.contains('hidden') || !$('howto').classList.contains('hidden');
   if (sheetOpen) {
     state._liveParams = { pointerMoving: false, alert: session.hidden.alert, stageRigMode: undefined };
     return;
@@ -1215,9 +1310,10 @@ function frame(nowMs) {
 
 // Expose a small deterministic surface for browser smoke tests and the team.
 window.__poachuan = {
-  state, startRun, openTitle, openGallery, setGalleryTab, setGalleryRig, skipBeat,
+  state, startRun, resumeRun, openTitle, openGallery, setGalleryTab, setGalleryRig, skipBeat,
   cycleCamera, drawLogCard, releaseAllInputs, enterLandscapeFullscreen,
   openWorkstation, closeWorkstationToBridge, finishTask, openSheet, closeSheet,
+  openHowto, closeHowto, saveCheckpoint, clearSave, readSave,
   TASKS, RIG, LIMITS,
 };
 

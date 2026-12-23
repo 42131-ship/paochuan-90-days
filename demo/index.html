@@ -42,13 +42,14 @@
             <span class="ref-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           </div>
           <button id="btnStart" class="btn btn-primary btn-big" type="button"><span>⚓</span> 开始值班</button>
+          <button id="btnNewRun" class="btn btn-ghost hidden" type="button">↻ 重开一条船期（放弃断点）</button>
           <div class="title-row">
             <button id="btnGallery" class="btn btn-cream" type="button">美术与动作验收</button>
             <span class="title-chip">全部模型 · Sculta Rattle</span>
           </div>
           <div class="title-meta">
-            <span>手机横屏 H5 · 可离线部署</span>
-            <span>P0 v1.7</span>
+            <span>手机横屏 H5 · 可离线部署 · <button id="btnHowto" class="link-btn" type="button">怎么玩</button></span>
+            <span>P0 v1.8</span>
           </div>
         </div>
       </section>
@@ -207,7 +208,34 @@
             <button id="btnMenuRoles" class="btn btn-cream" type="button">📋 查看岗位职责板</button>
             <button id="btnPauseTitle" class="btn btn-ghost" type="button">返回标题</button>
           </div>
-          <button class="btn btn-primary" data-close-sheet="menu" type="button">继续值班</button>
+          <div class="sheet-foot">
+            <button id="btnMenuHowto" class="btn btn-ghost" type="button">❔ 操作帮助</button>
+            <button class="btn btn-primary" data-close-sheet="menu" type="button">继续值班</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- v1.8 how-to-play: a short guided loop checklist (GitHub peers:
+           Seafarers of SPLORR tutorial / Ship-Happens Help(H)). Never auto-pops
+           so the landing flow and automated gesture runs stay untouched. -->
+      <section id="howto" class="howto hidden" role="dialog" aria-modal="true" aria-label="值班操作说明">
+        <div class="howto-shade" data-close-howto></div>
+        <div class="howto-card">
+          <div class="howto-head">
+            <div>
+              <div class="howto-kicker">HOW TO PLAY · 一个航次 8 班</div>
+              <h2>值班怎么玩</h2>
+            </div>
+            <button id="btnHowtoClose" class="btn btn-cream btn-small" type="button">✕ 关闭</button>
+          </div>
+          <ol class="howto-steps">
+            <li><b>① 等警报</b>：右上角出现现场警报，点「快进至警报」可提前触发。</li>
+            <li><b>② 点开工</b>：进入 Sculta 3D 岗位工位，读教练栏两步提示与派工链。</li>
+            <li><b>③ 亲手做</b>：按、拖、转真实手势完成动作，进度到 100% 才能收工。</li>
+            <li><b>④ 下班领结果</b>：验收播报写入状态与考核，再点「下班 · 下一班」。</li>
+          </ol>
+          <p class="howto-note">8 班走完出航海日志卡与汇款结算；未达标是软重来，不死亡不清零。刷新或中途离开会从断点继续，8 项动作都必须在工位上亲手完成。</p>
+          <div class="howto-keys"><span>Esc 菜单</span><span>H 帮助</span><span>C 镜头</span><span>▲▼ 第三人称走动</span></div>
         </div>
       </section>
 
