@@ -80,6 +80,7 @@ function updateWorkCrewLabels() {
     seen.add(d.roleId);
     if (!d.visible) { el.classList.add('hidden'); continue; }
     el.classList.remove('hidden');
+    el.style.opacity = (d.fade ?? 1).toFixed(2);
     const roleEl = el.querySelector('.crew-role'); if (roleEl) roleEl.textContent = d.tag;
     el.style.left = `${(cr.left - lr.left + d.nx * cr.width).toFixed(1)}px`;
     el.style.top = `${(cr.top - lr.top + d.ny * cr.height).toFixed(1)}px`;
@@ -108,6 +109,7 @@ function updateCrewLabels() {
     seen.add(d.roleId);
     if (!d.visible) { el.classList.add('hidden'); continue; }
     el.classList.remove('hidden');
+    el.style.opacity = (d.fade ?? 1).toFixed(2);
     el.style.left = `${(d.nx * rect.width).toFixed(1)}px`;
     el.style.top = `${(d.ny * rect.height).toFixed(1)}px`;
   }
@@ -358,7 +360,7 @@ function startRun(opts = {}) {
 // 90-day contract clock. No telemetry, no server.
 const RUNS_KEY = 'paochuan90.runs.v1';
 const SAVE_KEY = 'paochuan90.save.v1';
-const TITLE_VERSION = 'P0 v1.9';
+const TITLE_VERSION = 'P0 v1.10';
 
 function completedRuns() {
   try {

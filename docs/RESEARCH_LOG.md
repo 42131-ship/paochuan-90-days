@@ -536,3 +536,23 @@
 - **模式选择界面**：标题 `#btnModes`「选择游戏模式」+ `#modeSelect` 三卡（生涯可进入 P0 垂直切片；联机/无限禁用并写明所需条件）；`M` 键开关、`Esc` 优先关闭；并入 `updateCrewLabels` 的 overlay 名单与 `updatePlay` 的 `sheetOpen` 判定；`openTitle`/`startRun` 清理层；`btnStart` 保留为默认生涯入口，确保 44/46/26 项既有回归链路不变。
 - **完全体规格**：新建 [`docs/GAME_MODES.md`](GAME_MODES.md)，定义界面结构、生涯成长链、联机同步三字段（证书/资历/金钱）与冲突规则、无限匹配键 `voyageId + shipType + shipAgeBand`（散货/集装箱/油轮/杂货/滚装；0–5/5–10/10–15/15+ 年）、统一实习起步与人数不足补 NPC 规则。
 - **明确拒绝**：随机事件/风暴概率、船员死亡硬重来、真实帆船物理与经济系统（延续第十一轮）；也不做假同步/假匹配按钮。
+
+## 2026-12-24 上午第十三轮 · NPC 岗位微动作与换拍入场过渡的开源对照（v1.10）
+
+**本次任务**：推进 HANDOFF §9 下一项「NPC 岗位微动作与跨拍进场过渡」——七工位与驾驶台/走廊的现场船员不能像模特一样静止，换拍/进工位时要有「接岗」的过渡；同时保持刚性分段骨骼、公开关节限位与 319 件资产不变。按 AGENTS 约定先调研 GitHub 再动手。
+
+### 参考核对（实际读取文档/源码说明）
+
+| 仓库 / 来源 | 与本轮相关的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `mrdoob/three.js` `AnimationUtils.makeClipAdditive()` / `AdditiveAnimationBlendMode`（three.js 论坛 #46994、#77382、#14928） | 叠加动画必须把轨道值改为「相对参考帧基础姿态的偏移」，否则会与基础姿态互相覆盖；`makeClipAdditive` 只是把关键帧值减掉参考帧值，不是新姿态 | **采用**：新增 `rigMath.composePose(pose, additive)`——微动是 `pose + additive` 再钳制到限位，永不替换基础姿态；**拒绝**：引入 `AnimationMixer`/SkinnedMesh/GLTF 轨道重架构（P0 为刚性分段骨骼，319 件 OBJ 无蒙皮无动画数据） |
+| `img2threejs-showcase` `girl-character-3/idleAnimation.ts`（three.js 程序化 idle 示例） | 无骨架网格用**刚性枢轴**做摆动件（头/臂/马尾），不写顶点；「Everything is deterministic」——所有值都是 elapsed time 的函数，无 `Math.random()`，两次运行同帧一致；每帧写 `rest + offset` 而不是 `+=`，保证幂等 | **采用**：微动全部是 `actor` 时钟的纯函数 + 按角色哈希的相位，无随机数；`setAdditive` 每帧整体覆盖偏移并基于 `samplePose` 结果重算，幂等；**拒绝**：顶点位移/呼吸蒙皮（不改 OBJ 顶点，不引入软体变形） |
+| `suwubee/Spec2Scene` 等程序化动画项目（GitHub 检索） | 用正弦/平滑窗按时间片调度微动作（on/off duty），避免持续摆动像机械 | **采用**：`period/duty` 平滑窗（`smooth(sin(π·local/span))`）让 NPC 间歇看向/点头/俯身，`scan` 慢速左右扫视；**拒绝**：随机事件/随机抖动（延续红线） |
+
+### 本轮决定（v1.10）
+
+- **微动叠加而非替换**：`rigMath.js` 新增 `LIMITS.headYawMax = 0.30`（约 17°）与 `LIMITS.torsoYawMax = 0.10`（约 6°），新增 `composePose(pose, additive)` 只处理头/躯干的 X/Y/Z 并重新钳制到 `LIMITS`；`poseAngleBounds` 纳入 `headY/torsoY`；`idle/walk/carry` 基础姿态的 `headY/torsoY` 恒为 0，手脚通道不参与。`CharacterRig` 新增 `additive` + `setAdditive`，`applyPose` 写入三轴欧拉；`setMode('carry')` 快照与 `reset()` 行为保持。
+- **NPC 微动作与入场**：`crew.js` 新增 `MICRO_KINDS = ['none','look','scan','nod','attend']` 与 `CrewActor.setMicro/playEnter`；`update` 推进 `micro.clock`（`step` 上限 0.05s 帧率无关）、按角色哈希相位计算平滑窗；`playEnter()` 在 0.42s 内完成 `-0.24 rad` 转头回正并令 `micro.fade` 从 0→1；驾驶台/走廊/十名工位 NPC 按岗位配 `look/scan/nod/attend`。
+- **名牌淡入**：`Stage.getCrewLabelData` 与 `Work3DStation.getCrewLabelData` 输出 `fade`；`main.js` 两处名牌更新写 `style.opacity`；换拍/进工位重新 `playEnter()` 时名牌与身体同步淡入。
+- **明确拒绝**：`AnimationMixer`/`SkinnedMesh`/引入 GLTF 动画、顶点形变呼吸、随机抖动/随机事件、放开关节限位、新增 OBJ（仍 319 件）。
+- **验证**：`rig.test` 55,542；`.work/micro-audit.mjs` 8/8（入场淡入与头部回正、驾驶台/工位微动幅度与限位、基础俯仰不变、名牌 opacity、换拍重启入场、无 console error）；`game.test`、`browser-smoke` 44/44、`actions-smoke` 46/46、`flow-audit` 26/26、`modes-audit` 16/16 全过；新增实拍 `p0-v110-micro-bridge.jpg`、`p0-v110-micro-workstation.jpg`（共 55 张）。

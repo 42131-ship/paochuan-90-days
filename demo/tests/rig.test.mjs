@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { RIG, LIMITS, samplePose, evaluatePose, normalizePhase } from '../src/rigMath.js';
+import { RIG, LIMITS, samplePose, composePose, evaluatePose, normalizePhase } from '../src/rigMath.js';
 
 const TAU = Math.PI * 2;
 const EPS = 1e-6;
@@ -24,6 +24,8 @@ for (let i = 0; i < SAMPLES; i++) {
     ok(pose.ankleR >= -0.31 && pose.ankleR <= 0.35, `${tag} ankleR ${pose.ankleR}`);
     ok(Math.abs(pose.headX) <= LIMITS.headMax + EPS, `${tag} headX ${pose.headX}`);
     ok(Math.abs(pose.headZ) <= LIMITS.headMax + EPS, `${tag} headZ ${pose.headZ}`);
+    ok(Math.abs(pose.headY || 0) <= LIMITS.headYawMax + EPS, `${tag} headY ${pose.headY}`);
+    ok(Math.abs(pose.torsoY || 0) <= LIMITS.torsoYawMax + EPS, `${tag} torsoY ${pose.torsoY}`);
     ok(Math.abs(pose.torsoX) <= LIMITS.torsoMax + EPS, `${tag} torsoX ${pose.torsoX}`);
     ok(Math.abs(pose.torsoZ) <= LIMITS.torsoMax + EPS, `${tag} torsoZ ${pose.torsoZ}`);
     ok(pose.abductL >= LIMITS.abductMin - EPS && pose.abductL <= LIMITS.abductMax + EPS, `${tag} abductL`);
@@ -108,6 +110,31 @@ for (const phase of [-100, -1, 0, 1, 100]) {
   for (const v of [fk.footMinZ, fk.hipsZ, fk.hands.L.x, fk.hands.L.y, fk.hands.L.z]) {
     ok(Number.isFinite(v), 'rig math must be finite');
   }
+}
+
+// 6. Additive micro-motion (v1.10 post actions): offsets are added on top of the
+//    base pose and the totals stay inside the published limits, even when the
+//    caller asks for absurd offsets. Limbs are never touched.
+for (let i = 0; i < 360; i++) {
+  const pose = samplePose('idle', 0, i / 60);
+  for (const add of [
+    { headY: 0.2, torsoY: 0.07, headX: 0.03 },
+    { headY: -0.2, torsoY: -0.07, headX: -0.03 },
+    { headY: 5, torsoY: -5, headX: 5, headZ: -5, torsoX: 5, torsoZ: 5 },
+    { headY: 0.12 },
+    {},
+  ]) {
+    const out = composePose(pose, add);
+    ok(Math.abs(out.headY) <= LIMITS.headYawMax + EPS, `additive headY ${out.headY}`);
+    ok(Math.abs(out.torsoY) <= LIMITS.torsoYawMax + EPS, `additive torsoY ${out.torsoY}`);
+    ok(Math.abs(out.headX) <= LIMITS.headMax + EPS, `additive headX ${out.headX}`);
+    ok(Math.abs(out.headZ) <= LIMITS.headMax + EPS, `additive headZ ${out.headZ}`);
+    ok(Math.abs(out.torsoX) <= LIMITS.torsoMax + EPS, `additive torsoX ${out.torsoX}`);
+    ok(Math.abs(out.torsoZ) <= LIMITS.torsoMax + EPS, `additive torsoZ ${out.torsoZ}`);
+    ok(out.hipL === pose.hipL && out.kneeL === pose.kneeL && out.shoulderL === pose.shoulderL
+      && out.elbowL === pose.elbowL && out.abductL === pose.abductL, 'additive must not touch limbs');
+  }
+  ok(composePose(pose, null) === pose, 'no additive returns the same pose');
 }
 
 console.log(`rig tests passed: ${checks} assertions`);

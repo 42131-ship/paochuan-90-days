@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { createModel } from './assets.js';
-import { RIG, LIMITS, samplePose, lerpAngle, normalizePhase } from './rigMath.js';
+import { RIG, LIMITS, samplePose, composePose, lerpAngle, normalizePhase } from './rigMath.js';
 
-const POSE_KEYS = ['hipsBob', 'torsoX', 'torsoZ', 'headX', 'headZ',
+const POSE_KEYS = ['hipsBob', 'torsoX', 'torsoY', 'torsoZ', 'headX', 'headY', 'headZ',
   'hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR',
   'elbowL', 'elbowR', 'abductL', 'abductR'];
 
@@ -92,10 +92,22 @@ export class CharacterRig {
     this.mode = 'idle';
     this.phase = 0;
     this.time = 0;
+    // Additive micro-motion offsets (head/torso yaw + pitch). They are added on
+    // top of the sampled pose and clamped by composePose(), so post micro-motions
+    // (looking at a panel, nodding) can never exceed the published joint limits.
+    this.additive = { headX: 0, headY: 0, headZ: 0, torsoX: 0, torsoY: 0, torsoZ: 0 };
     this.current = samplePose('idle', 0, 0);
     this._target = this.current;
     this.applyPose(this.current);
     this.root.visible = false;
+  }
+
+  /** Merge additive offsets (radians). Missing keys keep their current value. */
+  setAdditive(offsets) {
+    if (!offsets) return;
+    for (const key of Object.keys(this.additive)) {
+      if (typeof offsets[key] === 'number' && Number.isFinite(offsets[key])) this.additive[key] = offsets[key];
+    }
   }
 
   setMode(mode) {
@@ -107,7 +119,7 @@ export class CharacterRig {
       // Crate attachment is rigid; snap the arm/crate pairing to avoid any
       // transition frame where the hands slide through the crate.
       this.current = samplePose(mode, this.phase, this.time);
-      this.applyPose(this.current);
+      this.applyPose(composePose(this.current, this.additive));
     }
   }
 
@@ -115,6 +127,7 @@ export class CharacterRig {
     this.mode = mode;
     this.phase = 0;
     this.time = 0;
+    for (const key of Object.keys(this.additive)) this.additive[key] = 0;
     this.current = samplePose(mode, 0, 0);
     this.applyPose(this.current);
   }
@@ -133,14 +146,14 @@ export class CharacterRig {
       this.current[key] = lerpAngle(this.current[key], target[key], alpha);
     }
     this.current.mode = this.mode;
-    this.applyPose(this.current);
+    this.applyPose(composePose(this.current, this.additive));
     this.crate.visible = this.mode === 'carry';
   }
 
   applyPose(p) {
     this.hips.position.set(0, 0, RIG.hipBaseZ + p.hipsBob);
-    this.torso.rotation.set(p.torsoX, 0, p.torsoZ);
-    this.head.rotation.set(p.headX, 0, p.headZ);
+    this.torso.rotation.set(p.torsoX, p.torsoY || 0, p.torsoZ);
+    this.head.rotation.set(p.headX, p.headY || 0, p.headZ);
     this.arms.L.arm.rotation.set(p.shoulderL, p.abductL, 0);
     this.arms.R.arm.rotation.set(p.shoulderR, -p.abductR, 0);
     this.arms.L.elbow.rotation.set(p.elbowL, 0, 0);

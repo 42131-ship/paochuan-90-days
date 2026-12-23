@@ -38,7 +38,9 @@ export const LIMITS = Object.freeze({
   abductMax: 0.11,
   abductPose: 0.08,
   headMax: 0.105,             // 6 deg
+  headYawMax: 0.30,           // 17 deg: turning the head toward a panel or a shipmate
   torsoMax: 0.052,            // 3 deg
+  torsoYawMax: 0.10,          // 6 deg: slight upper-body turn that follows the head
   strideRate: 7.8,
   carryStrideRate: 7.2,
 });
@@ -53,6 +55,9 @@ function idlePose(t) {
     torsoZ: 0.018 * Math.sin(t * 0.7),
     headX: 0.012 * Math.sin(t * 0.55),
     headZ: 0.034 * Math.sin(t * 0.85),
+    // Yaw channels stay at zero in the base poses; post micro-motions add to
+    // them through composePose(), which clamps the total to the limits above.
+    headY: 0, torsoY: 0,
     hipL: 0, hipR: 0,
     kneeL: 0, kneeR: 0,
     ankleL: 0, ankleR: 0,
@@ -87,6 +92,7 @@ function stridePose(phase, carry) {
       torsoZ: 0.022 * sp,
       headX: 0.01,
       headZ: -0.022 * sp,
+      headY: 0, torsoY: 0,
       hipL, hipR, kneeL, kneeR, ankleL, ankleR,
       shoulderL: LIMITS.carryShoulder + micro,
       shoulderR: LIMITS.carryShoulder + micro,
@@ -102,6 +108,7 @@ function stridePose(phase, carry) {
     torsoZ: 0.034 * sp,
     headX: 0.008,
     headZ: -0.024 * sp,
+    headY: 0, torsoY: 0,
     hipL, hipR, kneeL, kneeR, ankleL, ankleR,
     shoulderL: -LIMITS.armSwing * sp,
     shoulderR: LIMITS.armSwing * sp,
@@ -118,10 +125,33 @@ export function samplePose(mode, phase = 0, t = 0) {
   return idlePose(t);
 }
 
+function clampTo(value, max) {
+  return Math.max(-max, Math.min(max, value));
+}
+
+/**
+ * Additive micro-motion on top of a sampled pose (head/torso yaw + pitch).
+ * Same idea as three.js `AnimationUtils.makeClipAdditive`: the offset is
+ * relative to a reference pose, never a replacement for it. Totals are clamped
+ * to the published limits, so a micro-motion can never open a joint wider than
+ * the base animation is allowed to. Unknown keys are ignored on purpose.
+ */
+export function composePose(pose, additive) {
+  if (!additive) return pose;
+  const out = { ...pose };
+  if (additive.headX) out.headX = clampTo(pose.headX + additive.headX, LIMITS.headMax);
+  if (additive.headZ) out.headZ = clampTo(pose.headZ + additive.headZ, LIMITS.headMax);
+  if (additive.headY) out.headY = clampTo((pose.headY || 0) + additive.headY, LIMITS.headYawMax);
+  if (additive.torsoX) out.torsoX = clampTo(pose.torsoX + additive.torsoX, LIMITS.torsoMax);
+  if (additive.torsoZ) out.torsoZ = clampTo(pose.torsoZ + additive.torsoZ, LIMITS.torsoMax);
+  if (additive.torsoY) out.torsoY = clampTo((pose.torsoY || 0) + additive.torsoY, LIMITS.torsoYawMax);
+  return out;
+}
+
 export function poseAngleBounds(pose) {
   const names = ['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR',
-    'elbowL', 'elbowR', 'abductL', 'abductR', 'headX', 'headZ', 'torsoX', 'torsoZ'];
-  return Object.fromEntries(names.map((name) => [name, Math.abs(pose[name])]));
+    'elbowL', 'elbowR', 'abductL', 'abductR', 'headX', 'headY', 'headZ', 'torsoX', 'torsoY', 'torsoZ'];
+  return Object.fromEntries(names.map((name) => [name, Math.abs(pose[name] || 0)]));
 }
 
 function rotX(y, z, a) {

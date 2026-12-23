@@ -13,6 +13,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { CharacterRig } from './character.js';
 import { createModel } from './assets.js';
 import { ROLES } from './game.js';
+import { LIMITS } from './rigMath.js';
 
 export const ROLE_TAGS = Object.freeze({
   intern: '实习水手',
@@ -23,6 +24,25 @@ export const ROLE_TAGS = Object.freeze({
   captain: '全船总指挥',
 });
 export const CREW_ROLE_IDS = Object.freeze(['captain', 'chiefEngineer', 'chiefMate', 'bosun', 'ratedSeafarer']);
+
+// v1.10 post micro-motions. They are additive offsets on the existing rigid
+// rig (see rigMath.composePose), never a replacement pose and never a wider
+// joint angle: totals stay clamped to LIMITS. The schedule is a pure function
+// of the actor clock plus a per-role phase, so two runs of the same beat show
+// the same motion (no Math.random, no Date).
+export const MICRO_KINDS = Object.freeze(['none', 'look', 'scan', 'nod', 'attend']);
+const ENTER_DUR = 0.42;
+
+function smooth(u) {
+  const t = Math.max(0, Math.min(1, u));
+  return t * t * (3 - 2 * t);
+}
+
+function roleSeed(roleId) {
+  let h = 2166136261;
+  for (let i = 0; i < roleId.length; i++) { h ^= roleId.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 1000) / 1000;
+}
 
 const PALETTES = {
   // 你（实习水手/卡带）：橙帽 + 奶白上衣 + 青绿背带裤，区别于阿岚的奶油帽+橙衣。
@@ -67,6 +87,12 @@ export class CrewActor {
     this.labelAnchor = new THREE.Object3D();
     this.labelAnchor.position.set(0, 0, 2.18);
     this.rig.root.add(this.labelAnchor);
+    this.micro = {
+      kind: 'none', yaw: 0, pitch: 0,
+      period: 4.4, duty: 0.42,
+      offset: roleSeed(roleId) * 5.0,
+      clock: 0, enterT: ENTER_DUR, fade: 1,
+    };
   }
 
   _hideBaseCap() {
@@ -109,6 +135,52 @@ export class CrewActor {
     // ratedSeafarer (阿岚) keeps Sculta cream cap + orange shirt + teal overalls.
   }
 
-  update(dt, mode = 'idle') { this.rig.update(dt, mode); }
+  /**
+   * Post micro-motion for this actor: `kind` is one of MICRO_KINDS, `yaw` /
+   * `pitch` are the target head offsets in radians (clamped to LIMITS), and
+   * `period` / `duty` shape the on/off window so the crew looks at their work
+   * now and then instead of standing like mannequins.
+   */
+  setMicro(cfg) {
+    const m = this.micro;
+    m.kind = MICRO_KINDS.includes(cfg?.kind) ? cfg.kind : 'none';
+    m.yaw = Math.max(-LIMITS.headYawMax, Math.min(LIMITS.headYawMax, cfg?.yaw ?? 0));
+    m.pitch = Math.max(-LIMITS.headMax, Math.min(LIMITS.headMax, cfg?.pitch ?? 0));
+    m.period = Math.max(2.4, Math.min(9, cfg?.period ?? 4.4));
+    m.duty = Math.max(0.25, Math.min(0.7, cfg?.duty ?? 0.42));
+    return this;
+  }
+
+  /** Start the short entrance transition (turn-in + tag fade) for a new post. */
+  playEnter() { this.micro.enterT = 0; return this; }
+
+  update(dt, mode = 'idle') {
+    const m = this.micro;
+    const step = Math.min(Math.max(dt, 0), 0.05);
+    m.clock += step;
+    let w = 0;
+    if (m.kind !== 'none') {
+      const local = (m.clock + m.offset) % m.period;
+      const span = m.period * m.duty;
+      if (local < span) w = smooth(Math.sin(Math.PI * (local / span)));
+    }
+    let headX = m.pitch * w;
+    let headY = m.yaw * w;
+    let torsoY = m.yaw * 0.35 * w;
+    if (m.kind === 'scan') headY = m.yaw * (0.55 * Math.sin(m.clock * 0.9 + m.offset) + 0.45);
+    if (m.kind === 'nod') headX += Math.sin(m.clock * 7.0) * 0.03 * w;
+    let enterYaw = 0;
+    if (m.enterT < ENTER_DUR) {
+      m.enterT = Math.min(ENTER_DUR, m.enterT + step);
+      enterYaw = (1 - smooth(m.enterT / ENTER_DUR)) * -0.24;
+    }
+    m.fade = smooth(m.enterT / ENTER_DUR);
+    this.rig.setAdditive({
+      headX, headY: headY + enterYaw * 0.6, headZ: 0,
+      torsoX: 0, torsoY: torsoY + enterYaw * 0.4, torsoZ: 0,
+    });
+    this.rig.update(dt, mode);
+  }
+
   setVisible(v) { this.root.visible = !!v; }
 }

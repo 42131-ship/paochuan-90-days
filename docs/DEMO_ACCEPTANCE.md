@@ -1,7 +1,20 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚 — 2026-12-23 凌晨（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v1.8（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区 + 玩法/HTML 一致性复核 + 30 件细节道具与摆放修正 + GitHub 同类流程对照/引导/断点续玩/合同时钟 + 主菜单主参考显示移除 + 三模式选择界面与完全体模式规格）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
+范围：`demo/` 静态 H5 原型 **v1.10（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区 + 玩法/HTML 一致性复核 + 30 件细节道具与摆放修正 + GitHub 同类流程对照/引导/断点续玩/合同时钟 + 主菜单主参考显示移除 + 三模式选择界面与完全体模式规格 + 船员岗位微动与换拍入场过渡）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
+
+## v1.10 验收（2026-12-24 上午，最新）
+
+范围：推进 HANDOFF §9「NPC 岗位微动作与跨拍进场过渡」。**不改八拍规则、八项动作、职责链、CREW_SCHEDULE 与骨骼，不新增 OBJ**（仍 319 件 / 297,942 tris / 11,551,961 B）。
+
+- **叠加式微动（`demo/src/rigMath.js`）**：新增 `composePose(pose, additive)` —— 与 three.js `AnimationUtils.makeClipAdditive` 同思路，微动是相对基础姿态的偏移，不是替换姿态；新增限位 `headYawMax 0.30`（约 17°，转头看仪表/同事）与 `torsoYawMax 0.10`（约 6°，上身跟随）；所有通道在叠加后重新钳制到 `LIMITS`（`headMax 0.105` / `torsoMax 0.052` 等原有限位不变，手脚通道完全不参与微动）。
+- **角色骨架（`demo/src/character.js`）**：`CharacterRig` 新增 `additive = {headX,headY,headZ,torsoX,torsoY,torsoZ}` 与 `setAdditive(offsets)`；`POSE_KEYS` 扩为含 `torsoY/headY`；`applyPose` 写入 `torso.rotation.set(x, y|0, z)` / `head.rotation.set(x, y|0, z)`；`setMode` 切 carry 时仍以 `composePose` 快照，`reset` 清零 additive，`update` 平滑插值后叠加并钳制。
+- **NPC 微动作（`demo/src/crew.js`）**：新增导出 `MICRO_KINDS = ['none','look','scan','nod','attend']`；`CrewActor.setMicro({kind,yaw,pitch,period,duty})` 钳制 yaw/pitch 到限位、period 2.4–9s、duty 0.25–0.7；`update(dt, mode)` 用 `actor` 时钟 + 按角色哈希得到的相位 `offset` 计算平滑 on/off 窗（无 `Math.random`/`Date`，两次运行一致）；`scan` 为慢速左右扫视、`nod` 叠加 7 rad/s 点头、`attend` 前倾注视；`playEnter()` 重置 `enterT=0`，0.42s 内 `-0.24 rad` 转头/上身转身回正，`micro.fade = smooth(enterT/0.42)`。
+- **岗位配置**：`stage.js:CREW_SLOTS.bridge` 老轨 `look` / 阿岚 `look` / 大副 `scan` / 船长 `nod`；`corridor` 老周 `scan` / 阿岚 `look`；`work3d.js:workCrew` 十名现场 NPC 各配 `attend/look/scan/nod`。`_layoutCrew` 显示 NPC 与 `_showCrewFor` 打开工位时调用 `setMicro(slot.micro)` + `playEnter()`；`getCrewLabelData()` 两处均输出 `fade`；`main.js:updateCrewLabels/updateWorkCrewLabels` 把 `fade` 写到名牌 `style.opacity`。
+- **测试实测**：`rig.test` **55,542** 条断言（新增微动限位/叠加不越界/俯仰通道保留/入场平滑单调）；`.work/micro-audit.mjs` **8/8**（入场淡入 0.039→1 与头部回正；驾驶台 NPC 头部 yaw 实测摆动 0.22 rad 在限位内；头部/躯干最大 0.20 / 0.07；基础俯仰通道未被放大；名牌 `opacity` 回到 1；工位微动 老周 0.1168 / 阿岚 0.2184 rad 在限位内；换拍后 `enterT=0.05, fade=0.039` 重启入场；无 console error）；`game.test` 通过；`browser-smoke` **44/44**、`actions-smoke` **46/46**、`flow-audit` **26/26**、`modes-audit` **16/16** 全过。
+- **实拍**：新增 `docs/assets/demo/p0-v110-micro-bridge.jpg`（驾驶台大副/船长在岗微动）与 `p0-v110-micro-workstation.jpg`（绑扎工位老周/阿岚现场微动），1266×585 JPEG；`docs/assets/demo/` 现共 **55 张实拍**。
+
+---
 
 ## v1.9 验收（2026-12-23 上午，最新）
 

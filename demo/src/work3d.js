@@ -164,19 +164,19 @@ export class Work3DStation {
     //   maintenance: bosun(带班)
     this.workCrew = [];
     for (const cfg of [
-      { roleId: 'bosun', rootName: 'cargo', station: 'cargo', tag: '水手长 · 带班', x: -3.72, y: 1.16, yaw: Math.PI + 0.20, scale: 0.70 },
-      { roleId: 'ratedSeafarer', rootName: 'cargo', station: 'cargo', tag: '值班水手 · 搭手', x: 2.02, y: 1.12, yaw: Math.PI - 0.18, scale: 0.66 },
-      { roleId: 'chiefEngineer', rootName: 'steer', station: 'steering', tag: '轮机长 · 授权旁站', x: 3.62, y: 0.05, yaw: Math.PI - 0.32, scale: 0.68 },
-      { roleId: 'chiefEngineer', rootName: 'sep', station: 'separator', tag: '轮机长 · 授权旁站', x: 3.55, y: 0.10, yaw: Math.PI - 0.32, scale: 0.68 },
-      { roleId: 'bosun', rootName: 'maint', station: 'maintenance', tag: '水手长 · 带班', x: 4.62, y: -0.35, yaw: Math.PI - 0.34, scale: 0.68 },
+      { roleId: 'bosun', rootName: 'cargo', station: 'cargo', tag: '水手长 · 带班', x: -3.72, y: 1.16, yaw: Math.PI + 0.20, scale: 0.70, micro: { kind: 'attend', yaw: 0.16, pitch: 0.05, period: 4.0 } },
+      { roleId: 'ratedSeafarer', rootName: 'cargo', station: 'cargo', tag: '值班水手 · 搭手', x: 2.02, y: 1.12, yaw: Math.PI - 0.18, scale: 0.66, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.6 } },
+      { roleId: 'chiefEngineer', rootName: 'steer', station: 'steering', tag: '轮机长 · 授权旁站', x: 3.62, y: 0.05, yaw: Math.PI - 0.32, scale: 0.68, micro: { kind: 'look', yaw: -0.20, pitch: 0.03, period: 4.4 } },
+      { roleId: 'chiefEngineer', rootName: 'sep', station: 'separator', tag: '轮机长 · 授权旁站', x: 3.55, y: 0.10, yaw: Math.PI - 0.32, scale: 0.68, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.8 } },
+      { roleId: 'bosun', rootName: 'maint', station: 'maintenance', tag: '水手长 · 带班', x: 4.62, y: -0.35, yaw: Math.PI - 0.34, scale: 0.68, micro: { kind: 'attend', yaw: -0.14, pitch: 0.05, period: 3.8 } },
       // v1.2 handover desk: 阿岚 fills the log, 大副 reviews; both stay clear of the page/stamp hot zone.
-      { roleId: 'ratedSeafarer', rootName: 'hand', station: 'handover', tag: '值班水手 · 填写交接', x: 2.62, y: -0.28, yaw: Math.PI - 0.30, scale: 0.72 },
-      { roleId: 'chiefMate', rootName: 'hand', station: 'handover', tag: '甲板部 · 复核', x: -3.05, y: -0.18, yaw: Math.PI + 0.34, scale: 0.72 },
+      { roleId: 'ratedSeafarer', rootName: 'hand', station: 'handover', tag: '值班水手 · 填写交接', x: 2.62, y: -0.28, yaw: Math.PI - 0.30, scale: 0.72, micro: { kind: 'attend', yaw: 0.10, pitch: 0.06, period: 4.2 } },
+      { roleId: 'chiefMate', rootName: 'hand', station: 'handover', tag: '甲板部 · 复核', x: -3.05, y: -0.18, yaw: Math.PI + 0.34, scale: 0.72, micro: { kind: 'nod', yaw: 0.12, pitch: 0.02, period: 5.0 } },
       // v1.4 wash bay: night-watch 阿岚 patrols past the basin while the intern washes up.
-      { roleId: 'ratedSeafarer', rootName: 'wash', station: 'wash', tag: '值班水手 · 巡夜', x: 2.46, y: 0.96, yaw: Math.PI - 0.30, scale: 0.66 },
+      { roleId: 'ratedSeafarer', rootName: 'wash', station: 'wash', tag: '值班水手 · 巡夜', x: 2.46, y: 0.96, yaw: Math.PI - 0.30, scale: 0.66, micro: { kind: 'scan', yaw: 0.22, period: 4.6 } },
       // v1.5 departure horn wing: captain orders & inspects, chief engineer witnesses.
-      { roleId: 'captain', rootName: 'horn', station: 'horn', tag: '船长 · 下令验收', x: -2.18, y: 0.78, yaw: Math.PI + 0.34, scale: 0.70 },
-      { roleId: 'chiefEngineer', rootName: 'horn', station: 'horn', tag: '轮机长 · 见证', x: 2.58, y: 0.84, yaw: Math.PI - 0.32, scale: 0.68 },
+      { roleId: 'captain', rootName: 'horn', station: 'horn', tag: '船长 · 下令验收', x: -2.18, y: 0.78, yaw: Math.PI + 0.34, scale: 0.70, micro: { kind: 'nod', yaw: 0.14, pitch: 0.02, period: 5.2 } },
+      { roleId: 'chiefEngineer', rootName: 'horn', station: 'horn', tag: '轮机长 · 见证', x: 2.58, y: 0.84, yaw: Math.PI - 0.32, scale: 0.68, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.6 } },
     ]) {
       const actor = new CrewActor(lib, materials, cfg.roleId);
       actor.root.position.set(cfg.x, cfg.y, 0);
@@ -1117,7 +1117,13 @@ export class Work3DStation {
       const sched = CREW_SCHEDULE[beatId]?.[w.roleId];
       const on = w.station === station && !!sched && sched.station === station;
       w.actor.setVisible(on);
-      if (on) { w.actor.rig.reset('idle'); w.actor.rig.setMode('idle'); }
+      if (on) {
+        w.actor.rig.reset('idle'); w.actor.rig.setMode('idle');
+        // Post micro-motion (look at the wheel / attend the job / nod) plus the
+        // short turn-in + tag fade when the workstation opens.
+        w.actor.setMicro(w.micro || null);
+        w.actor.playEnter();
+      }
     }
   }
 
@@ -1135,6 +1141,7 @@ export class Work3DStation {
         roleId: actor.roleId, name: role.name, tag: tag || ROLE_TAGS[actor.roleId],
         nx: ndc.x * 0.5 + 0.5, ny: -ndc.y * 0.5 + 0.5,
         visible: ndc.z > -1 && ndc.z < 1 && Math.abs(ndc.x) < 1.08 && Math.abs(ndc.y) < 1.16,
+        fade: actor.micro?.fade ?? 1,
       });
     }
     return out;

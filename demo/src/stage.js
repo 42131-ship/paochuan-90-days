@@ -17,18 +17,18 @@ const CREW_SLOTS = {
     // All three stand on the bridge floor in front/beside the helm console —
     // no waist-deep clipping through the desk. Port watch: engineer + mate;
     // master stands to starboard of the wheel, turned toward the watch team.
-    chiefEngineer: { x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.45, scale: 0.68 },
+    chiefEngineer: { x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.45, scale: 0.68, micro: { kind: 'look', yaw: 0.22, pitch: 0.03, period: 5.2 } },
     // 阿岚 is on the bridge only at 08:00 handover (engineer is off watch then),
     // so she uses the port log/handover position.
-    ratedSeafarer: { x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.28, scale: 0.68 },
-    chiefMate: { x: -1.85, y: 0.65, z: 0, yaw: Math.PI + 0.50, scale: 0.68 },
+    ratedSeafarer: { x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.28, scale: 0.68, micro: { kind: 'look', yaw: -0.20, pitch: 0.02, period: 4.6 } },
+    chiefMate: { x: -1.85, y: 0.65, z: 0, yaw: Math.PI + 0.50, scale: 0.68, micro: { kind: 'scan', yaw: 0.20, pitch: 0.02, period: 5.6 } },
     // ...master stands to starboard of the console — clear of the four dials
     // and the engine-order levers, still inside the first-person view.
-    captain: { x: 1.42, y: 0.70, z: 0, yaw: Math.PI - 0.52, scale: 0.70 },
+    captain: { x: 1.42, y: 0.70, z: 0, yaw: Math.PI - 0.52, scale: 0.70, micro: { kind: 'nod', yaw: -0.12, pitch: 0.02, period: 6.0 } },
   },
   corridor: {
-    bosun: { x: -0.42, y: 0.15, z: 0, yaw: Math.PI + 0.16, scale: 0.72 },
-    ratedSeafarer: { x: 0.42, y: 1.45, z: 0, yaw: Math.PI - 0.16, scale: 0.72 },
+    bosun: { x: -0.42, y: 0.15, z: 0, yaw: Math.PI + 0.16, scale: 0.72, micro: { kind: 'scan', yaw: 0.24, period: 4.8 } },
+    ratedSeafarer: { x: 0.42, y: 1.45, z: 0, yaw: Math.PI - 0.16, scale: 0.72, micro: { kind: 'look', yaw: 0.18, pitch: 0.02, period: 4.2 } },
   },
 };
 // Gallery character tab: all five NPCs behind the player intern avatar.
@@ -336,6 +336,10 @@ export class Stage {
       actor.setVisible(true);
       actor.rig.reset('idle');
       actor.rig.setMode('idle');
+      // Post micro-motion for this room, plus the short turn-in / tag fade that
+      // makes a beat or view change read as someone taking the post.
+      actor.setMicro(slot.micro || null);
+      actor.playEnter();
     };
     if (viewName === 'stage') {
       for (const slot of CREW_GALLERY) place(slot.role, slot);
@@ -375,7 +379,7 @@ export class Stage {
   // multiplayer avatars can append {roleId, displayName, anchor} to this list.
   getCrewLabelData() {
     const out = [];
-    const push = (roleId, anchor, displayName) => {
+    const push = (roleId, anchor, displayName, fade = 1) => {
       const world = new THREE.Vector3();
       anchor.getWorldPosition(world);
       const ndc = world.clone().project(this.camera);
@@ -384,10 +388,11 @@ export class Stage {
         roleId, name: displayName || role.name, tag: ROLE_TAGS[roleId] || role.short,
         nx: ndc.x * 0.5 + 0.5, ny: -ndc.y * 0.5 + 0.5,
         visible: ndc.z > -1 && ndc.z < 1 && Math.abs(ndc.x) < 1.12 && Math.abs(ndc.y) < 1.16,
+        fade,
       });
     };
     for (const actor of this.npcs.values()) {
-      if (actor.root.visible) push(actor.roleId, actor.labelAnchor);
+      if (actor.root.visible) push(actor.roleId, actor.labelAnchor, undefined, actor.micro?.fade ?? 1);
     }
     if (this.rig.root.visible && (this.view === 'bridge-third' || this.view === 'stage')) {
       push('intern', this.playerLabelAnchor, ROLES.intern.name);
