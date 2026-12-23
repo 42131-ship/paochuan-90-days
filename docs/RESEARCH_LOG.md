@@ -516,3 +516,23 @@
 - **合同时钟推进**：`GameSession({ dayOffset })` 由已完成船期数驱动，`hudContract`、标题 chip（`已跑 n 条船期 · 第 X 天`）、结算 `summary.day/daysRemaining`、日志卡天数一致；首局仍为 23/90 与倒计时 67，既有断言不变。
 - **防御性修复**：完成态进度条钉 100%；`startRun()` 清隐藏层文本与 toast 定时器；`updateCrewLabels` 在有结算/菜单/职责板/帮助任一全屏 overlay 时隐藏名牌层，遮罩层级与 GitHub 同类的 modal 规范一致。
 - **明确拒绝**：随机事件/风暴概率、船员死亡与硬重来、包围盒自动构图、改投影矩阵做 HUD 避让（后两项见第十轮）；保持 8 拍固定剧本与确定性回归。
+---
+
+## 2026-12-23 上午第十二轮 · 模式选择界面与完全体模式规格的开源对照（v1.9）
+
+**本次任务**：用户要求「主菜单中的美术主参考删掉（只是删掉显示，实际美术和参考还是按照这两款游戏来）；现在进度还是垂直切片，完全体至少要几个界面选择：生涯模式（单机，轮机工程/航海技术大学生从实习机工/实习水手的全过程）、联机模式（本地存档同步自己和朋友最后一次游戏的证书/资历/金钱）、无限模式（线上与全服匹配池同船期匹配，全员从实习起步，按船型与船龄分别匹配）」。按 AGENTS 约定先调研 GitHub 再动手。
+
+### 参考核对（实际读取仓库 README）
+
+| 仓库 | 与本轮相关的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `googleforgames/open-match`（Go + Kubernetes，Apache-2.0） | 开源匹配框架，「让开发者完全控制如何组局」而把生产级服务的伸缩/运维交给框架；按匹配画像（profile）与池组织候选再产出对局 | **采用**：把「同船期 + 船型 + 船龄」写成匹配键/画像、匹配逻辑与业务规则分离的思路；**拒绝**：K8s 级匹配服务现在落地（P0 无后端、离线部署红线） |
+| `heroiclabs/nakama`（Go 开源游戏后端） | `Storage` 用 collection 存用户记录/设置；`Social` 好友与群组；`Parties` 组队；`Matchmaker` 匹配；`Multiplayer` 实时/回合；`Leaderboards/Tournaments` 赛季；Runtime 可用 Lua/TS/Go 扩展 | **采用**：好友关系与存档按 collection 分域、匹配器与权威多人分离、赛季结算；**拒绝**：现在引入服务器依赖（联机/无限在 UI 明示待开放，不造假存档/假匹配） |
+| `space-wizards/space-station-14`（C# / Robust Toolbox，MIT） | 仓库按 `Content.Server` / `Content.Client` / `Content.Shared` 分层，岗位与回合由服务端权威编排，每轮重开角色分配 | **借鉴**：「每条船期全员从实习起步」等价于每轮重置岗位的服务端权威编排；**拒绝**：换引擎/引入服务端到 H5 竖切 |
+
+### 本轮决定（v1.9）
+
+- **只删显示**：移除 `demo/index.html` 标题页 `.ref-card`（「美术主参考 / 渔力全开 × 求救航空」）与其 CSS；`docs/ART_DIRECTION.md`、`docs/spec/OPEN_QUESTIONS.md`、`AGENTS.md`、`README.md` 的美术参考口径**原样保留**，色板/资产/建模不改（319 OBJ / 297,942 tris / 11,551,961 B）。用 `.work/modes-audit.mjs` 断言玩家可见 `#ui` 文案不含参考字样。
+- **模式选择界面**：标题 `#btnModes`「选择游戏模式」+ `#modeSelect` 三卡（生涯可进入 P0 垂直切片；联机/无限禁用并写明所需条件）；`M` 键开关、`Esc` 优先关闭；并入 `updateCrewLabels` 的 overlay 名单与 `updatePlay` 的 `sheetOpen` 判定；`openTitle`/`startRun` 清理层；`btnStart` 保留为默认生涯入口，确保 44/46/26 项既有回归链路不变。
+- **完全体规格**：新建 [`docs/GAME_MODES.md`](GAME_MODES.md)，定义界面结构、生涯成长链、联机同步三字段（证书/资历/金钱）与冲突规则、无限匹配键 `voyageId + shipType + shipAgeBand`（散货/集装箱/油轮/杂货/滚装；0–5/5–10/10–15/15+ 年）、统一实习起步与人数不足补 NPC 规则。
+- **明确拒绝**：随机事件/风暴概率、船员死亡硬重来、真实帆船物理与经济系统（延续第十一轮）；也不做假同步/假匹配按钮。

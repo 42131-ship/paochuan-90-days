@@ -36,11 +36,11 @@
           <p class="title-tagline">一条船，一个航次，一阵专挑你值班时来的风暴。</p>
         </div>
         <div class="title-bottom">
-          <div class="ref-card">
-            <span class="ref-label">美术主参考</span>
-            <b>渔力全开 × 求救航空</b>
-            <span class="ref-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-          </div>
+          <button id="btnModes" class="mode-entry" type="button">
+            <span class="mode-entry-ico" aria-hidden="true">🎮</span>
+            <span class="mode-entry-text"><b>选择游戏模式</b><small>生涯 · 联机 · 无限</small></span>
+            <span class="mode-entry-arrow" aria-hidden="true">›</span>
+          </button>
           <button id="btnStart" class="btn btn-primary btn-big" type="button"><span>⚓</span> 开始值班</button>
           <button id="btnNewRun" class="btn btn-ghost hidden" type="button">↻ 重开一条船期（放弃断点）</button>
           <div class="title-row">
@@ -49,7 +49,7 @@
           </div>
           <div class="title-meta">
             <span>手机横屏 H5 · 可离线部署 · <button id="btnHowto" class="link-btn" type="button">怎么玩</button></span>
-            <span>P0 v1.8</span>
+            <span>P0 v1.9</span>
           </div>
         </div>
       </section>
@@ -235,7 +235,48 @@
             <li><b>④ 下班领结果</b>：验收播报写入状态与考核，再点「下班 · 下一班」。</li>
           </ol>
           <p class="howto-note">8 班走完出航海日志卡与汇款结算；未达标是软重来，不死亡不清零。刷新或中途离开会从断点继续，8 项动作都必须在工位上亲手完成。</p>
-          <div class="howto-keys"><span>Esc 菜单</span><span>H 帮助</span><span>C 镜头</span><span>▲▼ 第三人称走动</span></div>
+          <div class="howto-keys"><span>Esc 菜单</span><span>H 帮助</span><span>M 模式</span><span>C 镜头</span><span>▲▼ 第三人称走动</span></div>
+        </div>
+      </section>
+
+      <!-- Game mode select (v1.9): the P0 vertical slice opens Career only.
+           Co-op and Infinity are visible, explicitly planned entries for the
+           full game; no reference titles are shown anywhere in the UI. -->
+      <section id="modeSelect" class="mode-select hidden" role="dialog" aria-modal="true" aria-label="选择游戏模式">
+        <div class="mode-shade" data-close-modes></div>
+        <div class="mode-card">
+          <div class="mode-head">
+            <div>
+              <div class="mode-kicker">GAME MODES · 完全体模式规划</div>
+              <h2>选择游戏模式</h2>
+            </div>
+            <button id="btnModesClose" class="btn btn-cream btn-small" type="button">✕ 关闭</button>
+          </div>
+          <div class="mode-grid">
+            <article class="mode-option playable">
+              <div class="mode-badge">P0 可试玩</div>
+              <h3>生涯模式</h3>
+              <p class="mode-kind">单机 · 完整成长线</p>
+              <p>扮演轮机工程 / 航海技术专业大学生，从<b>实习机工 / 实习水手</b>上船，把 90 天合同一路跑到持证船员：值班、考核、资历与汇款同步推进。</p>
+              <button id="btnModeCareer" class="btn btn-primary" type="button">进入垂直切片</button>
+            </article>
+            <article class="mode-option locked">
+              <div class="mode-badge">完全体 · 待开放</div>
+              <h3>联机模式</h3>
+              <p class="mode-kind">本地存档 · 好友同步</p>
+              <p>读取自己与朋友<b>最后一次游戏</b>的存档，同步<b>证书、资历与金钱</b>后进入同一条船期；各自本地存档互不覆盖。</p>
+              <button class="btn btn-cream" type="button" disabled>需要服务端与好友存档</button>
+            </article>
+            <article class="mode-option locked">
+              <div class="mode-badge">完全体 · 待开放</div>
+              <h3>无限模式</h3>
+              <p class="mode-kind">线上 · 服务器匹配池</p>
+              <p>与全服匹配池进入<b>同一船期</b>，所有人从实习机工 / 实习水手起步；每条船按<b>船型</b>（散货、集装箱、油轮等）与<b>船龄</b>分别匹配。</p>
+              <button class="btn btn-cream" type="button" disabled>需要服务器匹配池</button>
+            </article>
+          </div>
+          <p class="mode-note">当前仍是 P0 垂直切片（一个航次 8 班），仅生涯模式可进入；另外两种是已规划界面，不影响现有断点存档与八项 3D 工位动作。</p>
+          <div class="mode-keys"><span>Esc 关闭</span><span>M 模式</span><span>H 帮助</span></div>
         </div>
       </section>
 

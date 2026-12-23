@@ -1,9 +1,21 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚 — 2026-12-23 凌晨（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v1.8（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区 + 玩法/HTML 一致性复核 + 30 件细节道具与摆放修正 + GitHub 同类流程对照/引导/断点续玩/合同时钟）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
+范围：`demo/` 静态 H5 原型 **v1.8（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区 + 玩法/HTML 一致性复核 + 30 件细节道具与摆放修正 + GitHub 同类流程对照/引导/断点续玩/合同时钟 + 主菜单主参考显示移除 + 三模式选择界面与完全体模式规格）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
 
-## v1.8 验收（2026-12-23 上午，最新）
+## v1.9 验收（2026-12-23 上午，最新）
+
+范围：用户要求「主菜单中的美术主参考删掉（只是删掉显示）；现在进度还是垂直切片，完全体至少要几个界面选择：生涯/联机/无限模式」。本轮**不改八拍规则、八项动作、职责链、CREW_SCHEDULE、骨骼与 319 个 OBJ**，只做 UI 显示清理、模式选择界面与完全体规格文档。
+
+- **只删显示**：`demo/index.html` 标题页 `.ref-card`（「美术主参考 / 渔力全开 × 求救航空」）及 `demo/styles.css` 对应样式移除；`docs/ART_DIRECTION.md`、`docs/spec/OPEN_QUESTIONS.md`、`AGENTS.md`、`README.md` 的美术参考口径原样保留，实际美术与参考仍按锁定口径执行。
+- **模式选择界面**：`#btnModes`「选择游戏模式」（沿用原参考卡位置与色板）+ `#modeSelect` 三卡（生涯可进入 P0 垂直切片；联机/无限按钮禁用并写明所需条件）；`M` 键开关、`Esc` 优先关闭；`updateCrewLabels` 与 `updatePlay` 把 `modeSelect` 纳入 overlay 判定；`openTitle`/`startRun` 清理层；`btnStart` 保留为默认生涯入口。
+- **完全体规格**：[`docs/GAME_MODES.md`](GAME_MODES.md) 定义界面结构、生涯成长链、联机同步三字段（证书/资历/金钱）与冲突规则、无限模式匹配键 `voyageId + shipType + shipAgeBand`（散货/集装箱/油轮/杂货/滚装；0–5/5–10/10–15/15+ 年）、统一实习起步与人数不足补 NPC；界面概念参考 [`docs/assets/README.md`](assets/README.md) 的 02 船期匹配界面与 07 好友船期房。
+- **测试实测**：`.work/modes-audit.mjs` **16/16**（无参考文案/三模式卡与禁用态/文案覆盖/视口布局无溢出/Esc 与 M 键/生涯入口/名牌与节拍 overlay/无 console error）；`game.test`、`rig.test` 38,262、`browser-smoke` **44/44**、`actions-smoke` **46/46**、`flow-audit` **26/26** 全部保持。
+- **实拍**：新增 `p0-mode-select.jpg`，重拍 `p0-title.jpg`（1266×585 JPEG，quality 88）；`docs/assets/demo/` 现共 **54 张实拍**。
+
+---
+
+## v1.8 验收（2026-12-23 上午）
 
 范围：用户要求「查看 GitHub 上同类型游戏玩法以及流程，先自己跑通一遍查看是否有 bug 或者未完善的地方，再根据 GitHub 针对性修缮」。本轮**不改八拍规则、八项动作、职责链、CREW_SCHEDULE 数值与骨骼，不新增 OBJ**（仍 319 件 / 297,942 tris / 11,551,961 B），只做完整流程走查 + 对照修缮 + 防御性修复。
 

@@ -95,7 +95,7 @@ function updateCrewLabels() {
   // Screen-space crew tags belong to the live 3D view: hide them behind any
   // full-screen overlay (settlement, menu, duty board, help), otherwise the
   // z-index:7 tag layer floats on top of the settlement card's buttons.
-  const overlayOpen = ['menuSheet', 'roleBoard', 'howto', 'settlement']
+  const overlayOpen = ['menuSheet', 'roleBoard', 'howto', 'modeSelect', 'settlement']
     .some((id) => !$(id).classList.contains('hidden'));
   const hide = state.mode !== 'play' || state.workOpen || overlayOpen || state.cameraMode === 'photo' || !state.stage?.getCrewLabelData;
   layer.classList.toggle('hidden', hide);
@@ -302,6 +302,7 @@ function openTitle() {
   $('thirdControls').classList.add('hidden');
   $('hud').classList.remove('photo');
   $('howto').classList.add('hidden');
+  $('modeSelect').classList.add('hidden');
   showOnly(['titleScreen']);
   state.stage.setCrewBeat(null);
   state.stage.setView('title');
@@ -334,6 +335,7 @@ function startRun(opts = {}) {
   $('outcomeToast').classList.add('hidden');
   $('roleBoard').classList.add('hidden');
   $('howto').classList.add('hidden');
+  $('modeSelect').classList.add('hidden');
   // A fresh run must not inherit hidden text from the previous voyage.
   clearTimeout(toastTimer);
   $('outcomeToast').textContent = '';
@@ -356,7 +358,7 @@ function startRun(opts = {}) {
 // 90-day contract clock. No telemetry, no server.
 const RUNS_KEY = 'paochuan90.runs.v1';
 const SAVE_KEY = 'paochuan90.save.v1';
-const TITLE_VERSION = 'P0 v1.8';
+const TITLE_VERSION = 'P0 v1.9';
 
 function completedRuns() {
   try {
@@ -406,6 +408,8 @@ function updateTitleSaveUI() {
     ? `<span>⚓</span> 继续值班 · 第 ${String((save.beatIndex || 0) + 1).padStart(2, '0')} / 08 班`
     : '<span>⚓</span> 开始值班';
   start.title = save ? '从上次离开的班次与状态继续（动作需重新亲手完成）' : '';
+  const career = $('btnModeCareer');
+  if (career) career.textContent = save ? '继续值班' : '进入垂直切片';
 }
 
 function recordRun() {
@@ -737,6 +741,19 @@ function openHowto() {
   state.audio?.sfx('ui');
 }
 function closeHowto() { $('howto').classList.add('hidden'); }
+
+// v1.9 mode select: the vertical slice is the Career entry point; Co-op and
+// Infinity are visible but disabled until the full game has a backend. Keeping
+// the mode structure on the title (opt-in, never auto-pops) makes the intended
+// full-game flow explicit without touching the deterministic gesture runs.
+function openModes() {
+  closeHowto();
+  closeSheet();
+  $('modeSelect').classList.remove('hidden');
+  releaseAllInputs();
+  state.audio?.sfx('ui');
+}
+function closeModes() { $('modeSelect').classList.add('hidden'); }
 
 function openRoleBoard() {
   if (state.workOpen || state.mode !== 'play') return;
@@ -1086,6 +1103,10 @@ function bindUI() {
   $('btnMenuHowto').addEventListener('click', openHowto);
   $('btnHowtoClose').addEventListener('click', closeHowto);
   document.querySelectorAll('[data-close-howto]').forEach((el) => el.addEventListener('click', closeHowto));
+  $('btnModes').addEventListener('click', openModes);
+  $('btnModesClose').addEventListener('click', closeModes);
+  document.querySelectorAll('[data-close-modes]').forEach((el) => el.addEventListener('click', closeModes));
+  $('btnModeCareer').addEventListener('click', () => { closeModes(); if (readSave()) resumeRun(); else startRun(); });
   $('btnGallery').addEventListener('click', () => openGallery('title'));
   $('btnGalleryBack').addEventListener('click', galleryBack);
   $('btnSkip').addEventListener('click', skipBeat);
@@ -1151,7 +1172,11 @@ function bindUI() {
     if (e.code === 'KeyH' && !state.workOpen) {
       if ($('howto').classList.contains('hidden')) openHowto(); else closeHowto();
     }
+    if (e.code === 'KeyM' && state.mode === 'title' && !state.workOpen) {
+      if ($('modeSelect').classList.contains('hidden')) openModes(); else closeModes();
+    }
     if (e.code === 'Escape') {
+      if (!$('modeSelect').classList.contains('hidden')) { closeModes(); return; }
       if (!$('howto').classList.contains('hidden')) { closeHowto(); return; }
       if (state.mode === 'play') {
         if (state.workOpen) closeWorkstationToBridge();
@@ -1187,7 +1212,7 @@ function updatePlay(dt) {
     updateHud();
     return;
   }
-  const sheetOpen = !$('menuSheet').classList.contains('hidden') || !$('roleBoard').classList.contains('hidden') || !$('howto').classList.contains('hidden');
+  const sheetOpen = !$('menuSheet').classList.contains('hidden') || !$('roleBoard').classList.contains('hidden') || !$('howto').classList.contains('hidden') || !$('modeSelect').classList.contains('hidden');
   if (sheetOpen) {
     state._liveParams = { pointerMoving: false, alert: session.hidden.alert, stageRigMode: undefined };
     return;
@@ -1313,7 +1338,7 @@ window.__poachuan = {
   state, startRun, resumeRun, openTitle, openGallery, setGalleryTab, setGalleryRig, skipBeat,
   cycleCamera, drawLogCard, releaseAllInputs, enterLandscapeFullscreen,
   openWorkstation, closeWorkstationToBridge, finishTask, openSheet, closeSheet,
-  openHowto, closeHowto, saveCheckpoint, clearSave, readSave,
+  openHowto, closeHowto, openModes, closeModes, saveCheckpoint, clearSave, readSave,
   TASKS, RIG, LIMITS,
 };
 
