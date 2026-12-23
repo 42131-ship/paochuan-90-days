@@ -12,3 +12,6 @@ models/sculta-validation/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# WorkBuddy media metadata sidecars next to real shots (not deliverables)
+docs/assets/demo/*.miora

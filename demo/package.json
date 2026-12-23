@@ -1,9 +1,9 @@
 {
   "name": "paochuan-90-days-p0-demo",
-  "version": "1.5.0",
+  "version": "1.9.0",
   "private": true,
   "type": "module",
-  "description": "跑船90天 P0 手机横屏 H5 垂直切片：六岗位 3D 船员按工作作息/值守岗位出现在现场，五工位全有现场旁站/带班/搭手 NPC + 头顶名字/职位 + 职责链 + 细节设备摆放 + 值班交接章 3D 值班桌/记录簿真实落章 + 泡面注水 3D 茶水桌/水壶/泡面杯按住注水 + 冷水洗脸 3D 盥洗区/鹅颈龙头/红色冷水阀/镜面热雾散开 + 离泊鸣笛 3D 驾驶台侧翼汽笛台/黄铜长笛/拉环拉索/压力表/晨景港面 + 零资源 WebAudio 音效（无构建依赖，Three.js + Sculta Rattle OBJ）",
+  "description": "跑船90天 P0 手机横屏 H5 垂直切片：六岗位 3D 船员按工作作息/值守岗位出现在现场，八工位全有 3D 现场旁站/带班/搭手 NPC（泡面为个人休息无 NPC） + 头顶名字/职位 + 职责链 + 细节设备摆放 + 值班交接章 3D 值班桌/记录簿真实落章 + 泡面注水 3D 茶水桌/水壶/泡面杯按住注水 + 冷水洗脸 3D 盥洗区/鹅颈龙头/红色冷水阀/镜面热雾散开 + 离泊鸣笛 3D 驾驶台侧翼汽笛台/黄铜长笛/拉环拉索/压力表/晨景港面 + 零资源 WebAudio 音效；v1.8 操作帮助/断点续玩/90 天合同时钟，v1.9 三模式选择界面（生涯/联机/无限）（无构建依赖，Three.js + Sculta Rattle OBJ）",
   "scripts": {
     "test": "node tests/rig.test.mjs && node tests/game.test.mjs",
     "serve": "python -m http.server 8765 --bind 127.0.0.1"
