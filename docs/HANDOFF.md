@@ -1,12 +1,25 @@
 # 《跑船90天》项目交接文档
 
-> 最后更新：2026-12-23 07:15（Asia/Shanghai）  
-> 当前版本：**P0 H5 Demo v1.6**  
+> 最后更新：2026-12-23 07:52（Asia/Shanghai）  
+> 当前版本：**P0 H5 Demo v1.7**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`7f4a63e feat: add creased smooth normals and rebuild ship with 3D departure harbour`（本地提交，未 push）；随后文档提交记录该哈希  
+> 最新提交：`798547b feat: align gameplay/HTML wording and add 30 Sculta detail props with staging fixes`（本地提交，未 push）；随后文档提交记录该哈希  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
-## 0. v1.6 增量导读（最新，覆盖下文 v1.1–v1.5 旧值）
+## 0. v1.7 增量导读（最新，覆盖下文 v1.1–v1.6 旧值）
+
+- 当前版本 **v1.7（2026-12-23 07:52）**：用户要求「检查玩法和 html 是否一致，然后继续推进和优化细节和道具摆放」。本轮 **不改八拍规则、八项动作、职责链、CREW_SCHEDULE 与骨骼**，只做一致性复核 + 30 件 Sculta 细节资产 + 道具/站位/构图修正。
+- **一致性核对**：`main.js` 的 75 个 `$('id')` 全部在 `demo/index.html` 存在；八拍与八任务一一对应；`VIEWS`/`SCENE_LABELS`/`GALLERY_VIEWS`/`_showCrewFor` 与 `CREW_SCHEDULE` 的 station 匹配。发现并修掉 5 类口径残留：标题页与历史船期 chip 的 `P0 v1.1` → `P0 v1.7`；工作台注释/eyebrow 由 Canvas2D 特写改为 Sculta 3D 岗位工位；`ship` 场景标签由「港口窗口压缩演示」改为 3D 离泊港区；角色图鉴硬编码 `129 个 Sculta OBJ` 改为 `libEntries('character')` 动态；六页图鉴 OBJ 计数全部动态。`openGallery`/`openTitle` 新增 `setCrewBeat(null)`，避免上一拍排班残留到图鉴/标题（走廊出现不该在的人）。
+- **道具与站位**：`work3d.js` 交接桌 `work_hand_pen` 定位 `(0.34,-0.60,1.255)` + `rotation.z=0.14`（原落在桌下地板）；`stage.js:CREW_SLOTS.bridge.captain` 改 `(1.42,0.70,yaw π-0.52)` 让开四个表盘/车钟杆；`_layoutCrew` 无排班时按 `x|y` 去重共用槽位（老轨/阿岚不叠位）。
+- **构图避让**：`Stage._panView([fx,fy])` 用 `halfH=tan(fov/2)*dist` 与 `aspect` 把半画幅比例换算成世界位移，只挪 `lookAt` 目标、不动相机与投影矩阵（3D 手势投影与头顶名牌链路不变）；`main.js:SHIP_PAN` 试玩 `[0.26,0]` 左移避开右上 254px 警报卡、图鉴 `[0,-0.08]` 上移避开信息卡。
+- **新增 30 件细节**（`--only bridge_ corridor_ cabin_ port_`，全部 `sculta_inspect` 闭合通过）：`BRIDGE` +1（双筒望远镜）、`CORRIDOR` +6（灭火器/救生圈/值班公告板与便签/门牌脚灯五金/浅色收边）、`CABIN` +8（挂钟/搁板与书/圆凳/台灯/挂毛巾/航线图等）、`PORT` +15（五座高杆灯、三辆带箱集卡、储罐罐区、仓库雨棚与通风帽、北堆场三色箱）。`port_truck`/`port_yard_north` 首轮构建因圆角半径/悬空件不合 Sculta 校验失败，调整后重建通过。`Stage` 构造按分组自动挂载，无需改场景装配代码。
+- **规模与测试**：全库 **319 OBJ / 297,942 三角面 / 11,551,961 B（约 11.02 MiB）**，分组 character 30 / ship 19 / engine 13 / bridge 15 / corridor 17 / cabin 24 / work3d 150 / **port 51**。`game.test`、`rig.test` 38,262、`actions-smoke` 46/46、`browser-smoke` 44/44 通过；`view-audit.mjs`（六页图鉴+标题+离泊镜头）、`port-audit.mjs`（港区四机位）、`handover-shot.mjs`（真实盖章 100% good）无 console error。实拍重拍/新增共 50 张（1266×585 JPEG）。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第十轮：three.js `PerspectiveCamera.setViewOffset`（拒绝改投影矩阵，避免影响 `camera.project`/raycaster）、`donmccurdy/three-gltf-viewer` `setContent()`（拒绝包围盒自动构图，借鉴半画幅换算）、three.js 单场景 HUD 讨论（拒绝把 DOM HUD 挂进 3D 场景）。
+- **下一步**：同 v1.6 末尾（NPC 岗位微动作与跨拍过渡 → TapTap 打包（`taptap-cli` 已装，待用户 `auth` 登录并给 app/dev 凭据）→ 联机同步/远端玩家名牌）。8 项动作已全部 3D 化，不要重复做。
+
+---
+
+## 0.1 v1.6 增量导读（上一轮，历史；数值已被 v1.7 覆盖）
 
 - 当前版本 **v1.6（2026-12-23 07:15）**：回应用户反馈「人物建模和其他资产建模还有港口建模似乎都有棱有角的，没有 3D 渲染和实时」——根因是 Sculta 导出的 OBJ 全部没有 `vn`（顶点法线），`assets.js` 原先等价于逐面平面着色。本轮 **不动 OBJ 顶点**，只改运行时法线 + 用 Sculta 重建整船/新增 3D 离泊港区 + 天空薄云。
 - **全库平滑法线（`demo/src/assets.js:buildGeometryFromOBJ`）**：保留 48° 折痕邻接分组；邻面贡献由 1.0 改为「该邻面在当前顶点处的内角」（角加权），修掉球极点/圆柱边缘小面偏置；>48° 的盒子/面板棱边仍为硬边。角色/整船/港口/工位 289 件一次生效。实测标题、角色图鉴、驾驶台、宿舍、整船均明显圆润。
@@ -21,7 +34,7 @@
 
 ---
 
-## 0.1 v1.5 增量导读（上一轮，历史；数值已被 v1.6 覆盖）
+## 0.2 v1.5 增量导读（历史；数值已被 v1.6/v1.7 覆盖）
 
 - 当前版本 **v1.5（2026-12-23 05:48）**：按 §9 完成最后 1 个 2D→3D，把 `port_horn`（离泊鸣笛）升级为 Sculta 3D 驾驶台侧翼汽笛台，`renderer:'3d'`；至此 **8 个动作全部为 3D 工位**（绑扎、应急舵机、油水分离器、护栏保养、值班交接章、泡面注水、冷水洗脸、离泊鸣笛），Canvas2D 真实手势仅保留为历史实现/回退路径（`renderer` 缺省时仍可用）。
 - **新增 24 件 `work_horn_*`（HORN 列表）**：侧翼甲板+防滑筋、黄色警示线、前舷墙+踢脚、7 道加强嵌板、柚木扶手帽、右侧奶油栏杆、汽笛立柱+底座+斜撑+装饰箍、分段扩张黄铜喇叭口+喉管+三道箍环、深色喇叭内壁、托架、青绿压缩空气管、控制盒、黄铜铭牌、压力表盘、黄铜表圈、可摆橙针、拉索悬臂、黄铜滑轮组、橙色拉索静态段、可变长度拉索、橙色拉环、救生圈+四段奶油反光带、汽笛音波环。全库 **247 OBJ / 180,486 三角面 / 7,097,537 B（约 6.77 MiB），work3d 150**。`ASSETS = ... + DETAIL + HANDOVER + MEAL + WASH + HORN`。
@@ -356,6 +369,7 @@ CREW_SCHEDULE[beatId][roleId] = {
 ## 10. 近期提交记录（Git）
 
 ```text
+798547b 2026-12-23 07:52 feat: align gameplay/HTML wording and add 30 Sculta detail props with staging fixes
 7f4a63e 2026-12-23 07:15 feat: add creased smooth normals and rebuild ship with 3D departure harbour
 2553a6c 2026-12-23 02:43 feat: add on-site crew to steering separator and maintenance stations
 cf0639d 2026-12-23 02:03 feat: drive NPC presence by crew work-rest schedule and posts
@@ -371,13 +385,13 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 
 ## 11. 交付核对清单
 
-- [x] v1.6 本地提交已完成（`7f4a63e`）、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
+- [x] v1.7 本地提交已完成（`798547b`，随后文档提交记录该哈希）、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs` 通过。
 - [x] `actions-smoke.mjs` 46/46、`browser-smoke.mjs` 单独 44/44。
-- [x] 289 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（269,934 tris / 10,469,451 B，port 36）；46 张实拍在 `docs/assets/demo/`。
+- [x] 319 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（297,942 tris / 11,551,961 B，port 51）；50 张实拍在 `docs/assets/demo/`。
 - [x] 设计口径、调研留痕、验收记录、资产说明、DEMO README、本交接文档齐备。
 - [ ] 用户提供许可证选择与 bilibilitoy/TapTap 打包 CLI（待用户）。
-- [ ] 剩余 3 个 2D 动作（泡面/冷水脸/鸣笛）3D 化、NPC 动作/过渡、真机与联机（后续迭代）。
+- [ ] NPC 岗位微动作/跨拍过渡、TapTap 打包（需用户 `auth` 登录）、真机与联机（后续迭代；8 项动作已全部 3D 化）。
 
 > 有任何口径冲突，以当前用户最新指示优先，其次 `AGENTS.md` 的最高优先级修正；不确定时先记入 `docs/spec/OPEN_QUESTIONS.md` 并问用户，不悄悄改设计基线。
