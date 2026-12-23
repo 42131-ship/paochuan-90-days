@@ -1,12 +1,20 @@
 # 《跑船90天》项目交接文档
 
-> 最后更新：2026-12-23 07:52（Asia/Shanghai）  
-> 当前版本：**P0 H5 Demo v1.7**  
+> 最后更新：2026-12-23 上午（Asia/Shanghai）  
+> 当前版本：**P0 H5 Demo v1.8**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`798547b feat: align gameplay/HTML wording and add 30 Sculta detail props with staging fixes`（本地提交，未 push）；随后文档提交记录该哈希  
+> 最新提交：`bba1e80 feat: add guided help, checkpoint resume and advancing 90-day contract clock`（本地提交，未 push）  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
-## 0. v1.7 增量导读（最新，覆盖下文 v1.1–v1.6 旧值）
+## 0. v1.8 增量导读（最新，覆盖下文 v1.1–v1.7 旧值）
+
+- 当前版本 **v1.8（2026-12-23 上午）**：用户要求「查看 GitHub 上同类型游戏玩法以及流程，先自己跑通一遍查看是否有 bug 或者未完善的地方，再根据 GitHub 针对性修缮」。本轮 **不改八拍规则/八项动作/职责链/CREW_SCHEDULE/骨骼，不新增 OBJ**（仍 319 件 / 297,942 tris / 11,551,961 B），只做完整流程走查 + GitHub 同类流程对照修缮。
+- **自查发现并修掉 3 处**：`refreshActionUI` 完成态进度条钉 100%；`startRun` 清隐藏层文本与 toast 定时器；`updateCrewLabels` 在结算/菜单/职责板/帮助任一 overlay 时隐藏名牌层（原结算「返回标题」按钮被头顶名牌遮挡）。
+- **流程闭环（对照 `Ship-Happens`/`seafarers-of-splorr`/`voyage`/`cruise-ships-gui`/`tiller`，见 `RESEARCH_LOG.md` 第十一轮）**：opt-in `#howto` 操作帮助（标题「怎么玩」/菜单「操作帮助」/`H` 键、`Esc` 优先关闭、打开时暂停节拍、不自动弹出）；`GameSession.serialize()/restore()` 版本化 `v:1` 快照 + `paochuan90.save.v1` 断点续玩（开局/收工/下班/切后台/回标题写、结算清；刷新后「继续值班 · 第 NN / 08 班」+「重开一条船期（放弃断点）」；动作中途快照重放警报开头）；`dayOffset` 由完成船期数推进 90 天合同时钟（HUD/标题 chip/结算 summary 一致，首局仍 23/90）。**拒绝**随机事件/死亡硬重来/包围盒构图/改投影矩阵。
+- **规模与测试**：资产数不变（319 OBJ / 297,942 tris / 11,551,961 B；port 51）；`game.test`（新增快照/恢复/损坏快照/天数单测）、`rig.test` 38,262、`browser-smoke` 44/44、`actions-smoke` 46/46、`flow-audit` 26/26 全过；实拍 53 张。
+- **下一步**：同 v1.7 末尾（NPC 岗位微动作与跨拍过渡 → TapTap 打包（`taptap-cli` 已装，待用户 `auth` 登录并给 app/dev 凭据）→ 联机同步/远端玩家名牌）。8 项动作已全部 3D 化，不要重复做。
+
+### v1.7 增量（上一轮，历史）
 
 - 当前版本 **v1.7（2026-12-23 07:52）**：用户要求「检查玩法和 html 是否一致，然后继续推进和优化细节和道具摆放」。本轮 **不改八拍规则、八项动作、职责链、CREW_SCHEDULE 与骨骼**，只做一致性复核 + 30 件 Sculta 细节资产 + 道具/站位/构图修正。
 - **一致性核对**：`main.js` 的 75 个 `$('id')` 全部在 `demo/index.html` 存在；八拍与八任务一一对应；`VIEWS`/`SCENE_LABELS`/`GALLERY_VIEWS`/`_showCrewFor` 与 `CREW_SCHEDULE` 的 station 匹配。发现并修掉 5 类口径残留：标题页与历史船期 chip 的 `P0 v1.1` → `P0 v1.7`；工作台注释/eyebrow 由 Canvas2D 特写改为 Sculta 3D 岗位工位；`ship` 场景标签由「港口窗口压缩演示」改为 3D 离泊港区；角色图鉴硬编码 `129 个 Sculta OBJ` 改为 `libEntries('character')` 动态；六页图鉴 OBJ 计数全部动态。`openGallery`/`openTitle` 新增 `setCrewBeat(null)`，避免上一拍排班残留到图鉴/标题（走廊出现不该在的人）。
@@ -369,6 +377,7 @@ CREW_SCHEDULE[beatId][roleId] = {
 ## 10. 近期提交记录（Git）
 
 ```text
+bba1e80 2026-12-23 上午 feat: add guided help, checkpoint resume and advancing 90-day contract clock
 798547b 2026-12-23 07:52 feat: align gameplay/HTML wording and add 30 Sculta detail props with staging fixes
 7f4a63e 2026-12-23 07:15 feat: add creased smooth normals and rebuild ship with 3D departure harbour
 2553a6c 2026-12-23 02:43 feat: add on-site crew to steering separator and maintenance stations
@@ -385,11 +394,11 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 
 ## 11. 交付核对清单
 
-- [x] v1.7 本地提交已完成（`798547b`，随后文档提交记录该哈希）、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
+- [x] v1.7 本地提交已完成（`798547b`）、v1.8 本地提交已完成（，随后文档提交记录该哈希）、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs` 通过。
-- [x] `actions-smoke.mjs` 46/46、`browser-smoke.mjs` 单独 44/44。
-- [x] 319 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（297,942 tris / 11,551,961 B，port 51）；50 张实拍在 `docs/assets/demo/`。
+- [x] `actions-smoke.mjs` 46/46、`browser-smoke.mjs` 单独 44/44、`flow-audit.mjs` 26/26（v1.8 流程闭环）。
+- [x] 319 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（297,942 tris / 11,551,961 B，port 51）；53 张实拍在 `docs/assets/demo/`。
 - [x] 设计口径、调研留痕、验收记录、资产说明、DEMO README、本交接文档齐备。
 - [ ] 用户提供许可证选择与 bilibilitoy/TapTap 打包 CLI（待用户）。
 - [ ] NPC 岗位微动作/跨拍过渡、TapTap 打包（需用户 `auth` 登录）、真机与联机（后续迭代；8 项动作已全部 3D 化）。
