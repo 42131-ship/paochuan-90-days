@@ -1,12 +1,20 @@
 # 《跑船90天》项目交接文档
 
 > 最后更新：2026-12-23 上午（Asia/Shanghai）  
-> 当前版本：**P0 H5 Demo v1.8**  
+> 当前版本：**P0 H5 Demo v1.9**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`bba1e80 feat: add guided help, checkpoint resume and advancing 90-day contract clock`（本地提交，未 push）  
+> 最新提交：`6d9ee64 feat: hide art-reference card and add three-mode select`（本地提交，未 push）；前一次 `bba1e80 feat: add guided help, checkpoint resume and advancing 90-day contract clock`  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
-## 0. v1.8 增量导读（最新，覆盖下文 v1.1–v1.7 旧值）
+## 0. v1.9 增量导读（最新，覆盖下文 v1.1–v1.8 旧值）
+
+- 当前版本 **v1.9（2026-12-23 上午）**：用户要求「主菜单中的美术主参考删掉（只是删掉显示，避免玩家进入看到以为抄袭，实际美术和参考还是按照这两款游戏来），现在进度还是垂直切片，完全体至少要几个界面选择：生涯 / 联机 / 无限模式」。本轮**不改八拍规则、八项动作、职责链、CREW_SCHEDULE、骨骼，不新增 OBJ**（仍 319 件 / 297,942 tris / 11,551,961 B）。
+- **只删显示**：移除 `demo/index.html` 标题页 `.ref-card`（「美术主参考 / 渔力全开 × 求救航空」）与对应 CSS；`docs/ART_DIRECTION.md`、`docs/spec/OPEN_QUESTIONS.md`、`AGENTS.md`、`README.md` 的美术参考口径**原样保留**，实际美术与参考仍按锁定口径执行，资产/色板/建模一分未动。
+- **模式选择界面**：标题 `#btnModes`「选择游戏模式」+ `#modeSelect` 三卡（生涯可进 P0 垂直切片；联机/无限禁用并写明所需条件）；`M` 键开关、`Esc` 优先关闭；并入 `updateCrewLabels` overlay 名单与 `updatePlay` 的 `sheetOpen` 判定；`openTitle`/`startRun` 清理层；`btnStart` 保留为默认生涯入口，44/46/26 项既有回归链路不变。
+- **完全体规格**：新建 [`docs/GAME_MODES.md`](GAME_MODES.md)（界面结构、生涯成长链、联机证书/资历/金钱同步字段与冲突规则、无限模式 `voyageId + shipType + shipAgeBand` 匹配键与统一实习起步）；开源对照 `open-match`/`nakama`/`space-station-14` 见 `RESEARCH_LOG.md` 第十二轮。
+- **规模与测试**：资产数不变；`.work/modes-audit.mjs` 16/16、`game.test`、`rig.test` 38,262、`browser-smoke` 44/44、`actions-smoke` 46/46、`flow-audit` 26/26 全过；实拍 54 张。
+
+## 0. v1.8 增量导读（历史，规则未变）
 
 - 当前版本 **v1.8（2026-12-23 上午）**：用户要求「查看 GitHub 上同类型游戏玩法以及流程，先自己跑通一遍查看是否有 bug 或者未完善的地方，再根据 GitHub 针对性修缮」。本轮 **不改八拍规则/八项动作/职责链/CREW_SCHEDULE/骨骼，不新增 OBJ**（仍 319 件 / 297,942 tris / 11,551,961 B），只做完整流程走查 + GitHub 同类流程对照修缮。
 - **自查发现并修掉 3 处**：`refreshActionUI` 完成态进度条钉 100%；`startRun` 清隐藏层文本与 toast 定时器；`updateCrewLabels` 在结算/菜单/职责板/帮助任一 overlay 时隐藏名牌层（原结算「返回标题」按钮被头顶名牌遮挡）。
@@ -371,12 +379,14 @@ CREW_SCHEDULE[beatId][roleId] = {
 4. **扩场景前的判断**：若做机舱/休息舱可走，需同步扩展主 Stage 布局与 `CREW_SCHEDULE.place` 可见性；否则继续用岗位板如实说明。
 5. **真机/打包**：向用户确认 bilibilitoy/TapTap 打包 CLI、许可证；验横屏全屏、触控热区、iOS 音频解锁、SwiftShader 之外真机帧率；可考虑按需重绘/脏区优化。
 6. **联机阶段**：再引入房间/工位槽/班次级同步；角色 avatar 与名牌统一走 `ROLES` + `crewMaterials/CrewActor` + 头顶名牌投影，避免远端画风不一；鉴权/昵称审核先于匹配。
+7. **完全体三模式**：按 [`docs/GAME_MODES.md`](GAME_MODES.md) 推进——生涯先补专业/起点与资历晋升界面，联机先定证书/资历/金钱同步协议与服务端存档签名，无限先定 `voyageId + shipType + shipAgeBand` 匹配键与统一实习起步；P0 的 `#modeSelect` 已把三个入口摆上主菜单。
 
 ---
 
 ## 10. 近期提交记录（Git）
 
 ```text
+6d9ee64 2026-12-23 上午 feat: hide art-reference card and add three-mode select
 bba1e80 2026-12-23 上午 feat: add guided help, checkpoint resume and advancing 90-day contract clock
 798547b 2026-12-23 07:52 feat: align gameplay/HTML wording and add 30 Sculta detail props with staging fixes
 7f4a63e 2026-12-23 07:15 feat: add creased smooth normals and rebuild ship with 3D departure harbour
@@ -394,12 +404,12 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 
 ## 11. 交付核对清单
 
-- [x] v1.7 本地提交已完成（`798547b`）、v1.8 本地提交已完成（`bba1e80`，随后文档提交记录该哈希）、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
+- [x] v1.7（`798547b`）、v1.8（`bba1e80`）、v1.9（`6d9ee64`，随后文档提交记录该哈希）本地提交已完成、工作树 clean；`origin/main` 尚未推送（待用户确认后 push）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs` 通过。
-- [x] `actions-smoke.mjs` 46/46、`browser-smoke.mjs` 单独 44/44、`flow-audit.mjs` 26/26（v1.8 流程闭环）。
-- [x] 319 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（297,942 tris / 11,551,961 B，port 51）；53 张实拍在 `docs/assets/demo/`。
-- [x] 设计口径、调研留痕、验收记录、资产说明、DEMO README、本交接文档齐备。
+- [x] `actions-smoke.mjs` 46/46、`browser-smoke.mjs` 单独 44/44、`flow-audit.mjs` 26/26（v1.8 流程闭环）、`.work/modes-audit.mjs` 16/16（v1.9 模式界面）。
+- [x] 319 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（297,942 tris / 11,551,961 B，port 51）；54 张实拍在 `docs/assets/demo/`（新增 `p0-mode-select`）。
+- [x] 设计口径、调研留痕、验收记录、资产说明、DEMO README、完全体模式规格（`docs/GAME_MODES.md`）、本交接文档齐备。
 - [ ] 用户提供许可证选择与 bilibilitoy/TapTap 打包 CLI（待用户）。
 - [ ] NPC 岗位微动作/跨拍过渡、TapTap 打包（需用户 `auth` 登录）、真机与联机（后续迭代；8 项动作已全部 3D 化）。
 
