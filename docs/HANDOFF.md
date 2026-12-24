@@ -433,7 +433,7 @@ CREW_SCHEDULE[beatId][roleId] = {
 
 ```text
 fb5960a 2026-12-24 feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements
-a4232ad docs: record v1.11 commit hash in handoff  # 本提交（git log -1 校验）
+ab9e2df docs: record v1.11 commit hash in handoff  # 本提交（git log -1 校验）
 e28cf04 2026-12-24 上午 docs: record v1.10 commit hash in handoff
 cbe495b 2026-12-24 上午 feat: add NPC post micro-motions and entrance fade transitions
 6d9ee64 2026-12-23 上午 feat: hide art-reference card and add three-mode select
