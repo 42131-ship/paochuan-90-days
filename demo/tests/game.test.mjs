@@ -504,6 +504,93 @@ const v11Events = await import('../src/events.js');
   assert.ok(legacyR.event && legacyR.event.reacted === false, 'legacy restore re-draws its card silently');
 }
 
+// ---------------------------------------------------------------------------
+// v1.12: full ship manning roster (19 posts / 3 departments), who-tagged
+// deterministic crew event cards (41 new, pool 78), baseline unchanged.
+// ---------------------------------------------------------------------------
+const v12Roster = await import('../src/roster.js');
+{
+  const { DEPARTMENTS, ROSTER, ROSTER_IDS, rankById, rosterByDept, crewNameForRank, cardsForRank, rosterStats } = v12Roster;
+  const allEvents = v11Events.EVENTS;
+  assert.equal(DEPARTMENTS.length, 3);
+  assert.deepEqual(DEPARTMENTS.map((d) => d.id), ['deck', 'engine', 'catering']);
+  assert.equal(ROSTER.length, 19);
+  assert.equal(new Set(ROSTER_IDS).size, 19);
+  const st = rosterStats();
+  assert.equal(st.total, 19);
+  assert.deepEqual(st.byDept, { deck: 10, engine: 7, catering: 2 });
+  assert.equal(st.named, 6, 'six named P0 crew map onto roster posts');
+  assert.equal(st.optional, 4, 'carpenter / welder / ETO / steward are ship-type optional');
+  assert.equal(st.cards, 67, '67 of 78 event cards are tied to a post');
+  const titles = ROSTER.map((r) => r.title).join('|');
+  for (const t of ['船长', '大副', '二副', '三副', '水手长', '木工', '舵工', '值班水手', '实习水手', '焊工',
+    '轮机长（老轨）', '大管', '二管', '三管', '电机员（ETO）', '值班机工', '实习机工', '大厨', '大台（服务员）']) {
+    assert.ok(titles.includes(t), `roster covers ${t}`);
+  }
+  for (const r of ROSTER) {
+    assert.ok(r.id && r.title && r.short && r.en && r.cert && r.berth && r.manning && r.quote, `${r.id} identity fields`);
+    assert.ok(DEPARTMENTS.some((d) => d.id === r.dept), `${r.id} department`);
+    assert.ok(Array.isArray(r.duties) && r.duties.length >= 3, `${r.id} explicit duties`);
+    assert.ok(r.authority && r.authority.length > 8, `${r.id} authority boundary`);
+    if (r.supervisor) assert.ok(rankById(r.supervisor), `${r.id} valid supervisor`);
+    else assert.equal(r.id, 'captain', 'only captain reports outside the roster');
+    if (r.roleId) { assert.ok(ROLES[r.roleId], `${r.id} maps to named ROLES`); assert.ok(crewNameForRank(r.id).length > 0); }
+    else assert.equal(crewNameForRank(r.id), '');
+    assert.ok(cardsForRank(r.id).length >= 1, `${r.id} has at least one person card`);
+  }
+  assert.equal(rosterByDept('deck').length + rosterByDept('engine').length + rosterByDept('catering').length, 19);
+  for (const id of roleIds) {
+    const post = ROSTER.find((r) => r.roleId === id);
+    assert.ok(post, `named role ${id} has a roster post`);
+    assert.ok(cardsForRank(post.id).length >= 2, `${post.id} has several cards`);
+  }
+  for (const ev of allEvents) if (ev.who) assert.ok(rankById(ev.who), `event ${ev.id} who=${ev.who} is a roster post`);
+  assert.equal(allEvents.length, 78);
+  assert.equal(allEvents.filter((e) => e.who).length, 67);
+  const newCrewCards = allEvents.slice(37);
+  assert.equal(newCrewCards.length, 41, '41 new v1.12 crew cards appended');
+  for (const ev of newCrewCards) {
+    assert.ok(ev.who && ev.tag && ev.title && ev.text && ev.reply, `crew card ${ev.id} shape`);
+    assert.equal(ev.options, undefined, 'person cards are never A/B choices');
+    assert.deepEqual(ev.effects, { meme: 1 }, `${ev.id} auto effect stays meme-only +1`);
+    assert.ok(ev.replyEffects && ev.replyEffects.sanity >= 1 && !ev.replyEffects.assessment, `${ev.id} reply only touches sanity`);
+    assert.equal(ev.replyEffects.fatigue, undefined);
+  }
+  // Baseline still untouched by the bigger pool: same 8 cards worth of meme,
+  // steady ending and exactly the three legacy achievements.
+  const base = new GameSession();
+  let bg = 0;
+  while (!base.finished && bg++ < 4000) { if (base.taskActive) { base.resolveTask('good'); base.skip(); } else base.tick(0.1); }
+  assert.equal(base.summary.meme, 8, 'bare WX-0412 auto meme stays 8');
+  assert.equal(base.summary.ending, 'steady');
+  assert.deepEqual(base.summary.achievements.sort(), ['all_good', 'first_watch', 'saver'].sort());
+  assert.deepEqual(base.stats, { fatigue: 56, seasick: 47, sanity: 94 });
+  assert.equal(base.summary.salary, 7280);
+  assert.ok(base.summary.eventLog.length === 8 && base.summary.eventLog.every((e) => 'who' in e && e.who), 'event log keeps who tag');
+  // Every seed plays a deterministic sequence with several crew-tagged posts.
+  for (const seed of v11Events.VOYAGE_SEEDS.map((s) => s.id)) {
+    const a = new GameSession({ seed });
+    let i = 0;
+    while (!a.finished && i++ < 4000) { if (a.taskActive) { a.resolveTask('good'); a.skip(); } else a.tick(0.1); }
+    assert.equal(a.summary.ending, 'steady', `seed ${seed} remains steady with 78-card pool`);
+    assert.ok(a.summary.eventLog.filter((e) => e.who).length >= 3, `seed ${seed} surfaces crew cards`);
+    assert.ok(a.summary.meme >= 8 && a.summary.meme <= 9, `seed ${seed} meme 8-9 like before`);
+  }
+  // Gear run still reaches legend; legend card & ending unchanged.
+  const gear12 = new GameSession({ loadout: ['lucky_sock', 'earplugs', 'grip_shoes'] });
+  let gg = 0;
+  while (!gear12.finished && gg++ < 4000) { if (gear12.taskActive) { gear12.resolveTask('good'); gear12.skip(); } else gear12.tick(0.1); }
+  assert.equal(gear12.summary.ending, 'legend');
+  assert.ok(gear12.summary.achievements.includes('sea_legend'));
+  assert.ok(gear12.summary.meme >= 10);
+  // Practice and snapshot still carry who tags round-trip.
+  const pr12 = new GameSession({ practiceTask: 'lash_cargo', seed: 'WX-0419' });
+  const snap12 = JSON.parse(JSON.stringify(pr12.serialize()));
+  assert.equal(snap12.eventLog[0].who !== undefined, true);
+  const rest12 = GameSession.restore(snap12);
+  assert.equal(rest12.event.who, pr12.event.who);
+}
+
 console.log('game tests passed:', {
   beats: BEATS.length, tasks: Object.keys(TASKS).length,
   gestureEngines: 5,

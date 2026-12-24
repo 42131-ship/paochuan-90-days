@@ -99,22 +99,22 @@ export function hash32(str) {
 export const EVENTS = Object.freeze([
   // ---- shift1 04:00-08:00 风暴夜值班 ----
   {
-    id: 's1_radio_ktv', beats: ['shift1'], priority: 1, tag: '对讲机', title: '串台了',
+    id: 's1_radio_ktv', who: 'chiefEngineer', beats: ['shift1'], priority: 1, tag: '对讲机', title: '串台了',
     text: '对讲机突然切进隔壁船：有人在唱《爱如火》，还破音了。老轨默默把音量拧小。',
     reply: '回个 1', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
   {
-    id: 's1_group_1', beats: ['shift1'], priority: 1, tag: '船讯群', title: '收到请回复',
+    id: 's1_group_1', who: 'captain', beats: ['shift1'], priority: 1, tag: '船讯群', title: '收到请回复',
     text: '岸基调度：收到请回复。全船秒回 26 个“1”，船长回了一个“。”',
     reply: '跟队形', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
   {
-    id: 's1_hat', beats: ['shift1'], priority: 1, tag: '甲板', title: '帽子贴纸',
+    id: 's1_hat', who: 'bosun', beats: ['shift1'], priority: 1, tag: '甲板', title: '帽子贴纸',
     text: '安全帽上贴的“暴富”被海风吹翻成“暴负”。老周：挺押韵，别撕。',
     reply: '笑一个', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
   {
-    id: 's1_frost_seed', beats: ['shift1'], priority: 2, when: { seed: 'WX-0414' }, tag: '冷锋', title: '冷锋到货',
+    id: 's1_frost_seed', who: 'chiefEngineer', beats: ['shift1'], priority: 2, when: { seed: 'WX-0414' }, tag: '冷锋', title: '冷锋到货',
     text: '体感温度直降 8℃，手机先一步冻关机。老轨：这叫物理防沉迷。',
     reply: '搓搓手', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 2, seasick: 2 },
   },
@@ -126,17 +126,17 @@ export const EVENTS = Object.freeze([
 
   // ---- storm 06:10 全船强制协作 ----
   {
-    id: 'st_qun', beats: ['storm'], priority: 1, tag: '船讯群', title: '吻住，别方',
+    id: 'st_qun', who: 'chiefEngineer', beats: ['storm'], priority: 1, tag: '船讯群', title: '吻住，别方',
     text: '老轨在群里打“稳住，别慌”，手一抖发成“吻住，别方”。全船没人敢纠正。',
     reply: '收到', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
   {
-    id: 'st_tug_chat', beats: ['storm'], priority: 1, tag: '对讲机', title: '拖轮串线',
+    id: 'st_tug_chat', who: 'chiefMate', beats: ['storm'], priority: 1, tag: '对讲机', title: '拖轮串线',
     text: '拖轮频道突然来一句：“船上还有烤肠吗？”大副：先看舵机，靠港再说。',
     reply: '回个 1', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
   {
-    id: 'st_flipflop', beats: ['storm'], priority: 2, when: { seed: 'WX-0417' }, tag: '甲板', title: '拖鞋失踪',
+    id: 'st_flipflop', who: 'bosun', beats: ['storm'], priority: 2, when: { seed: 'WX-0417' }, tag: '甲板', title: '拖鞋失踪',
     text: '一个浪打上甲板，老周的拖鞋只剩一只。他说另一只已经先去下一个港口了。',
     reply: '节哀', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 2, seasick: 3 },
   },
@@ -148,12 +148,12 @@ export const EVENTS = Object.freeze([
 
   // ---- handover 08:00 交接班 ----
   {
-    id: 'ho_read', beats: ['handover'], priority: 1, tag: '船讯群', title: '已读乱回',
+    id: 'ho_read', who: 'chiefMate', beats: ['handover'], priority: 1, tag: '船讯群', title: '已读乱回',
     text: '大副发“交接记录拍照发群”。你回“好的老板”，全船沉默，阿岚替你补了句“收到”。',
     reply: '撤回重发', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
   {
-    id: 'ho_heartbeat', beats: ['handover'], priority: 1, tag: '航海日志', title: '心电图',
+    id: 'ho_heartbeat', who: 'ab', beats: ['handover'], priority: 1, tag: '航海日志', title: '心电图',
     text: '浪一晃，阿岚的字迹歪成心电图。大副：字能认出来就行，比上趟强。',
     reply: '夸一句', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
@@ -165,34 +165,34 @@ export const EVENTS = Object.freeze([
 
   // ---- meal 09:00 个人休息 ----
   {
-    id: 'me_melon', beats: ['meal'], priority: 1, tag: '餐厅', title: '冬瓜开会',
+    id: 'me_melon', who: 'bosun', beats: ['meal'], priority: 1, tag: '餐厅', title: '冬瓜开会',
     text: '今日菜单：冬瓜炖冬瓜，配冬瓜汤。老周：船上伙食的标准是保命，不是享受。',
     reply: '添碗汤', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
   {
-    id: 'me_lgm', beats: ['meal'], priority: 1, tag: '餐厅', title: '老干妈失踪',
+    id: 'me_lgm', who: 'captain', beats: ['meal'], priority: 1, tag: '餐厅', title: '老干妈失踪',
     text: '餐厅那瓶老干妈又不见了。全船群开始悬赏，船长说：查监控，不查手机功耗。',
     reply: '提供线索', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
   {
-    id: 'me_zip_tie', beats: ['meal'], priority: 1, tag: '生活区', title: '餐具哲学',
+    id: 'me_zip_tie', who: 'ab', beats: ['meal'], priority: 1, tag: '生活区', title: '餐具哲学',
     text: '泡面没有叉子，你用两根扎带夹面。阿岚：还挺专业，像做手术。',
     reply: '骄傲', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
   {
-    id: 'me_oven_seed', beats: ['meal'], priority: 2, when: { seed: 'WX-0419' }, tag: '机舱', title: '机舱 41℃',
+    id: 'me_oven_seed', who: 'chiefEngineer', beats: ['meal'], priority: 2, when: { seed: 'WX-0419' }, tag: '机舱', title: '机舱 41℃',
     text: '机舱热到 41℃，老轨发来的语音有气无力：“我没事，就是有点熟。”',
     reply: '送瓶水', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 2 },
   },
   {
-    id: 'me_tea', beats: ['meal'], priority: 2, when: { hasItem: 'ginger_tea' }, tag: '保温杯', title: '姜茶开光',
+    id: 'me_tea', who: 'bosun', beats: ['meal'], priority: 2, when: { hasItem: 'ginger_tea' }, tag: '保温杯', title: '姜茶开光',
     text: '保温杯拧开，姜味飘满生活区。老周探头：分一口？就一口。',
     reply: '不给', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 2 },
   },
 
   // ---- shift3 20:00-24:00 设备告警 ----
   {
-    id: 's3_mishear', beats: ['shift3'], priority: 1, tag: '对讲机', title: '听岔了',
+    id: 's3_mishear', who: 'chiefEngineer', beats: ['shift3'], priority: 1, tag: '对讲机', title: '听岔了',
     text: '机舱太吵，老轨喊“排污阀”，你听成“排我”，差点把自己拧了。老轨：先拧阀。',
     reply: '我没事', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
@@ -202,7 +202,7 @@ export const EVENTS = Object.freeze([
     reply: '管住嘴', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
   {
-    id: 's3_humid_seed', beats: ['shift3'], priority: 2, when: { seed: 'WX-0508' }, tag: '走廊', title: '回南天',
+    id: 's3_humid_seed', who: 'ab', beats: ['shift3'], priority: 2, when: { seed: 'WX-0508' }, tag: '走廊', title: '回南天',
     text: '走廊墙在出水，扶手像刚洗完澡。阿岚说这叫“船内天气预报：局部有雨”。',
     reply: '扶稳', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 2, seasick: 1 },
   },
@@ -219,7 +219,7 @@ export const EVENTS = Object.freeze([
     reply: '我醒着', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
   {
-    id: 'n4_splash', beats: ['night4'], priority: 1, tag: '盥洗区', title: '对讲机进水',
+    id: 'n4_splash', who: 'ab', beats: ['night4'], priority: 1, tag: '盥洗区', title: '对讲机进水',
     text: '冷水一激灵，水花溅到对讲机上。阿岚：它要是哑了，今晚你就得靠吼。',
     reply: '擦擦', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
@@ -236,49 +236,49 @@ export const EVENTS = Object.freeze([
 
   // ---- dawn 04:00 风暴余波 ----
   {
-    id: 'da_salt', beats: ['dawn'], priority: 1, tag: '保养', title: '已读乱回',
+    id: 'da_salt', who: 'bosun', beats: ['dawn'], priority: 1, tag: '保养', title: '已读乱回',
     text: '刚刷好的漆被海风糊了一层盐雾，像没发送成功的消息又被退了回来。老周：再刷，别破防。',
     reply: '再刷一遍', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
   {
-    id: 'da_gull', beats: ['dawn'], priority: 1, tag: '甲板', title: '海鸥差评',
+    id: 'da_gull', who: 'bosun', beats: ['dawn'], priority: 1, tag: '甲板', title: '海鸥差评',
     text: '一只海鸥落在刚除锈的护栏上，看了看，留下一条白色差评。老周：别追，追不上。',
     reply: '给差评', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
   {
-    id: 'da_drill', beats: ['dawn'], priority: 1, tag: '全船广播', title: '演习警报',
+    id: 'da_drill', who: 'bosun', beats: ['dawn'], priority: 1, tag: '全船广播', title: '演习警报',
     text: '突然拉响消防演习警报，老周逐舱点名：“毛巾捂口鼻，别坐电梯。”虽然是演习，脚步还是快了两拍。',
     reply: '已就位', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
   {
-    id: 'da_shake', beats: ['dawn'], priority: 2, when: { minFatigue: 60 }, tag: '身体', title: '手抖成筛子',
+    id: 'da_shake', who: 'bosun', beats: ['dawn'], priority: 2, when: { minFatigue: 60 }, tag: '身体', title: '手抖成筛子',
     text: '钢丝刷在手里抖成筋膜枪，老周看了一眼：“卡带，先喘口气再刷。”',
     reply: '喘口气', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 2, fatigue: 3 },
   },
   {
-    id: 'da_sock', beats: ['dawn'], priority: 2, when: { hasItem: 'lucky_sock' }, tag: '显眼包', title: '红袜出圈',
+    id: 'da_sock', who: 'bosun', beats: ['dawn'], priority: 2, when: { hasItem: 'lucky_sock' }, tag: '显眼包', title: '红袜出圈',
     text: '你弯腰刷漆，露出一截红袜。老周沉默三秒：行，本命年上船，海风都得让路。',
     reply: '本命年', replyMeme: 2, replyEffects: { sanity: 2 }, effects: { meme: 2 },
   },
 
   // ---- port 04:30 港口窗口 ----
   {
-    id: 'po_tug_late', beats: ['port'], priority: 1, tag: '驾驶台', title: '拖轮马上到',
+    id: 'po_tug_late', who: 'captain', beats: ['port'], priority: 1, tag: '驾驶台', title: '拖轮马上到',
     text: '拖轮在对讲机里说“马上到”，这句话你 20 分钟前就听过了。船长：先把缆备好，别催。',
     reply: '再等等', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
   {
-    id: 'po_pilot', beats: ['port'], priority: 1, tag: '引航员', title: '缆绳够吗',
+    id: 'po_pilot', who: 'chiefMate', beats: ['port'], priority: 1, tag: '引航员', title: '缆绳够吗',
     text: '引航员上船第一句：“缆绳够不够？”大副：“够，比我的睡眠时间富裕。”',
     reply: '够用', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
   {
-    id: 'po_signal', beats: ['port'], priority: 1, tag: '码头', title: '信号满格',
+    id: 'po_signal', who: 'captain', beats: ['port'], priority: 1, tag: '码头', title: '信号满格',
     text: '靠港瞬间手机信号满格，全船同时低头，像一场没有口令的集会。船长：先干活，再刷。',
     reply: '就刷一下', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
   {
-    id: 'po_fx', beats: ['port'], priority: 1, tag: '船讯群', title: '汇率研究',
+    id: 'po_fx', who: 'chiefEngineer', beats: ['port'], priority: 1, tag: '船讯群', title: '汇率研究',
     text: '工资还没到账，群里已经开始研究汇率了。老轨：先离泊，钱跑不了。',
     reply: '看看再说', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
   },
@@ -296,6 +296,228 @@ export const EVENTS = Object.freeze([
     id: 'po_wage', beats: ['port'], priority: 2, when: { minDay: 24 }, tag: '船讯群', title: '工资到账',
     text: '短信：工资到账。你还没来得及高兴，房租、话费和花呗已经先开了个会。',
     reply: '先存着', replyMeme: 2, replyEffects: { sanity: 2 }, effects: { meme: 2 },
+  },
+  // ---- v1.12: crew & post cards (41 more; total pool 78). All are ticker
+  // posts + one-tap replies; `effects` is only 节目效果 +1 so the balance and
+  // legacy WX-0412 baseline numbers never drift; `who` links to roster.js.
+  {
+    id: 's1_2nd_chart', who: 'secondMate', beats: ['shift1'], priority: 1, tag: '二副', title: '海图更新',
+    text: '二副抱着航海通告进来：“昨晚海图改版，航线终点从‘家’改成‘下一个港’。”',
+    reply: '收到', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 's1_3rd_drill', who: 'thirdMate', beats: ['shift1'], priority: 1, tag: '三副', title: '救生衣点验',
+    text: '三副清点救生衣：“少一件，谁拿去当枕头了？”老周看向你，你看向天花板。',
+    reply: '不是我', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 's1_oiler_dip', who: 'oiler', beats: ['shift1'], priority: 1, tag: '值班机工', title: '量油尺',
+    text: '值班机工报油位：“左舱够，右舱悬，量油尺拔出来像刚蘸了墨。”',
+    reply: '记上', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
+  },
+  {
+    id: 's1_eto_alarm', who: 'eto', beats: ['shift1'], priority: 1, tag: '电机员 ETO', title: '报警合唱团',
+    text: '电机员调报警屏：“别慌，这是演习模式。”话音刚落，全船警报一起唱起来。',
+    reply: '关小声', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 's1_cook_porridge', who: 'cook', beats: ['shift1'], priority: 2, when: { seed: 'WX-0414' }, tag: '大厨', title: '早餐玄学',
+    text: '大厨宣布早餐：白粥、馒头、榨菜“按心情排列组合”。老轨说这叫稳定变量。',
+    reply: '再来一碗', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+
+  // ---- storm ----
+  {
+    id: 'st_2e_ballast', who: 'secondEngineer', beats: ['storm'], priority: 1, tag: '大管', title: '压载水跳舞',
+    text: '大管盯着压载舱液位：“晃吧，晃匀了船就稳。”你听着像在安慰船，也在安慰自己。',
+    reply: '稳住', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'st_qm_helm', who: 'qm', beats: ['storm'], priority: 2, when: { minSeasick: 55 }, tag: '舵工', title: '手操舵',
+    text: '舵工把舵轮让给你感受两秒：“就两秒，别贪。”你盯着罗经，像在开一台很贵的方向盘。',
+    reply: '还给师傅', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'st_carpenter_plug', who: 'carpenter', beats: ['storm'], priority: 1, tag: '木工', title: '木楔子',
+    text: '木工拎着木楔子路过：“松了就楔，楔不住就喊我。”大副：这句话适合贴在驾驶台。',
+    reply: '记住了', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'st_welder_grind', who: 'welder', beats: ['storm'], priority: 2, when: { seed: 'WX-0417' }, tag: '焊工', title: '焊花四溅',
+    text: '焊工在遮蔽处补焊护舷，火花被浪一扑，像给风暴配了免费的烟花。',
+    reply: '戴面罩', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
+  },
+  {
+    id: 'st_humid_2e', who: 'thirdEngineer', beats: ['storm'], priority: 1, tag: '二管', title: '分油机叹气',
+    text: '二管盯着分油机：“它在叹气，不是坏了，是提醒我该排渣。”',
+    reply: '排一下', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+
+  // ---- handover ----
+  {
+    id: 'ho_2m_noon', who: 'secondMate', beats: ['handover'], priority: 1, tag: '二副', title: '日志接龙',
+    text: '二副接航海日志：“上一位写‘海况：正常’，浪在窗外问：你再说一遍？”',
+    reply: '如实写', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'ho_3e_log', who: 'thirdEngineer', beats: ['handover'], priority: 1, tag: '二管', title: '机舱日志',
+    text: '二管交班只写了一句：“主机活着。”老轨批注：“请补充活着的方式。”',
+    reply: '补充', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'ho_4e_oily', who: 'fourthEngineer', beats: ['handover'], priority: 2, when: { maxSanity: 45 }, tag: '三管', title: '三管袖口',
+    text: '三管伸手递扳手，袖口比手套还黑。大副：先去洗手，再摸舵机参数。',
+    reply: '先洗手', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
+  },
+  {
+    id: 'ho_ab_tea', who: 'ab', beats: ['handover'], priority: 1, tag: '值班水手', title: '缸子文化',
+    text: '阿岚交班前灌满保温杯：“这只缸子见证了三任水手长。”老周：才三任，说明还没坏。',
+    reply: '续上', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'ho_eto_check', who: 'eto', beats: ['handover'], priority: 1, tag: '电机员 ETO', title: '交接清单',
+    text: '电机员递来一页交接清单，双面打印还有小字备注。大副：行，比简历还详细。',
+    reply: '签收', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
+  },
+
+  // ---- meal ----
+  {
+    id: 'me_cook_noodle', who: 'cook', beats: ['meal'], priority: 1, tag: '大厨', title: '泡面自由',
+    text: '大厨把泡面桶摆成一排：“加蛋的叫豪华版，加午餐肉的叫头等舱。”',
+    reply: '头等舱', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'me_steward_mop', who: 'steward', beats: ['meal'], priority: 2, when: { seed: 'WX-0508' }, tag: '大台', title: '大台的拖把',
+    text: '大台拖地拐弯像划龙舟，回头喊：“别踩，刚拖的，踩了我就当没看见。”',
+    reply: '绕道', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'me_cadet_engineroom', who: 'cadetEngine', beats: ['meal'], priority: 2, when: { minDay: 25 }, tag: '实习机工', title: '机舱第一课',
+    text: '实习机工跟着二管钻机舱：“师傅，这声音正常吗？”二管：“这个声音叫正常。”',
+    reply: '听着像', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'me_cadet_deck_mop', who: 'cadetDeck', beats: ['meal'], priority: 1, tag: '实习水手', title: '甲板实习生',
+    text: '两个实习生对着一桶油漆研究谁先开：“你先。”“你先。”老周：合着我带的是两个复读机。',
+    reply: '我先', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'me_carpenter_water', who: 'carpenter', beats: ['meal'], priority: 1, tag: '木工', title: '淡水舱读数',
+    text: '木工量完淡水舱：“今天够用。”全船松口气，像听到医生说“指标还行”。',
+    reply: '干杯', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+
+  // ---- shift3 ----
+  {
+    id: 's3_bosun_glove', who: 'bosun', beats: ['shift3'], priority: 1, tag: '水手长', title: '手套哲学',
+    text: '老周从柜底翻出新手套：“新的留给夜班，旧的我戴出感情了。”',
+    reply: '感动', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 's3_2m_position', who: 'secondMate', beats: ['shift3'], priority: 1, tag: '二副', title: '船位在哪',
+    text: '二副报船位，老轨在机舱补了一句：“反正不在家。”全船沉默一秒，然后都笑了。',
+    reply: '扎心了', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 's3_3m_trend', who: 'thirdEngineer', beats: ['shift3'], priority: 1, tag: '二管', title: '趋势图',
+    text: '二管指着温度曲线：“这条线很稳，比我的恋爱曲线稳。”',
+    reply: '稳住', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 's3_eto_screen', who: 'eto', beats: ['shift3'], priority: 2, when: { seed: 'WX-0419' }, tag: '电机员 ETO', title: '屏幕蓝了',
+    text: '电机员盯了监控屏三秒，屏幕自己好了。他淡定地说：“它怕我。”',
+    reply: '信了', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 's3_steward_dishes', who: 'steward', beats: ['shift3'], priority: 1, tag: '大台', title: '夜宵窗口',
+    text: '大台隔着门喊：“夜宵就一锅面，晚了只剩汤！”全船脚步突然整齐了。',
+    reply: '冲', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+
+  // ---- night4 ----
+  {
+    id: 'n4_4e_patrol', who: 'fourthEngineer', beats: ['night4'], priority: 1, tag: '三管', title: '夜班机舱巡礼',
+    text: '三管打着手电巡机舱，声音从左舷绕到右舷，最后从背后冒出来：“还没睡？”',
+    reply: '没睡', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'n4_ab_whistle', who: 'qm', beats: ['night4'], priority: 1, tag: '舵工', title: '水流声',
+    text: '舵工说夜航要听水流，你看了一眼黑漆漆的海面，觉得它也在听你。',
+    reply: '听海', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
+  },
+  {
+    id: 'n4_2e_boiler', who: 'secondEngineer', beats: ['night4'], priority: 1, tag: '大管', title: '锅炉的呼吸',
+    text: '大管查完辅锅炉回来：“它喘得很均匀。”你决定今晚不多想这句话。',
+    reply: '很好', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'n4_eto_night', who: 'eto', beats: ['night4'], priority: 1, tag: '电机员 ETO', title: '备用灯',
+    text: '电机员半夜换走廊灯，顺手贴了张便签：“这个开关脾气好，轻按。”',
+    reply: '轻按', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
+  },
+  {
+    id: 'n4_carpenter_dolphin', who: 'carpenter', beats: ['night4'], priority: 2, when: { minFatigue: 65 }, tag: '木工', title: '木工不睡',
+    text: '木工蹲在甲板修一个松动的箱脚：“修完这个就睡。”你听着像你上周立的 flag。',
+    reply: '早点睡', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+
+  // ---- dawn ----
+  {
+    id: 'da_2e_paint', who: 'secondEngineer', beats: ['dawn'], priority: 1, tag: '大管', title: '机舱也要面子',
+    text: '大管给机舱地板上漆，边刷边说：“给人看的是甲板，给自己看的是机舱。”',
+    reply: '讲究', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'da_3m_lifeboat', who: 'thirdMate', beats: ['dawn'], priority: 1, tag: '三副', title: '救生艇检查',
+    text: '三副给救生艇做检查保养，老周路过：“这艇比咱仨都精神。”',
+    reply: '精神', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'da_cook_sunrise', who: 'cook', beats: ['dawn'], priority: 1, tag: '大厨', title: '凌晨四点的粥',
+    text: '大厨五点半就起来熬粥：“海上日出免费，葱花要加钱。”',
+    reply: '加一把', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'da_ab_rust', who: 'ab', beats: ['dawn'], priority: 1, tag: '值班水手', title: '打磨等级',
+    text: '阿岚打磨护栏，随手画了个笑脸：“锈可以磨，心情不能生锈。”老周：别画，快磨。',
+    reply: '磨', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'da_cadet_eng_bt', who: 'cadetEngine', beats: ['dawn'], priority: 2, when: { minFatigue: 55 }, tag: '实习机工', title: '机舱值日',
+    text: '实习机工收拾工具盘，发现少了一把扳手，最后在自己口袋里找到。',
+    reply: '笑死', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'da_cadet_deck_brush', who: 'cadetDeck', beats: ['dawn'], priority: 1, tag: '实习水手', title: '卡带的手速',
+    text: '实习水手刷完一段护栏，兴奋地喊老周来看。老周看了三秒：“嗯，刷了。”',
+    reply: '再刷一段', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+
+  // ---- port ----
+  {
+    id: 'po_steward_signal', who: 'steward', beats: ['port'], priority: 1, tag: '大台', title: '靠港第一杯',
+    text: '大台端来靠港后的第一杯热茶：“港在窗外，先别急着跑，缆还没系完。”',
+    reply: '先系缆', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'po_carpenter_mooring', who: 'carpenter', beats: ['port'], priority: 1, tag: '木工', title: '缆桩检查',
+    text: '木工拍了拍缆桩：“这木头得先看，别一靠岸就出洋相。”',
+    reply: '看过', replyMeme: 1, replyEffects: { sanity: 1 }, effects: { meme: 1 },
+  },
+  {
+    id: 'po_2m_leaving', who: 'secondMate', beats: ['port'], priority: 2, when: { seed: 'WX-0503' }, tag: '二副', title: '离港申请',
+    text: '二副准备离港报文，嘴里念念有词：“时间、泊位、引航员，一个都不能少。”',
+    reply: '齐了', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'po_eto_shore', who: 'eto', beats: ['port'], priority: 1, tag: '电机员 ETO', title: '岸电切换',
+    text: '电机员切岸电前深吸一口气：“切好了是仪式，切不好是节目。”',
+    reply: '别有节目', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
+  },
+  {
+    id: 'po_welder_after', who: 'welder', beats: ['port'], priority: 1, tag: '焊工', title: '收工面罩',
+    text: '焊工收起面罩：“这趟就补了个护舷，下回有事还找我，别找铁皮。”',
+    reply: '找你', replyMeme: 1, replyEffects: { sanity: 2 }, effects: { meme: 1 },
   },
 ]);
 

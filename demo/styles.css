@@ -971,3 +971,57 @@ button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
 /* v1.11: pause / bag sheets must sit above the alert rail (z 20) */
 .sheet { z-index: 66; }
+
+/* v1.12: full ship manning roster inside 航海档案 */
+.profile-tabs { display: flex; gap: 4px; margin: 4px 6px 0 auto; align-self: center; flex: 0 1 auto; }
+.profile-tabs button {
+  pointer-events: auto; font-size: 9.5px; font-weight: 900; padding: 5px 8px; border-radius: 10px;
+  background: #eaf4ef; color: #1d5d55; border: 1.5px solid #cfe6df; box-shadow: 0 2px 0 #b9d8cf;
+  white-space: nowrap; cursor: pointer; line-height: 1.15;
+}
+.profile-tabs button small { font-size: 8px; font-weight: 800; opacity: .8; }
+.profile-tabs button.active { background: var(--orange); color: #17313b; border-color: #ffd0a0; box-shadow: 0 2px 0 #a55024; }
+.roster-body { min-height: 0; }
+.roster-summary {
+  display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 5px 9px; border-radius: 10px;
+  background: #ffedd1; border: 1px solid #f1cb97; font-size: 9.5px; font-weight: 800; color: #3f5c64; margin-bottom: 7px;
+}
+.roster-summary b { color: #a85222; font-size: 11.5px; }
+.roster-list { display: flex; flex-direction: column; gap: 7px; }
+.roster-dept-head { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 4px; }
+.roster-dept-head b { font-size: 12.5px; font-weight: 900; color: #173b4b; }
+.roster-dept-head b small { margin-left: 5px; font-size: 8.5px; font-weight: 800; color: #8a9a9c; letter-spacing: .2px; }
+.roster-dept-head span { font-size: 8.6px; font-weight: 700; color: #6c8387; }
+.roster-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.rank-card {
+  position: relative; padding: 6px 8px 6px 10px; border-radius: 11px; background: #fffdf4;
+  border: 1.5px solid var(--line); overflow: hidden;
+}
+.rank-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--rank-color, #3a8f9c); }
+.rank-top { display: flex; align-items: center; gap: 5px; }
+.rank-title { font-size: 11.5px; font-weight: 900; color: #173b4b; line-height: 1.15; }
+.rank-title small { margin-left: 5px; font-size: 8px; font-weight: 800; color: #7b8f92; letter-spacing: .1px; }
+.rank-tag { margin-left: auto; font-size: 8px; font-weight: 900; padding: 1px 5px; border-radius: 5px; white-space: nowrap; }
+.rank-tag.std { background: #dcefe8; color: #1d5d55; }
+.rank-tag.common { background: #e8eef8; color: #2c4f7c; }
+.rank-tag.opt { background: #ffe7cc; color: #8a4a14; }
+.rank-tag.auto { background: #ece4fa; color: #4f3a82; }
+.rank-meta { display: flex; flex-wrap: wrap; gap: 2px 7px; margin: 3px 0; font-size: 8.4px; font-weight: 800; color: #56737a; }
+.rank-named { color: #a85222; }
+.rank-duties { margin: 0; padding-left: 12px; display: flex; flex-direction: column; gap: 1px; }
+.rank-duties li { font-size: 8.8px; line-height: 1.35; font-weight: 700; color: #334f57; }
+.rank-foot { display: flex; align-items: center; gap: 6px; margin-top: 4px; padding-top: 3px; border-top: 1px dashed #e6d5b6; }
+.rank-quote { font-size: 8.6px; font-weight: 800; color: #7b6a52; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-cards { margin-left: auto; flex: 0 0 auto; font-size: 8px; font-weight: 900; color: #1d5d55; background: #e2f1eb; padding: 1px 5px; border-radius: 5px; }
+.rank-note { margin-top: 3px; font-size: 8.2px; font-weight: 700; color: #8a6a48; line-height: 1.3; }
+.roster-note { margin: 7px 0 0; font-size: 8.6px; color: #7b8f92; line-height: 1.4; font-weight: 700; }
+.role-board-full { color: #a85222 !important; font-weight: 800 !important; margin-top: 2px !important; }
+@media (orientation: portrait) {
+  .roster-grid { grid-template-columns: 1fr; }
+}
+@media (max-height: 400px) and (orientation: landscape) {
+  .profile-tabs button { padding: 4px 7px; font-size: 8.8px; }
+  .roster-summary { font-size: 8.6px; padding: 4px 8px; gap: 3px 8px; }
+  .rank-card { padding: 5px 7px 5px 9px; }
+  .rank-duties li { font-size: 8.4px; }
+}

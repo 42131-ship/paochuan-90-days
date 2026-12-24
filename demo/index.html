@@ -53,7 +53,7 @@
           </div>
           <div class="title-meta">
             <span>手机横屏 H5 · 可离线部署 · <button id="btnHowto" class="link-btn" type="button">怎么玩</button></span>
-            <span>P0 v1.11</span>
+            <span>P0 v1.12</span>
           </div>
         </div>
       </section>
@@ -348,12 +348,16 @@
         <div class="profile-card">
           <div class="profile-head">
             <div>
-              <div class="profile-kicker">SEA LOG · 成就 · 船期记录 · 单项加练（只存本机）</div>
+              <div class="profile-kicker">SEA LOG · 成就 · 船期记录 · 加练 · 全船配员（只存本机）</div>
               <h2>航海档案</h2>
+            </div>
+            <div id="profileTabs" class="profile-tabs" role="tablist" aria-label="航海档案分页">
+              <button type="button" role="tab" data-ptab="log" class="active" aria-selected="true">成就 · 记录 · 加练</button>
+              <button type="button" role="tab" data-ptab="roster" aria-selected="false">全船配员 <small>19 岗</small></button>
             </div>
             <button id="btnProfileClose" class="btn btn-cream btn-small" type="button">✕ 关闭</button>
           </div>
-          <div class="profile-body">
+          <div id="profileBodyLog" class="profile-body">
             <section class="profile-ach">
               <h3>成就 <small id="profileAchCount">0 / 8</small></h3>
               <div id="profileAch" class="ach-grid"></div>
@@ -364,6 +368,19 @@
               <h3>单项加练 <small>不计合同趟数 · 只练手感</small></h3>
               <div id="practiceList" class="practice-list"></div>
             </section>
+          </div>
+          <!-- v1.12: full ship manning roster (19 posts, 3 departments) + linked crew cards -->
+          <div id="profileRoster" class="roster-body hidden" role="tabpanel" aria-label="全船配员册">
+            <div class="roster-summary">
+              <span>全船 <b id="rosterTotal">19</b> 岗</span>
+              <span>甲板部 <b id="rosterDeck">10</b></span>
+              <span>轮机部 <b id="rosterEngine">7</b></span>
+              <span>事务部 <b id="rosterCatering">2</b></span>
+              <span>部分船型 <b id="rosterOptional">4</b></span>
+              <span>人物事件卡 <b id="rosterCards">0</b> 张</span>
+            </div>
+            <div id="rosterList" class="roster-list"></div>
+            <p class="roster-note">“标准配员”为常见货船基本编制；“部分船型 / 自动化船”按船型与自动化程度单配或兼任。人物事件卡为确定性播报（只加心理与节目效果，不改变考核与工资），点卡上「回个 1」即可接梗。</p>
           </div>
           <p class="profile-note">全部记录只写本机 localStorage；联机模式上线后读取各自本地存档做好友同步。</p>
         </div>
@@ -378,7 +395,8 @@
             <div>
               <div class="role-board-kicker">CREW DUTY BOARD · 谁派工 → 谁执行 → 谁带班 → 谁验收</div>
               <h2>船员岗位职责板</h2>
-              <p>六个人、六份职责。你是实习水手：在带班/旁站下动手协助，不独立签认关键设备与船长章。</p>
+              <p>值班核心六人、六份职责。你是实习水手：在带班/旁站下动手协助，不独立签认关键设备与船长章。</p>
+              <p class="role-board-full">全船配员 19 岗：三副 / 三管、二副 / 二管、大管、电机员 ETO、木工、舵工、焊工、大厨、大台与实习机工等，见标题页「航海档案 → 全船配员」。</p>
               <p id="roleBoardNow" class="role-board-now">当前值守：—</p>
             </div>
             <button id="btnRoleClose" class="role-board-close" type="button" aria-label="关闭岗位职责板">✕ 返回值班</button>

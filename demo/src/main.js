@@ -12,6 +12,7 @@ import { ActionStation } from './actions.js';
 import { Work3DStation } from './work3d.js';
 import { GameAudio } from './audioscape.js';
 import { ROLE_TAGS, CREW_ROLE_IDS } from './crew.js';
+import { DEPARTMENTS, ROSTER, rosterByDept, rankById, crewNameForRank, cardsForRank, rosterStats } from './roster.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -153,6 +154,7 @@ const state = {
   eventKey: '',
   prep: { loadout: [], seed: null },
   bagKey: '',
+  profileTab: 'log',
 };
 
 const CAMERA_MODES = [
@@ -388,7 +390,7 @@ const RUNS_KEY = 'paochuan90.runs.v1';
 const SAVE_KEY = 'paochuan90.save.v1';
 const PREP_KEY = 'paochuan90.prep.v1';
 const PROFILE_KEY = 'paochuan90.profile.v1';
-const TITLE_VERSION = 'P0 v1.11';
+const TITLE_VERSION = 'P0 v1.12';
 
 function completedRuns() {
   try {
@@ -618,7 +620,8 @@ function syncEventCard(session) {
   if (state.eventKey !== key) {
     const prevSeq = Number(String(state.eventKey).split('|')[1]) || 0;
     state.eventKey = key;
-    $('eventTag').textContent = ev.tag;
+    const who = ev.who ? rankById(ev.who) : null;
+    $('eventTag').textContent = who && who.short && who.short !== ev.tag ? `${ev.tag} · ${who.short}` : ev.tag;
     $('eventSeq').textContent = `#${ev.seq}`;
     $('eventTitle').textContent = ev.title;
     $('eventText').textContent = ev.text;
@@ -1058,9 +1061,10 @@ function useBagItem(id) {
   return res;
 }
 
-function openProfile() {
+function openProfile(tab = 'log') {
   if (state.workOpen) return;
   closeSheet(); closePrepare(); closeHowto(); closeModes(); closeRoleBoard(); closeBag();
+  state.profileTab = tab === 'roster' ? 'roster' : 'log';
   renderProfile();
   $('profile').classList.remove('hidden');
   releaseAllInputs();
@@ -1088,6 +1092,54 @@ function renderProfile() {
     const t = TASKS[id];
     return `<button type="button" data-practice="${id}">${t.actionLabel}<small>${t.tag}</small></button>`;
   }).join('');
+  setProfileTab(state.profileTab || 'log');
+}
+
+// v1.12: full ship manning roster. 19 posts across deck / engine / catering;
+// each card shows certificate, berth count, supervisor, duties, quote and how
+// many deterministic crew event cards are tied to the post.
+function renderRoster() {
+  const st = rosterStats();
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+  set('rosterTotal', st.total); set('rosterDeck', st.byDept.deck); set('rosterEngine', st.byDept.engine);
+  set('rosterCatering', st.byDept.catering); set('rosterOptional', st.optional); set('rosterCards', st.cards);
+  const list = $('rosterList'); if (!list) return;
+  const cls = (m) => (m === '标准配员' ? 'std' : m === '常见配置' ? 'common' : m === '部分船型' ? 'opt' : 'auto');
+  list.innerHTML = DEPARTMENTS.map((d) => {
+    const ranks = rosterByDept(d.id);
+    return `<section class="roster-dept" data-dept="${d.id}">`
+      + `<div class="roster-dept-head"><b>${d.name}<small>${d.en}</small></b><span>${d.note} · ${ranks.length} 岗</span></div>`
+      + '<div class="roster-grid">'
+      + ranks.map((r) => {
+        const sup = r.supervisor ? rankById(r.supervisor) : null;
+        const cards = cardsForRank(r.id).length;
+        const named = crewNameForRank(r.id);
+        return `<article class="rank-card" data-rank="${r.id}" style="--rank-color:${r.color}">`
+          + `<div class="rank-top"><b class="rank-title">${r.title}<small>${r.en}</small></b>`
+          + `<span class="rank-tag ${cls(r.manning)}">${r.manning}</span></div>`
+          + `<div class="rank-meta"><span>${d.name} · ${r.level}</span><span>${r.berth}</span><span>${r.cert}</span>`
+          + `<span>${sup ? `上级 ${sup.title}` : '向船东/公司负责'}</span>${named ? `<span class="rank-named">在船：${named}</span>` : ''}</div>`
+          + `<ul class="rank-duties">${r.duties.map((x) => `<li>${x}</li>`).join('')}</ul>`
+          + `<div class="rank-foot"><span class="rank-quote">“${r.quote}”</span><span class="rank-cards">人物卡 ${cards}</span></div>`
+          + (r.note ? `<div class="rank-note">${r.note}</div>` : '')
+          + '</article>';
+      }).join('')
+      + '</div></section>';
+  }).join('');
+}
+
+function setProfileTab(tab) {
+  const t = tab === 'roster' ? 'roster' : 'log';
+  state.profileTab = t;
+  const log = $('profileBodyLog'), roster = $('profileRoster');
+  if (log) log.classList.toggle('hidden', t !== 'log');
+  if (roster) roster.classList.toggle('hidden', t !== 'roster');
+  document.querySelectorAll('#profileTabs [data-ptab]').forEach((b) => {
+    const on = b.dataset.ptab === t;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if (t === 'roster') renderRoster();
 }
 
 function startPractice(taskId) {
@@ -1402,7 +1454,7 @@ function setGalleryTab(tab) {
     bridge: ['P0 主空间 · 驾驶台', '圆润大表盘、粗拨杆、橙色舵轮、警示灯、咖啡杯、左控制台的双筒望远镜与暖色顶灯；A 层仪表随船轻晃，B 层 HUD 钉屏不晃。', `bridge · ${triFor('bridge').toLocaleString()} 个三角面 · ${libEntries('bridge')} 个 Sculta OBJ · 6.8 × 6.0 × 2.95 m`],
     corridor: ['P0 连接空间 · 走廊', '奶油下墙 + 薄荷上墙、珊瑚色舱门、青色扶手与圆舷窗；左墙挂着灭火器，右墙有救生圈与值班公告板，所有物件来自同一色板与圆角语言。', `corridor · ${triFor('corridor').toLocaleString()} 个三角面 · ${libEntries('corridor')} 个 Sculta OBJ · 1.7 × 8.0 × 2.45 m`],
     cabin: ['P0 生活空间 · 宿舍', '铺位、木桌、圆窗、豆芽盆、泡面、家人照片与橙色海报；墙上挂钟、书桌上方搁板与书、床头柜台灯、圆凳、挂毛巾与航线图，汇款/生活感反哺心理 SAN 的落点。', `cabin · ${triFor('cabin').toLocaleString()} 个三角面 · ${libEntries('cabin')} 个 Sculta OBJ · 4.2 × 4.1 × 2.35 m`],
-    character: ['六名船员 · 同款刚性分段骨架与岗位外观', '你（橙帽奶白衫·实习水手）、阿岚（奶油帽橙衫·值班水手）、老轨（橙安全帽+工具袋·轮机长）、大副（白安全帽+金肩章·甲板部负责人）、老周（黄安全帽+橙背心·水手长）、船长（白帽金徽+金肩章·全船总指挥）。同一套 Q 版 Sculta 身体骨架，无软蒙皮；头顶始终显示名字+职位。', `character · ${libEntries('character')} 个 Sculta OBJ（含 6 件岗位装备）· Idle/Walk/Carry 三态限位不变`],
+    character: ['六名值班核心船员 + 全船 19 岗配员册', '你（橙帽奶白衫·实习水手）、阿岚（奶油帽橙衫·值班水手）、老轨（橙安全帽+工具袋·轮机长）、大副（白安全帽+金肩章·甲板部负责人）、老周（黄安全帽+橙背心·水手长）、船长（白帽金徽+金肩章·全船总指挥）。同一套 Q 版 Sculta 身体骨架，无软蒙皮；头顶始终显示名字+职位。全船配员 19 岗（另含三副/三管、二副/二管、大管、电机员 ETO、木工、舵工、焊工、大厨、大台、值班机工、实习机工等）与人物事件卡见标题页「航海档案 → 全船配员」。', `character · ${libEntries('character')} 个 Sculta OBJ（含 6 件岗位装备）· Idle/Walk/Carry 三态限位不变`],
   }[tab];
   $('galleryInfo').innerHTML = `<b>${info[0]}</b>${info[1]}<small>${info[2]}</small>`;
 }
@@ -1474,6 +1526,9 @@ function bindUI() {
     const item = e.target.closest('[data-prep]'); if (item) togglePrepItem(item.dataset.prep);
   });
   $('btnProfileClose')?.addEventListener('click', closeProfile);
+  $('profileTabs')?.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-ptab]'); if (tab) setProfileTab(tab.dataset.ptab);
+  });
   $('profile')?.addEventListener('click', (e) => {
     if (e.target.closest('[data-close-profile]')) { closeProfile(); return; }
     const prac = e.target.closest('[data-practice]'); if (prac) startPractice(prac.dataset.practice);
@@ -1731,8 +1786,9 @@ window.__poachuan = {
   // v1.11: prep / event / bag / profile surface for tests and tooling.
   openPrepare, closePrepare, togglePrepItem, selectPrepSeed, clearPrepLoadout, startFromPrepare,
   openBag, closeBag, useBagItem, reactEvent,
-  openProfile, closeProfile, startPractice, readProfile, readPrep, recordRun,
+  openProfile, closeProfile, setProfileTab, renderRoster, startPractice, readProfile, readPrep, recordRun,
   LOADOUT_BUDGET, LOADOUT_ITEMS, VOYAGE_SEEDS, ACHIEVEMENTS, PRACTICE_TASKS,
+  ROSTER, DEPARTMENTS, rosterByDept, rankById, crewNameForRank, cardsForRank, rosterStats,
 };
 
 boot();

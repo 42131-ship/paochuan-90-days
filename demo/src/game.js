@@ -428,7 +428,7 @@ export class GameSession {
       this._applyStatEffects(ev.effects);
     }
     this.event = {
-      id: ev.id, seq: this.eventLog.length + 1, tag: ev.tag, title: ev.title, text: ev.text,
+      id: ev.id, who: ev.who || null, seq: this.eventLog.length + 1, tag: ev.tag, title: ev.title, text: ev.text,
       reply: ev.reply || '回个 1', replyMeme: ev.replyMeme ?? 1,
       replyEffects: ev.replyEffects ? { ...ev.replyEffects } : null,
       effects: ev.effects ? { ...ev.effects } : null,
