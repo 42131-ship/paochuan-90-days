@@ -3,7 +3,7 @@
 > 最后更新：2026-12-24（Asia/Shanghai，v1.12 全量收束）  
 > 当前版本：**P0 H5 Demo v1.12**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`（待回填）feat: add full ship manning roster and 41 crew event cards`（v1.12 功能）+ 本次收束提交（`git log -1`）；推送状态见 §11；前一次 `fb5960a feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements`（v1.11 功能）  
+> 最新提交：`ea4109b feat: add full ship manning roster and 41 crew event cards`（v1.12 功能）+ 本次收束提交（`git log -1`）；推送状态见 §11；前一次 `fb5960a feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements`（v1.11 功能）  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
 ## 0. v1.12 增量导读（最新，覆盖下文 v1.1–v1.11 旧值）
@@ -461,7 +461,7 @@ CREW_SCHEDULE[beatId][roleId] = {
 ## 10. 近期提交记录（Git）
 
 ```text
-（v1.12）feat: add full ship manning roster and 41 crew event cards  # 见 git log -4
+ea4109b 2026-12-24 feat: add full ship manning roster and 41 crew event cards
 （v1.12）docs: record v1.12 commit hash in handoff                 # 见 git log -3
 （v1.12）docs: fix v1.12 handoff docs commit hash                   # 见 git log -2
 fb5960a 2026-12-24 feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements
