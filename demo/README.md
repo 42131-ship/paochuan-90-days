@@ -359,7 +359,7 @@ node demo/tests/actions-smoke.mjs
   - 最终 8/8 good、考核 6、薪津 ¥7,280、通过、结算可见、1080×1920 日志卡列出全部 8 个动作、PNG blob 有效；点「再跑一条船期」后工作台复位为未完成的新绑扎任务（next=0/tension=0/completed=false）；无 console error。
 - `.work/v112-audit.mjs`（v1.12）：**15/15 通过**（标题 v1.12 / 19 岗三部门 / 分页 19 卡与计数 / 要求岗位齐全 / 每卡≥3 职责与人物卡 / 6 人在船标注 / 844×390 滚动到底 / 切回原页 / WX-0412 首卡「老周·水手长·帽子贴纸」与回梗 / 值班板提示 / 915×412 两列 / 无 console error）；`game.test` 增加 v1.12 断言（19 岗/3 部门/6 映射/78 卡/67 人物卡/新卡仅 meme+1/基线不变/各 seed 稳定）。
 - `.work/v111-audit.mjs`（v1.11）：**29/29 通过**。真实点击标题「上船准备」→ 弹层 7 件装备/6 条种子/预算 150、超预算置灰并拒绝；出发后装备落袋；HUD 事件卡位置、一键回梗、无 A/B 选项；第一人称相机 0.65s 位移 <0.3 与 NPC 刚体变换全部有限；第一/第三人称名牌均在屏内；第三人称阿岚/大副/船长/玩家 `intern` 模型可见、按住 ▲ 真实触摸前行 `y -0.12→0.594`；事件卡与行走键/跳班键不重叠；随身补给面板使用能量棒；警告条 3 chips；结算结局/记录；档案 8 成就/记录/4 练习；单项加练结算；915×412 布局；全程无 console error。
-- 证据截图：`docs/assets/demo/`（现共 70 张；v1.12 新增 `p0-v112-roster-top/roster-bottom/crew-event/roleboard/roster-915.jpg`，v1.11 新增 `p0-v111-title/prepare/event/third/bag/warn/settlement/profile/practice.jpg`）。历史计数与逐项数据见 `docs/DEMO_ACCEPTANCE.md`。
+- 证据截图：`docs/assets/demo/`（现共 70 个图像文件：69 张 JPG + 1 张历史日志卡 PNG `p0-log-card.png`；v1.12 新增 `p0-v112-roster-top/roster-bottom/crew-event/roleboard/roster-915.jpg`，v1.11 新增 `p0-v111-title/prepare/event/third/bag/warn/settlement/profile/practice.jpg`）。历史计数与逐项数据见 `docs/DEMO_ACCEPTANCE.md`。
 
 ## 目录
 

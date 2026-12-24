@@ -3,8 +3,36 @@
 > 最后更新：2026-12-24（Asia/Shanghai，v1.12 全量收束）  
 > 当前版本：**P0 H5 Demo v1.12**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`ea4109b feat: add full ship manning roster and 41 crew event cards`（v1.12 功能）+ 本次收束提交（`git log -1`）；推送状态见 §11；前一次 `fb5960a feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements`（v1.11 功能）  
+> 最新提交（均已推送 `origin/main`，`git log --oneline -4` 可核对）：本次交接文档提交（`git log -1`）→ `70431ba`（docs: fix v1.12 handoff docs commit hash）→ `1dbcc8a`（docs: record v1.12 commit hash in handoff）→ `ea4109b`（feat: add full ship manning roster and 41 crew event cards，v1.12 功能）；前一次功能提交 `fb5960a`（v1.11 功能）；推送状态见 §11  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
+
+## 接手第一步（GitHub 全新克隆，60 秒跑起来）
+
+> 下一手最先拿到的是 GitHub 仓库，不是任何人的本机目录。以下按全新克隆写；当前 `main` 的 v1.12 提交链为 `ea4109b`（功能）→ `1dbcc8a`（回填 hash）→ `70431ba`（修正 hash）→ 本次交接文档提交（`git log -1`），全部已推送。
+
+```powershell
+git clone https://github.com/42131-ship/paochuan-90-days.git
+cd paochuan-90-days\demo
+python -m http.server 8765 --bind 127.0.0.1
+# 浏览器 844×390 以上横屏打开 http://127.0.0.1:8765/ ，标题页左下应显示 P0 v1.12
+```
+
+另开终端在仓库根目录核对与跑自带测试（Node 22+，无需 npm install）：
+
+```powershell
+git log --oneline -5
+node demo/tests/game.test.mjs
+node demo/tests/rig.test.mjs
+node demo/tests/actions-smoke.mjs   # 需 8765 在跑 + 本机 Edge；约数分钟
+node demo/tests/browser-smoke.mjs   # 最后再跑，不要与 actions-smoke 并行
+```
+
+- **全新克隆里有什么**：`demo/` 全部可玩代码（`index.html` + `src/` + vendored Three.js + 319 件 OBJ）、`demo/tests/` 四项可跑测试、`docs/` 全部规格与实拍（`docs/assets/demo/` 70 个图像文件 = 69 JPG + 1 历史 PNG）、根 `README.md`、`AGENTS.md`。**没有** `.work/`（git 忽略的本地审计/截图驱动脚本，如 `v112-audit.mjs`、`v111-audit.mjs`，需要时按 §6.4 同类脚本自建）与 `*.miora` 媒体元数据（非交付物）。`docs/HANDOFF.md` §7 中 `.work/*-audit` 的计数是本地实测证据，不是克隆后现成可跑的命令。
+- **建议阅读顺序**：本块 → §0 v1.12 增量导读 → §1 一页摘要 → §3 设计红线 16 条（违反会被用户纠偏）→ §4 目录 → §5 数据契约 → §8 边界 → §9 下一步；需要背景再翻 `AGENTS.md`、`README.md`、`docs/DEMO_ACCEPTANCE.md`、`docs/GAME_MODES.md`。
+- **当前版本一句话**：`P0 v1.12` 是纯 HTML/CSS/ES Modules + vendored Three.js（无构建、无外网请求）的手机横屏 H5 垂直切片——8 拍 / 8 项 3D 真实手势工位、6 名 3D 值班核心与头顶名牌、19 岗全船配员册（甲板 10 / 轮机 7 / 事务 2）、78 张确定性事件卡（67 张绑定岗位，播报 + 一键回梗，不是 A/B 选项）、¥150 上船准备、6 条船期种子、8 项成就与 4 项单项加练；WX-0412 裸基线数值零漂移（42/38/72 → 56/47/94、¥7,280）。
+- **当前边界（诚实）**：单机确定性，无联机/服务器推送；19 岗里只有 6 名值班核心有 3D 模型，其余 13 岗以配员册 + 人物卡 + 值班板提示出场；联机/无限模式只有 `docs/GAME_MODES.md` 规格、按钮禁用；生存压力只做软失败，不死亡不删档。
+- **下一步首选**：① 给 ETO、三副/三管、二副/二管、大管、大厨、大台、木工、焊工、舵工、值班机工、实习机工等 13 岗补 3D 立绘与站位/微动作（复用 `CrewActor`/`CREW_SLOTS`，不得破坏第三人称触控热区、名牌投影与 `CREW_SCHEDULE`）；② 事件池向 100+ 扩并给各船期种子加权专属人物事件；③ TapTap 打包（需 `taptap-cli auth`）与真机验收。
+- **交付卫生**：接手前 `git status` 应为 clean 且 `main` 与 `origin/main` 同点；若显示 ahead 再 `git push origin main`。本机 `D:\Downloads\跑船90天` 只是同一仓库的历史工作副本，不是唯一来源。
 
 ## 0. v1.12 增量导读（最新，覆盖下文 v1.1–v1.11 旧值）
 
@@ -133,17 +161,18 @@
 
 ## 2. 接手后先跑起来
 
-### 2.1 启动 Demo
+### 2.1 启动 Demo（GitHub 克隆 → 60 秒跑起来）
 
-静态站点，无构建步骤、无 npm install、无外网请求。在项目根目录：
+静态站点，无构建步骤、无 npm install、无外网请求。**下一手从 GitHub 全新克隆即可**：
 
 ```powershell
-cd D:\Downloads\跑船90天\demo
+git clone https://github.com/42131-ship/paochuan-90-days.git
+cd paochuan-90-days\demo
 python -m http.server 8765 --bind 127.0.0.1
-# 浏览器打开 http://127.0.0.1:8765/
+# 浏览器横屏打开 http://127.0.0.1:8765/ ，标题页左下应显示 P0 v1.12
 ```
 
-若端口 8765 已在跑（之前会话里通常还在），直接用即可；`Invoke-WebRequest http://127.0.0.1:8765/` 应为 200。桌面浏览器用 844×390 或更大横屏；手机竖屏只显示可绕过的旋转提示，不作设计目标。
+本机工作副本（`D:\Downloads\跑船90天`）同样操作。若端口 8765 已在跑（之前会话里通常还在），直接用即可；`Invoke-WebRequest http://127.0.0.1:8765/` 应为 200。桌面浏览器用 844×390 或更大横屏；手机竖屏只显示可绕过的旋转提示，不作设计目标。全新克隆只有仓库内容，`.work/` 驱动脚本与 `*.miora` 元数据不入库。
 
 ### 2.2 跑测试（Node 20+，无需安装依赖）
 
@@ -195,13 +224,13 @@ node demo/tests/actions-smoke.mjs
 ├─ README.md                    # 项目总览、版本状态、仓库导航
 ├─ docs/
 │  ├─ HANDOFF.md                # 本文件
-│  ├─ DEMO_ACCEPTANCE.md        # 逐版本验收证据、测试实测、边界、70 张实拍索引
+│  ├─ DEMO_ACCEPTANCE.md        # 逐版本验收证据、测试实测、边界、70 个实拍图像文件索引（69 JPG + 1 历史 PNG）
 │  ├─ RESEARCH_LOG.md           # 每次开发前的 GitHub 调研留痕
 │  ├─ GAME_MODES.md             # 完全体三模式规格（生涯/联机/无限，v1.9）
 │  ├─ ART_DIRECTION.md          # 美术/骨骼/角色限位红线
 │  ├─ ASSET_PIPELINE.md         # Sculta 构建、分组、319 OBJ 清单与缓存坑
 │  ├─ spec/                     # 原始概念规格、设计基线、P0 简报、开放问题
-│  └─ assets/demo/              # 70 张验收实拍（文档用，非运行时）
+│  └─ assets/demo/              # 70 个验收实拍图像文件（69 JPG + 1 PNG；文档用，非运行时）
 ├─ demo/
 │  ├─ index.html                # 唯一入口页（HUD/工作台/角色图鉴/结算等 DOM）
 │  ├─ styles.css                # 横屏布局、职责板、名牌、工作台等全部样式
@@ -385,7 +414,7 @@ CREW_SCHEDULE[beatId][roleId] = {
 - `.work/crew-shot.mjs`：走到夜班走廊/角色图鉴截 `v08-corridor-crew.png`、`v08-crew-gallery.png`。
 - `.work/station-shots.mjs`：直接跳四个 3D 工位截 `v09-cargo/steering/separator/maintenance.png`（不完成，仅初态）。
 - `.work/work3d-drive.mjs`（绑扎全流程）、`.work/work3d-maint-drive.mjs`（除锈→刷漆）、`.work/work3d-wheels-drive.mjs`（舵机+排污阀）用真实触摸跑完并存 `w3d-*` 中/完成图；均在 `.work/action-shots/`。
-- 转换/更新文档实拍：Python PIL 读 `.work/action-shots/*.png` → `docs/assets/demo/*.jpg`（1266×585，quality 88）；`docs/assets/demo/` 现 **70 张**。v1.12 新增 `.work/v112-audit.mjs`（15 项，输出 `v112-roster-top/roster-bottom/crew-event/roleboard/roster-915.png`，5 张全部转 JPG）；v1.11 的 `.work/v111-audit.mjs`（29 项，输出 `v111-*.png`，文档取 9 张）。v1.7–v1.10 常用脚本：`.work/view-audit.mjs`（标题/整船/六页图鉴）、`.work/port-audit.mjs`（港区四机位）、`.work/handover-shot.mjs`（交接章真实触摸）、`.work/v18-shots.mjs`（帮助/续玩/结算）、`.work/flow-audit.mjs`（26 项流程）、`.work/modes-audit.mjs`（16 项模式界面）、`.work/micro-audit.mjs`（8 项 NPC 微动作/入场过渡，输出 `v110-micro-bridge.png`/`v110-micro-workstation.png`）。注意 `.work/` 被 git 忽略、不随仓库分发。
+- 转换/更新文档实拍：Python PIL 读 `.work/action-shots/*.png` → `docs/assets/demo/*.jpg`（1266×585，quality 88）；`docs/assets/demo/` 现 **70 个图像文件（69 JPG + 1 PNG `p0-log-card.png`）**。v1.12 新增 `.work/v112-audit.mjs`（15 项，输出 `v112-roster-top/roster-bottom/crew-event/roleboard/roster-915.png`，5 张全部转 JPG）；v1.11 的 `.work/v111-audit.mjs`（29 项，输出 `v111-*.png`，文档取 9 张）。v1.7–v1.10 常用脚本：`.work/view-audit.mjs`（标题/整船/六页图鉴）、`.work/port-audit.mjs`（港区四机位）、`.work/handover-shot.mjs`（交接章真实触摸）、`.work/v18-shots.mjs`（帮助/续玩/结算）、`.work/flow-audit.mjs`（26 项流程）、`.work/modes-audit.mjs`（16 项模式界面）、`.work/micro-audit.mjs`（8 项 NPC 微动作/入场过渡，输出 `v110-micro-bridge.png`/`v110-micro-workstation.png`）。注意 `.work/` 被 git 忽略、不随仓库分发。
 
 ---
 
@@ -410,7 +439,7 @@ CREW_SCHEDULE[beatId][roleId] = {
 - `demo/.artifacts/actions-smoke.log`：`ACTIONS SUMMARY 46/46 passed`；`ui:3` 等短声部总数随操作时序约 268–270（v1.1 曾见约 268；17 种音效全部命中，循环清理为 0；不以此为精确固定断言）。最后一轮完整跑是 **46/46**（新增三工位现场 NPC 检查通过；随后仅缩短了 3D 完成横幅文字，不影响任何手势/数值/名牌检查）。
 - `demo/.artifacts/browser-smoke.log`：`SMOKE SUMMARY 44/44 passed`；`actions-smoke` 最新一轮 **46/46**（基线数值 51/42/73…7280 未变）。
 - v1.12 新增/重跑：`.work/v112-audit.mjs` **15/15**；`.work/v111-audit.mjs` **29/29**；`flow-audit` 26/26（版本断言升 v1.12）；`modes-audit` 16/16；`micro-audit` 8/8；`rig.test` 55,542。
-- `docs/assets/demo/`：**70 张**实拍（v1.7 重拍图鉴/港区，v1.8 新增帮助/续玩/结算，v1.9 新增模式选择，v1.10 新增岗位微动/入场过渡 2 张，v1.11 新增标题/准备/事件卡/第三人称/补给/警告条/结算/档案/单项加练 9 张，v1.12 新增配员册顶部/底部/人物事件卡/值班板/915 宽 5 张）；全部文档本地链接校验 **0 断链**（`README` / `demo README` / `DEMO_ACCEPTANCE` / `ASSET_PIPELINE` / `HANDOFF` / `RESEARCH_LOG` / `AGENTS` / `GAME_MODES`）。
+- `docs/assets/demo/`：**70 张**实拍图像（69 JPG + 1 张历史日志卡 PNG `p0-log-card.png`；v1.7 重拍图鉴/港区，v1.8 新增帮助/续玩/结算，v1.9 新增模式选择，v1.10 新增岗位微动/入场过渡 2 张，v1.11 新增标题/准备/事件卡/第三人称/补给/警告条/结算/档案/单项加练 9 张，v1.12 新增配员册顶部/底部/人物事件卡/值班板/915 宽 5 张）；全部文档本地链接校验 **0 断链**（`README` / `demo README` / `DEMO_ACCEPTANCE` / `ASSET_PIPELINE` / `HANDOFF` / `RESEARCH_LOG` / `AGENTS` / `GAME_MODES`）。
 - v1.12 最近一次全量证据：`game.test` 通过、`rig.test` 55,542、`v112-audit` 15/15、`v111-audit` 29/29、`micro-audit` 8/8、`browser-smoke` 44/44、`actions-smoke` 46/46、`flow-audit` 26/26、`modes-audit` 16/16，均无 console error。
 - 所有测试依赖本地 HTTP 服务；服务器没起会 connection refused/白页。
 
@@ -490,8 +519,9 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 - [x] v1.2–v1.12 全部提交已落到本地 `main` 并推送 `origin/main`（v1.12 功能与收束提交见 §10 `git log -3`）；接手后先 `git status`，若显示 ahead 则 `git push origin main`。工作树 clean（`docs/assets/demo/*.miora` 为 WorkBuddy 媒体元数据，已加入 `.gitignore`，本地文件保留不删）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs`（**55,542**）通过。
+- [x] **GitHub 全新克隆可接手**（2026-12-24 实测）：`git clone --depth 1 https://github.com/42131-ship/paochuan-90-days.git` 后仓库含 `demo/` 可玩代码、319 个 OBJ、70 个实拍图像文件（69 JPG + 1 PNG）与四项 `demo/tests` 脚本；克隆目录内 `node demo/tests/game.test.mjs` 与 `rig.test.mjs`（55,542）直接通过、`demo/index.html` 版本为 `P0 v1.12`。`.work/` 按设计不入库（§6.4 自建）。
 - [x] `actions-smoke.mjs` 46/46（v1.12 基线数值不变）、`browser-smoke.mjs` 单独 44/44、`flow-audit.mjs` 26/26（v1.8 流程闭环）、`.work/modes-audit.mjs` 16/16（v1.9 模式界面）、`.work/micro-audit.mjs` 8/8（v1.10 微动作/入场过渡）、`.work/v111-audit.mjs` 29/29（v1.11 准备/事件卡/第三人称/补给/档案/加练）、`.work/v112-audit.mjs` 15/15（v1.12 配员册 19 岗/人物卡/分页/915 宽）。
-- [x] 319 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 未变（297,942 tris / 11,551,961 B，port 51）；70 张实拍在 `docs/assets/demo/`（v1.12 新增 `p0-v112-roster-top/roster-bottom/crew-event/roleboard/roster-915.jpg`）。
+- [x] 319 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 未变（297,942 tris / 11,551,961 B，port 51）；70 个实拍图像文件（69 JPG + 1 PNG `p0-log-card.png`）在 `docs/assets/demo/`（v1.12 新增 `p0-v112-roster-top/roster-bottom/crew-event/roleboard/roster-915.jpg`）。
 - [x] 设计口径、调研留痕、验收记录、资产说明、DEMO README、完全体模式规格（`docs/GAME_MODES.md`）、本交接文档齐备；本交接文档已刷新到 v1.12 真实状态。
 - [ ] 用户提供许可证选择与 bilibilitoy/TapTap 打包 CLI（待用户）。
 - [ ] 跨房间行走路径、TapTap 打包（需用户 `auth` 登录与 app 凭据）、真机与联机（后续迭代；8 项动作已全部 3D 化，NPC 微动作与入场淡入已于 v1.10 完成，生存压力/上船构筑/梗事件/元进程已于 v1.11 完成，全船配员册 19 岗与 41 张人物事件卡已于 v1.12 完成；其余 13 岗 3D 立绘/站位与联机档案同步待做）。
