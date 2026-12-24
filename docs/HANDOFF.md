@@ -3,7 +3,7 @@
 > 最后更新：2026-12-24（Asia/Shanghai，v1.11 全量收束）  
 > 当前版本：**P0 H5 Demo v1.11**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`e28cf04 docs: record v1.10 commit hash in handoff`（v1.10 收束）；本轮 v1.11 功能提交与收束提交见 §10 与 `git log -4`，推送状态见 §11；前一次 `cbe495b feat: add NPC post micro-motions and entrance fade transitions`（v1.10 功能）  
+> 最新提交：`fb5960a feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements`（v1.11 功能）+ 本次收束提交（`git log -1`）；推送状态见 §11；前一次 `e28cf04 docs: record v1.10 commit hash in handoff`（v1.10 收束）  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
 ## 0. v1.11 增量导读（最新，覆盖下文 v1.1–v1.10 旧值）
@@ -432,8 +432,8 @@ CREW_SCHEDULE[beatId][roleId] = {
 ## 10. 近期提交记录（Git）
 
 ```text
-（v1.11）feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements  # 见 `git log -4`
-（v1.11）docs: record v1.11 commit hash in handoff                                      # 见 `git log -3`
+fb5960a 2026-12-24 feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements
+a4232ad docs: record v1.11 commit hash in handoff  # 本提交（git log -1 校验）
 e28cf04 2026-12-24 上午 docs: record v1.10 commit hash in handoff
 cbe495b 2026-12-24 上午 feat: add NPC post micro-motions and entrance fade transitions
 6d9ee64 2026-12-23 上午 feat: hide art-reference card and add three-mode select
@@ -455,7 +455,7 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 
 ## 11. 交付核对清单
 
-- [x] v1.2–v1.11 全部提交已落到本地 `main` 并推送 `origin/main`（v1.11 功能与收束提交见 §10 `git log -4`）；接手后先 `git status`，若显示 ahead 则 `git push origin main`。工作树 clean（`docs/assets/demo/*.miora` 为 WorkBuddy 媒体元数据，已加入 `.gitignore`，本地文件保留不删）。
+- [x] v1.2–v1.11 全部提交已落到本地 `main` 并推送 `origin/main`（v1.11 功能 `fb5960a` + 本次收束提交）；接手后先 `git status`，若显示 ahead 则 `git push origin main`。工作树 clean（`docs/assets/demo/*.miora` 为 WorkBuddy 媒体元数据，已加入 `.gitignore`，本地文件保留不删）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs`（**55,542**）通过。
 - [x] `actions-smoke.mjs` 46/46（v1.11 基线数值不变）、`browser-smoke.mjs` 单独 44/44、`flow-audit.mjs` 26/26（v1.8 流程闭环）、`.work/modes-audit.mjs` 16/16（v1.9 模式界面）、`.work/micro-audit.mjs` 8/8（v1.10 微动作/入场过渡）、`.work/v111-audit.mjs` 29/29（v1.11 准备/事件卡/第三人称/补给/档案/加练）。
