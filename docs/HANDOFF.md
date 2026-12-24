@@ -461,9 +461,9 @@ CREW_SCHEDULE[beatId][roleId] = {
 ## 10. 近期提交记录（Git）
 
 ```text
+1dbcc8a 2026-12-24 docs: record v1.12 commit hash in handoff
+（v1.12）docs: fix v1.12 handoff docs commit hash                   # 本提交（git log -1 校验）
 ea4109b 2026-12-24 feat: add full ship manning roster and 41 crew event cards
-（v1.12）docs: record v1.12 commit hash in handoff                 # 见 git log -3
-（v1.12）docs: fix v1.12 handoff docs commit hash                   # 见 git log -2
 fb5960a 2026-12-24 feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements
 ab9e2df docs: record v1.11 commit hash in handoff
 e28cf04 2026-12-24 上午 docs: record v1.10 commit hash in handoff
@@ -487,7 +487,7 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 
 ## 11. 交付核对清单
 
-- [x] v1.2–v1.12 全部提交已落到本地 `main` 并推送 `origin/main`（v1.12 功能与收束提交见 §10 `git log -4`）；接手后先 `git status`，若显示 ahead 则 `git push origin main`。工作树 clean（`docs/assets/demo/*.miora` 为 WorkBuddy 媒体元数据，已加入 `.gitignore`，本地文件保留不删）。
+- [x] v1.2–v1.12 全部提交已落到本地 `main` 并推送 `origin/main`（v1.12 功能与收束提交见 §10 `git log -3`）；接手后先 `git status`，若显示 ahead 则 `git push origin main`。工作树 clean（`docs/assets/demo/*.miora` 为 WorkBuddy 媒体元数据，已加入 `.gitignore`，本地文件保留不删）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs`（**55,542**）通过。
 - [x] `actions-smoke.mjs` 46/46（v1.12 基线数值不变）、`browser-smoke.mjs` 单独 44/44、`flow-audit.mjs` 26/26（v1.8 流程闭环）、`.work/modes-audit.mjs` 16/16（v1.9 模式界面）、`.work/micro-audit.mjs` 8/8（v1.10 微动作/入场过渡）、`.work/v111-audit.mjs` 29/29（v1.11 准备/事件卡/第三人称/补给/档案/加练）、`.work/v112-audit.mjs` 15/15（v1.12 配员册 19 岗/人物卡/分页/915 宽）。
