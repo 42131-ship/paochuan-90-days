@@ -2,7 +2,11 @@ import * as THREE from '../vendor/three.module.min.js';
 import { loadAssetLibrary } from './assets.js';
 import { createMaterials } from './materials.js';
 import { Stage } from './stage.js';
-import { GameSession, TASKS, VOYAGE_META, ROLES, CREW_SCHEDULE } from './game.js';
+import { GameSession, TASKS, VOYAGE_META, ROLES, CREW_SCHEDULE, PRACTICE_TASKS } from './game.js';
+import {
+  LOADOUT_BUDGET, LOADOUT_ITEMS, VOYAGE_SEEDS, seedForVoyage, ACHIEVEMENTS,
+  normalizeLoadout, loadoutItem, getSeaState,
+} from './events.js';
 import { RIG, LIMITS } from './rigMath.js';
 import { ActionStation } from './actions.js';
 import { Work3DStation } from './work3d.js';
@@ -146,6 +150,9 @@ const state = {
   showFpsProbe: false,
   portraitGateDismissed: false,
   layoutLandscape: true,
+  eventKey: '',
+  prep: { loadout: [], seed: null },
+  bagKey: '',
 };
 
 const CAMERA_MODES = [
@@ -305,6 +312,12 @@ function openTitle() {
   $('hud').classList.remove('photo');
   $('howto').classList.add('hidden');
   $('modeSelect').classList.add('hidden');
+  $('prepare')?.classList.add('hidden');
+  $('profile')?.classList.add('hidden');
+  $('bagSheet')?.classList.add('hidden');
+  $('eventCard')?.classList.add('hidden');
+  $('warnRow')?.classList.add('hidden');
+  state.eventKey = '';
   showOnly(['titleScreen']);
   state.stage.setCrewBeat(null);
   state.stage.setView('title');
@@ -313,7 +326,13 @@ function openTitle() {
 }
 
 function startRun(opts = {}) {
-  state.session = opts.session || new GameSession({ dayOffset: completedRuns() });
+  const prep = opts.prepare === false ? { loadout: [], seed: null } : readPrep();
+  const dayOffset = opts.dayOffset ?? completedRuns();
+  const seed = opts.seed ?? prep.seed ?? seedForVoyage(dayOffset);
+  const loadout = opts.loadout ?? prep.loadout;
+  state.session = opts.session || new GameSession({
+    dayOffset, seed, loadout, practiceTask: opts.practiceTask || null,
+  });
   state.mode = 'play';
   state.cameraMode = 'first';
   state.lastBeat = -1;
@@ -328,6 +347,8 @@ function startRun(opts = {}) {
   state.settlementShownFor = null;
   state.lastStats = null;
   state.player = { y: -0.12, yaw: 0, targetYaw: 0, keys: { up: false, down: false } };
+  state.eventKey = '';
+  state.bagKey = '';
   releaseAllInputs();
   try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* optional lock */ }
   closeSheet();
@@ -338,6 +359,11 @@ function startRun(opts = {}) {
   $('roleBoard').classList.add('hidden');
   $('howto').classList.add('hidden');
   $('modeSelect').classList.add('hidden');
+  $('prepare')?.classList.add('hidden');
+  $('profile')?.classList.add('hidden');
+  $('bagSheet')?.classList.add('hidden');
+  $('eventCard')?.classList.add('hidden');
+  $('warnRow')?.classList.add('hidden');
   // A fresh run must not inherit hidden text from the previous voyage.
   clearTimeout(toastTimer);
   $('outcomeToast').textContent = '';
@@ -360,13 +386,65 @@ function startRun(opts = {}) {
 // 90-day contract clock. No telemetry, no server.
 const RUNS_KEY = 'paochuan90.runs.v1';
 const SAVE_KEY = 'paochuan90.save.v1';
-const TITLE_VERSION = 'P0 v1.10';
+const PREP_KEY = 'paochuan90.prep.v1';
+const PROFILE_KEY = 'paochuan90.profile.v1';
+const TITLE_VERSION = 'P0 v1.11';
 
 function completedRuns() {
   try {
     const n = parseInt(localStorage.getItem(RUNS_KEY) || '0', 10);
     return Number.isFinite(n) && n > 0 ? n : 0;
   } catch { return 0; }
+}
+
+// v1.11 preparation memory: last chosen loadout (budget-clamped) + seed chip.
+function readPrep() {
+  try {
+    const raw = localStorage.getItem(PREP_KEY);
+    if (!raw) return { loadout: [], seed: null };
+    const p = JSON.parse(raw);
+    const seed = typeof p?.seed === 'string' && VOYAGE_SEEDS.some((s) => s.id === p.seed) ? p.seed : null;
+    return { loadout: normalizeLoadout(p?.loadout), seed };
+  } catch { return { loadout: [], seed: null }; }
+}
+
+function writePrep(prep) {
+  try { localStorage.setItem(PREP_KEY, JSON.stringify({ loadout: normalizeLoadout(prep.loadout), seed: prep.seed || null })); } catch { /* ignore */ }
+}
+
+// v1.11 local sea log: unlocked achievements + best voyage records. Pure local
+// storage, never uploaded; forged values are sanitized on read.
+function readProfile() {
+  const empty = { achievements: {}, records: [], practiceDone: 0 };
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (!raw) return empty;
+    const p = JSON.parse(raw);
+    const known = new Set(ACHIEVEMENTS.map((a) => a.id));
+    const achievements = {};
+    if (p && p.achievements && typeof p.achievements === 'object') {
+      for (const id of Object.keys(p.achievements)) if (known.has(id) && p.achievements[id]) achievements[id] = true;
+    }
+    const records = Array.isArray(p?.records) ? p.records.filter((r) => r && typeof r === 'object').slice(0, 12).map((r) => ({
+      seed: String(r.seed || 'WX-0412').slice(0, 12),
+      seedName: String(r.seedName || '').slice(0, 12),
+      ending: String(r.ending || '').slice(0, 16),
+      endingTitle: String(r.endingTitle || '').slice(0, 12),
+      assessment: clamp(Math.round(Number(r.assessment) || 0), 0, 8),
+      goodCount: clamp(Math.round(Number(r.goodCount) || 0), 0, 8),
+      meme: clamp(Math.round(Number(r.meme) || 0), 0, 999),
+      salary: clamp(Math.round(Number(r.salary) || 0), 0, 99999),
+      day: clamp(Math.round(Number(r.day) || 23), 0, 999),
+    })) : [];
+    return {
+      achievements, records,
+      practiceDone: clamp(Math.round(Number(p?.practiceDone) || 0), 0, 9999),
+    };
+  } catch { return empty; }
+}
+
+function writeProfile(profile) {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch { /* ignore */ }
 }
 
 function readSave() {
@@ -399,6 +477,17 @@ function refreshRunCount() {
     ? `已跑 ${n} 条船期 · 第 ${VOYAGE_META.day + n} 天 · ${TITLE_VERSION}`
     : TITLE_VERSION;
   updateTitleSaveUI();
+  const prepBtn = $('btnPrepare');
+  if (prepBtn) {
+    const prep = readPrep();
+    prepBtn.textContent = prep.loadout.length ? `🎒 上船准备 · ${prep.loadout.length} 件` : '🎒 上船准备';
+  }
+  const metaBtn = $('btnMeta');
+  if (metaBtn) {
+    const p = readProfile();
+    const unlocked = ACHIEVEMENTS.filter((a) => p.achievements[a.id]).length;
+    metaBtn.textContent = unlocked ? `🏅 航海档案 · ${unlocked}` : '🏅 航海档案';
+  }
 }
 
 function updateTitleSaveUI() {
@@ -414,8 +503,28 @@ function updateTitleSaveUI() {
   if (career) career.textContent = save ? '继续值班' : '进入垂直切片';
 }
 
-function recordRun() {
-  try { localStorage.setItem(RUNS_KEY, String(completedRuns() + 1)); } catch { /* ignore */ }
+// v1.11: a finished voyage advances the 90-day clock and updates the local sea
+// log; a practice drill only unlocks practice achievements and never counts as
+// a completed voyage. `lenient` keeps legacy call sites working.
+function recordRun(summary = null) {
+  try {
+    if (!summary || !summary.practice) localStorage.setItem(RUNS_KEY, String(completedRuns() + 1));
+  } catch { /* ignore */ }
+  if (summary) {
+    const p = readProfile();
+    for (const id of summary.achievements || []) p.achievements[id] = true;
+    if (summary.practice) {
+      if (summary.passed) p.practiceDone += 1;
+    } else {
+      p.records.unshift({
+        seed: summary.seed, seedName: summary.seedName || '', ending: summary.ending || '',
+        endingTitle: summary.endingTitle || '', assessment: summary.assessment,
+        goodCount: summary.goodCount, meme: summary.meme, salary: summary.salary, day: summary.day,
+      });
+      p.records = p.records.slice(0, 12);
+    }
+    writeProfile(p);
+  }
   clearSave();
 }
 
@@ -491,7 +600,70 @@ function updateHud() {
     $('settlement').classList.add('hidden');
   }
   syncAlert();
+  syncEventCard(session);
+  renderWarnings(session);
+  updateBagButton(session);
   updateSkipButton(session);
+}
+
+// v1.11 event ticker: deterministic flavour card + one-tap "回个 1" reaction.
+// Never an option list and never a way around the hands-on workstation.
+function syncEventCard(session) {
+  const card = $('eventCard'); if (!card) return;
+  const ev = session.event;
+  const hide = state.mode !== 'play' || !ev || session.finished || state.workOpen || state.cameraMode === 'photo';
+  card.classList.toggle('hidden', hide);
+  if (hide) return;
+  const key = `${session.beatIndex}|${ev.seq}|${ev.id}|${ev.reacted ? 1 : 0}`;
+  if (state.eventKey !== key) {
+    const prevSeq = Number(String(state.eventKey).split('|')[1]) || 0;
+    state.eventKey = key;
+    $('eventTag').textContent = ev.tag;
+    $('eventSeq').textContent = `#${ev.seq}`;
+    $('eventTitle').textContent = ev.title;
+    $('eventText').textContent = ev.text;
+    if (ev.seq !== prevSeq) {
+      card.classList.remove('ev-pop'); void card.offsetWidth; card.classList.add('ev-pop');
+    }
+  }
+  const total = ev.meme + (ev.reacted ? ev.replyMeme : 0);
+  $('eventMeme').textContent = `节目效果 +${total}`;
+  const btn = $('btnEventReact');
+  btn.disabled = !!ev.reacted;
+  btn.textContent = ev.reacted ? '已回 1 ✓' : `${ev.reply} · 梗 +${ev.replyMeme}`;
+}
+
+function reactEvent() {
+  const session = state.session;
+  if (!session || state.mode !== 'play' || state.workOpen) return null;
+  const res = session.reactEvent();
+  if (!res) return null;
+  state.eventKey = '';
+  state.audio?.sfx('ui');
+  showToast(`<b>已回：${session.event?.reply || '1'}</b> · 节目效果 +${res.memeGain}（共 ${res.meme}）`, 2400);
+  updateHud();
+  saveCheckpoint();
+  return res;
+}
+
+function renderWarnings(session) {
+  const row = $('warnRow'); if (!row) return;
+  const list = state.mode === 'play' && !session.finished ? session.warnings : [];
+  const key = list.map((w) => `${w.code}${w.level}`).join(',');
+  row.classList.toggle('hidden', !list.length || state.workOpen || state.cameraMode === 'photo');
+  if (!list.length) { state._warnKey = ''; return; }
+  if (state._warnKey === key) return;
+  state._warnKey = key;
+  row.innerHTML = list.map((w) => `<span class="warn-chip${w.level >= 2 ? ' lv2' : ''}">${w.label}</span>`).join('');
+}
+
+function updateBagButton(session) {
+  const btn = $('btnBag'); if (!btn) return;
+  const total = Object.values(session.bag || {}).reduce((a, n) => a + (Number(n) || 0), 0);
+  const passive = Object.keys(session.passive || {}).length;
+  btn.classList.toggle('hidden', !total && !passive);
+  const count = $('bagCount'); if (count) count.textContent = total ? String(total) : `${passive}件`;
+  btn.title = total ? `随身补给 · 消耗品还剩 ${total} 次` : '随身补给 · 被动装备已生效';
 }
 
 // ---------------------------------------------------------------------------
@@ -737,7 +909,7 @@ function closeSheet() { $('menuSheet').classList.add('hidden'); }
 // v1.8 short guided checklist. Opt-in only (title link, menu entry, H key):
 // it never auto-pops, so the landing flow and automated gesture runs are intact.
 function openHowto() {
-  closeSheet();
+  closeSheet(); closePrepare(); closeProfile(); closeBag();
   $('howto').classList.remove('hidden');
   releaseAllInputs();
   state.audio?.sfx('ui');
@@ -751,15 +923,182 @@ function closeHowto() { $('howto').classList.add('hidden'); }
 function openModes() {
   closeHowto();
   closeSheet();
+  closePrepare();
+  closeProfile();
   $('modeSelect').classList.remove('hidden');
   releaseAllInputs();
   state.audio?.sfx('ui');
 }
 function closeModes() { $('modeSelect').classList.add('hidden'); }
 
+// ---------------------------------------------------------------------------
+// v1.11: 上船准备 (budget loadout + voyage seed), 随身补给, 航海档案/练习
+// ---------------------------------------------------------------------------
+function currentPrepSeed() {
+  return state.prep.seed || seedForVoyage(completedRuns());
+}
+
+function renderPrepare() {
+  const prep = state.prep;
+  const spent = prep.loadout.reduce((a, id) => a + (loadoutItem(id)?.cost || 0), 0);
+  const left = LOADOUT_BUDGET - spent;
+  $('prepSpent').textContent = String(spent);
+  $('prepLeft').textContent = String(left);
+  const sea = getSeaState(currentPrepSeed());
+  $('prepSeedNow').textContent = `${sea.id} · ${sea.label}${prep.seed ? '' : '（自动轮换）'}`;
+  $('prepSeeds').innerHTML = VOYAGE_SEEDS.map((s) => `<button type="button" data-seed="${s.id}" class="${s.id === currentPrepSeed() ? 'active' : ''}" title="${s.note}">${s.id} ${s.label}</button>`).join('');
+  $('prepGrid').innerHTML = LOADOUT_ITEMS.map((it) => {
+    const on = prep.loadout.includes(it.id);
+    const afford = spent + it.cost <= LOADOUT_BUDGET || on;
+    const cls = on ? 'on' : afford ? '' : 'off';
+    return `<button type="button" class="prep-item ${cls}" data-prep="${it.id}" ${(!on && !afford) ? 'disabled' : ''}>`
+      + `<span class="pi-top"><span class="pi-ico">${it.icon}</span><span class="pi-name">${it.name}</span><span class="pi-cost">¥${it.cost}</span></span>`
+      + `<span class="pi-tag">${it.kind === 'use' ? `消耗 · ${it.uses} 次` : '被动 · 上船生效'}</span>`
+      + `<span class="pi-desc">${it.desc}</span></button>`;
+  }).join('');
+}
+
+function openPrepare() {
+  if (state.mode !== 'title' && state.mode !== 'play') return;
+  closeSheet(); closeHowto(); closeModes(); closeRoleBoard(); closeProfile(); closeBag();
+  state.prep = readPrep();
+  renderPrepare();
+  $('prepare').classList.remove('hidden');
+  releaseAllInputs();
+  state.audio?.sfx('ui');
+}
+
+function closePrepare() { $('prepare')?.classList.add('hidden'); }
+
+function togglePrepItem(id) {
+  const item = loadoutItem(id); if (!item) return;
+  const cur = state.prep.loadout;
+  if (cur.includes(id)) {
+    state.prep.loadout = cur.filter((x) => x !== id);
+  } else {
+    const spent = cur.reduce((a, x) => a + (loadoutItem(x)?.cost || 0), 0);
+    if (spent + item.cost > LOADOUT_BUDGET) {
+      $('prepTip').textContent = `预算 ¥${LOADOUT_BUDGET} 不够：${item.name} 还差 ¥${spent + item.cost - LOADOUT_BUDGET}`;
+      state.audio?.sfx('rough');
+      return;
+    }
+    state.prep.loadout = [...cur, id];
+  }
+  $('prepTip').textContent = item.quip;
+  renderPrepare();
+  state.audio?.sfx('ui');
+}
+
+function selectPrepSeed(id) {
+  if (!VOYAGE_SEEDS.some((s) => s.id === id)) return;
+  state.prep.seed = state.prep.seed === id ? null : id;
+  renderPrepare();
+  state.audio?.sfx('ui');
+}
+
+function clearPrepLoadout() {
+  state.prep.loadout = [];
+  $('prepTip').textContent = '空手上船最省预算，能拿「省到就是赚到」。';
+  renderPrepare();
+}
+
+function startFromPrepare() {
+  const loadout = normalizeLoadout(state.prep.loadout);
+  const seed = state.prep.seed || null;
+  writePrep({ loadout, seed });
+  closePrepare();
+  startRun({ prepare: false, loadout, seed: seed ?? seedForVoyage(completedRuns()) });
+}
+
+function openBag() {
+  if (state.mode !== 'play' || state.workOpen || !state.session) return;
+  closeSheet(); closeRoleBoard(); closeProfile();
+  renderBagSheet();
+  $('bagSheet').classList.remove('hidden');
+  releaseAllInputs();
+  state.audio?.sfx('ui');
+}
+
+function closeBag() { $('bagSheet')?.classList.add('hidden'); }
+
+function renderBagSheet() {
+  const s = state.session; if (!s) return;
+  const list = $('bagList'); if (!list) return;
+  const items = s.loadoutItems || [];
+  if (!items.length) {
+    list.innerHTML = '<div class="rec-empty">这趟是轻装上阵，没带装备。下次可在标题页「上船准备」里用 ¥150 预算配装。</div>';
+    return;
+  }
+  // Consumables first so the usable buttons are always in view on short phones.
+  const ordered = [...items].sort((a, b) => (a.kind === 'use' ? 0 : 1) - (b.kind === 'use' ? 0 : 1));
+  list.innerHTML = ordered.map((it) => {
+    const passive = it.kind !== 'use';
+    const left = passive ? null : (s.bag[it.id] || 0);
+    const label = passive ? '已生效' : left > 0 ? `用一次 · 剩 ${left}` : '用完了';
+    return `<button type="button" class="bag-item${passive ? ' passive' : ''}" data-use="${it.id}" ${passive || left <= 0 ? 'disabled' : ''}>`
+      + `<span class="bi-ico">${it.icon}</span>`
+      + `<span class="bi-main"><span class="bi-name">${it.name}${passive ? ' · 被动' : ` · 剩 ${left}/${it.uses}`}</span><span class="bi-desc">${it.desc}</span></span>`
+      + `<span class="bi-use">${label}</span></button>`;
+  }).join('');
+}
+
+function useBagItem(id) {
+  const s = state.session;
+  if (!s || state.mode !== 'play') return null;
+  const res = s.useItem(id);
+  if (!res.ok) {
+    if (res.reason === 'empty') { showToast(`<b>${res.name}</b> 已经用完了`, 1800); renderBagSheet(); }
+    return res;
+  }
+  state.audio?.sfx('collect');
+  showToast(`<b>${res.name} · 剩 ${res.left} 次</b><br>${res.quip || ''}`, 2600);
+  updateHud();
+  renderBagSheet();
+  saveCheckpoint();
+  return res;
+}
+
+function openProfile() {
+  if (state.workOpen) return;
+  closeSheet(); closePrepare(); closeHowto(); closeModes(); closeRoleBoard(); closeBag();
+  renderProfile();
+  $('profile').classList.remove('hidden');
+  releaseAllInputs();
+  state.audio?.sfx('ui');
+}
+
+function closeProfile() { $('profile')?.classList.add('hidden'); }
+
+function achievementName(id) {
+  return ACHIEVEMENTS.find((a) => a.id === id)?.name || id;
+}
+
+function renderProfile() {
+  const p = readProfile();
+  const unlocked = ACHIEVEMENTS.filter((a) => p.achievements[a.id]).length;
+  $('profileAchCount').textContent = `${unlocked} / ${ACHIEVEMENTS.length}`;
+  $('profileAch').innerHTML = ACHIEVEMENTS.map((a) => `<div class="ach-item${p.achievements[a.id] ? '' : ' locked'}">`
+    + `<span class="ach-ico">${a.icon}</span><div><b>${a.name}</b><small>${a.desc}</small></div></div>`).join('');
+  $('profileRecCount').textContent = p.records.length ? `最近 ${p.records.length} 条` : '';
+  $('profileRecords').innerHTML = p.records.length
+    ? p.records.map((r) => `<div class="rec-row"><span class="rec-end${r.ending === 'legend' || r.ending === 'steady' ? ' legend' : ''}">${r.endingTitle || r.ending || '—'}</span>`
+      + `<b>${r.seed}${r.seedName ? ' · ' + r.seedName : ''}</b><span>考 ${r.assessment} · 梗 ${r.meme}</span><span>¥${r.salary}</span></div>`).join('')
+    : '<div class="rec-empty">还没有完整船期记录；跑完 8 班就会写进这里（只存本机）。</div>';
+  $('practiceList').innerHTML = PRACTICE_TASKS.map((id) => {
+    const t = TASKS[id];
+    return `<button type="button" data-practice="${id}">${t.actionLabel}<small>${t.tag}</small></button>`;
+  }).join('');
+}
+
+function startPractice(taskId) {
+  if (!PRACTICE_TASKS.includes(taskId)) return;
+  closeProfile(); closeSheet();
+  startRun({ practiceTask: taskId, prepare: false, loadout: [], seed: seedForVoyage(completedRuns()) });
+}
+
 function openRoleBoard() {
   if (state.workOpen || state.mode !== 'play') return;
-  closeSheet();
+  closeSheet(); closeBag(); closeProfile();
   updateRoleBoardNow();
   $('roleBoard').classList.remove('hidden');
   releaseAllInputs();
@@ -849,7 +1188,7 @@ function drawLogCard(summary) {
   ctx.fill(); ctx.stroke();
   ctx.fillStyle = summary.passed ? '#c5f3e6' : '#ffe2a0'; ctx.textAlign = 'center';
   ctx.font = '900 42px "Microsoft YaHei","PingFang SC",sans-serif';
-  ctx.fillText(summary.passed ? '考核通过' : '待改进', 0, 2);
+  ctx.fillText(summary.endingTitle || (summary.passed ? '考核通过' : '待改进'), 0, 2);
   ctx.font = '800 25px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText(summary.passed ? '航次结算' : '软重来', 0, 42);
   ctx.restore();
@@ -860,7 +1199,7 @@ function drawLogCard(summary) {
   rr(ctx, 54, 382, 972, 1188, 58); ctx.fillStyle = '#fff8e8'; ctx.fill();
   ctx.restore();
   ctx.fillStyle = '#2c8f8a'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
-  ctx.fillText('P0 · 风暴夜首航', 102, 450);
+  ctx.fillText(`P0 · 风暴夜首航 · 船期 ${summary.seed}${summary.seedName ? ' ' + summary.seedName : ''}`, 102, 450);
   ctx.fillStyle = '#163e4d'; ctx.font = '900 55px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
   ctx.fillText('这一趟，你扛住了什么', 102, 526);
 
@@ -908,13 +1247,21 @@ function drawLogCard(summary) {
   ctx.textAlign = 'left';
 
   // crew + seed row
+  if (summary.eventHighlight) {
+    ctx.fillStyle = '#a85222'; ctx.font = '900 23px "Microsoft YaHei","PingFang SC",sans-serif';
+    wrapText(ctx, `本趟高光 · 节目效果 ${summary.meme} · ${summary.eventHighlight}`, 106, 1396, 868, 28, 1);
+  }
   ctx.fillStyle = '#48646d'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText('同船的人', 106, 1414);
   ctx.fillStyle = '#1b4252'; ctx.font = '800 26px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText(summary.crew.slice(0, 3).join('  /  '), 106, 1452);
   ctx.fillText(summary.crew.slice(3, 6).join('  /  '), 106, 1486);
   ctx.fillStyle = '#778d90'; ctx.font = '700 23px "Microsoft YaHei","PingFang SC",sans-serif';
-  ctx.fillText(`船期种子 ${summary.seed} · 合同倒计时 ${summary.daysRemaining} 天`, 106, 1528);
+  ctx.fillText(`${summary.endingTitle ? '结局「' + summary.endingTitle + '」' : ''}${summary.practice ? '单项加练' : `船期种子 ${summary.seed} · 合同倒计时 ${summary.daysRemaining} 天`}`, 106, 1520);
+  if (summary.achievements?.length) {
+    ctx.fillStyle = '#2c8f8a'; ctx.font = '800 22px "Microsoft YaHei","PingFang SC",sans-serif';
+    wrapText(ctx, `成就解锁 · ${summary.achievements.map((a) => achievementName(a)).join(' / ')}`, 106, 1552, 868, 26, 1);
+  }
 
   // verdict
   rr(ctx, 54, 1592, 972, 260, 46); ctx.fillStyle = 'rgba(8,34,46,.82)'; ctx.fill();
@@ -944,7 +1291,7 @@ function showSettlement() {
   if (!session || !session.summary) return;
   if (state.settlementShownFor === session) return;
   state.settlementShownFor = session;
-  recordRun();
+  recordRun(session.summary);
   $('alertRail').classList.add('hidden');
   $('workstation').classList.add('hidden');
   state.workOpen = false;
@@ -956,9 +1303,19 @@ function showSettlement() {
   state.audio?.setDuck(false);
   $('wsDoneBanner').classList.add('hidden');
   $('roleBoard').classList.add('hidden');
+  $('eventCard')?.classList.add('hidden');
+  $('warnRow')?.classList.add('hidden');
+  $('bagSheet')?.classList.add('hidden');
   const s = session.summary;
-  $('stamp').textContent = s.passed ? '考核通过' : '待改进 · 软重来';
+  $('stamp').textContent = s.practice ? '单项加练' : s.earlyEnd ? '提前下船 · 软重来' : s.passed ? '考核通过' : '待改进 · 软重来';
   $('stamp').className = `stamp${s.passed ? ' pass' : ''}`;
+  const note = $('settlementNote');
+  if (note) {
+    const achCount = (s.achievements || []).length;
+    $('settlementTitle').textContent = s.practice ? '这一班，练手回来了。' : `这趟船，先到这儿 · ${s.endingTitle || ''}`;
+    note.innerHTML = `<b>结局「${s.endingTitle || '—'}」</b> · 种子 ${s.seed}${s.seedName ? ' ' + s.seedName : ''} · 成就 ${achCount} 项 · 节目效果 ${s.meme}`
+      + `<br>${s.practice ? '单项加练不计合同趟数，只练手感。' : s.earlyEnd ? '状态到临界点先下船歇着：不死亡、不清零资历，下趟再来。' : '未达目标按「软重来」处理：不死亡、不清零资历、不做羞辱播报。'}`;
+  }
   const canvas = drawLogCard(s);
   $('logCardImage').src = canvas.toDataURL('image/png');
   $('logCardImage').dataset.canvas = '1';
@@ -1013,6 +1370,9 @@ function openGallery(returnTo = 'title') {
   $('settlement').classList.add('hidden');
   $('outcomeToast').classList.add('hidden');
   $('thirdControls').classList.add('hidden');
+  $('prepare')?.classList.add('hidden');
+  $('profile')?.classList.add('hidden');
+  $('bagSheet')?.classList.add('hidden');
   // Gallery shows the full default roster, never the roster of the last beat played.
   state.stage.setCrewBeat(null);
   showOnly(['galleryUI']);
@@ -1101,6 +1461,29 @@ function releaseAllInputs() {
 function bindUI() {
   $('btnStart').addEventListener('click', () => { if (readSave()) resumeRun(); else startRun(); });
   $('btnNewRun').addEventListener('click', () => { clearSave(); startRun(); });
+  // v1.11: optional preparation / sea log / bag / event reaction. Opt-in only:
+  // #btnStart keeps its original one-tap landing behaviour.
+  $('btnPrepare')?.addEventListener('click', openPrepare);
+  $('btnMeta')?.addEventListener('click', openProfile);
+  $('btnPrepClose')?.addEventListener('click', closePrepare);
+  $('btnPrepStart')?.addEventListener('click', startFromPrepare);
+  $('btnPrepClear')?.addEventListener('click', clearPrepLoadout);
+  $('prepare')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-close-prep]')) { closePrepare(); return; }
+    const seed = e.target.closest('[data-seed]'); if (seed) { selectPrepSeed(seed.dataset.seed); return; }
+    const item = e.target.closest('[data-prep]'); if (item) togglePrepItem(item.dataset.prep);
+  });
+  $('btnProfileClose')?.addEventListener('click', closeProfile);
+  $('profile')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-close-profile]')) { closeProfile(); return; }
+    const prac = e.target.closest('[data-practice]'); if (prac) startPractice(prac.dataset.practice);
+  });
+  $('btnBag')?.addEventListener('click', openBag);
+  $('bagSheet')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-close-bag]')) { closeBag(); return; }
+    const use = e.target.closest('[data-use]'); if (use) useBagItem(use.dataset.use);
+  });
+  $('btnEventReact')?.addEventListener('click', reactEvent);
   $('btnHowto').addEventListener('click', openHowto);
   $('btnMenuHowto').addEventListener('click', openHowto);
   $('btnHowtoClose').addEventListener('click', closeHowto);
@@ -1178,6 +1561,9 @@ function bindUI() {
       if ($('modeSelect').classList.contains('hidden')) openModes(); else closeModes();
     }
     if (e.code === 'Escape') {
+      if (!$('profile').classList.contains('hidden')) { closeProfile(); return; }
+      if (!$('prepare').classList.contains('hidden')) { closePrepare(); return; }
+      if (!$('bagSheet').classList.contains('hidden')) { closeBag(); return; }
       if (!$('modeSelect').classList.contains('hidden')) { closeModes(); return; }
       if (!$('howto').classList.contains('hidden')) { closeHowto(); return; }
       if (state.mode === 'play') {
@@ -1197,7 +1583,7 @@ function bindUI() {
     if (document.hidden) {
       releaseAllInputs();
       saveCheckpoint();
-    } else if (state.mode === 'play' && state.session && !state.session.finished && !state.workOpen && $('roleBoard').classList.contains('hidden')) {
+    } else if (state.mode === 'play' && state.session && !state.session.finished && !state.workOpen && $('roleBoard').classList.contains('hidden') && $('bagSheet').classList.contains('hidden')) {
       // Returning from background never fast-forwards the shift: pause behind the menu sheet.
       openSheet();
     }
@@ -1214,7 +1600,7 @@ function updatePlay(dt) {
     updateHud();
     return;
   }
-  const sheetOpen = !$('menuSheet').classList.contains('hidden') || !$('roleBoard').classList.contains('hidden') || !$('howto').classList.contains('hidden') || !$('modeSelect').classList.contains('hidden');
+  const sheetOpen = !$('menuSheet').classList.contains('hidden') || !$('roleBoard').classList.contains('hidden') || !$('howto').classList.contains('hidden') || !$('modeSelect').classList.contains('hidden') || !$('bagSheet')?.classList.contains('hidden');
   if (sheetOpen) {
     state._liveParams = { pointerMoving: false, alert: session.hidden.alert, stageRigMode: undefined };
     return;
@@ -1342,6 +1728,11 @@ window.__poachuan = {
   openWorkstation, closeWorkstationToBridge, finishTask, openSheet, closeSheet,
   openHowto, closeHowto, openModes, closeModes, saveCheckpoint, clearSave, readSave,
   TASKS, RIG, LIMITS,
+  // v1.11: prep / event / bag / profile surface for tests and tooling.
+  openPrepare, closePrepare, togglePrepItem, selectPrepSeed, clearPrepLoadout, startFromPrepare,
+  openBag, closeBag, useBagItem, reactEvent,
+  openProfile, closeProfile, startPractice, readProfile, readPrep, recordRun,
+  LOADOUT_BUDGET, LOADOUT_ITEMS, VOYAGE_SEEDS, ACHIEVEMENTS, PRACTICE_TASKS,
 };
 
 boot();

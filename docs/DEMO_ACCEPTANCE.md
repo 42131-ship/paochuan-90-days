@@ -1,9 +1,23 @@
 # P0 手机横屏 H5 Demo 验收记录
 
 日期：2026-12-22 晚 — 2026-12-23 凌晨（Asia/Shanghai）  
-范围：`demo/` 静态 H5 原型 **v1.10（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区 + 玩法/HTML 一致性复核 + 30 件细节道具与摆放修正 + GitHub 同类流程对照/引导/断点续玩/合同时钟 + 主菜单主参考显示移除 + 三模式选择界面与完全体模式规格 + 船员岗位微动与换拍入场过渡）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
+范围：`demo/` 静态 H5 原型 **v1.11（纯 HTML/CSS/ES Modules + vendored Three.js + Sculta OBJ；手机横屏 + 真实手势 + 八工位写实设备/现场 NPC + 八拍工作作息 + 头顶名字/职位名牌 + 零资源 WebAudio + 全库折痕平滑法线 + 整船/3D 离泊港区 + 玩法/HTML 一致性复核 + 30 件细节道具与摆放修正 + GitHub 同类流程对照/引导/断点续玩/合同时钟 + 主菜单主参考显示移除 + 三模式选择界面与完全体模式规格 + 船员岗位微动与换拍入场过渡 + 生存压力软失败/上船准备预算构筑/六条船期种子/37 张确定性梗事件卡/八项成就与本地档案/四项单项加练）** · 8 节拍 / 8 项工作 / 单机（联机契约已留、网络未实现） · 未打包到 TapTap（`taptap-cli@2026.12.20` 已全局安装，待用户 `auth` 登录与目标应用凭据）。
 
-## v1.10 验收（2026-12-24 上午，最新）
+## v1.11 验收（2026-12-24，最新）
+
+范围：按用户「根据你排的，按顺序来（P0 生存压力最小闭环 → P1 开局构筑 + 船期种子 → P1 元进程），再加一条：事件卡和触发条件还有文案都太正经，要大量梗和一些现实可能出现的来扩充可玩性、玩家联机与意外性，并保证第一人称手感和第二人称看别人模型不出现 bug 或问题」推进。**裸 `new GameSession()` 基线不漂移**：WX-0412、空装备、初始 42/38/72、全 good 终态 51/42/73 … 56/47/94 与薪津 ¥7,280 全部保持（`actions-smoke` 46/46 硬编码断言未改）；不新增 OBJ（仍 319 件 / 297,942 tris / 11,551,961 B），不改八项动作、职责链与 `CREW_SCHEDULE`。
+
+- **新模块 `demo/src/events.js`**（纯数据 + 纯函数，无 DOM、无 `Math.random`、无 `Date`）：`LOADOUT_BUDGET = 150`；`LOADOUT_ITEMS` 7 件——被动 3（`grip_shoes` ¥60 绑扎/保养拍疲劳额外 -3；`earplugs` ¥30 心理下限 55；`lucky_sock` ¥10 开局节目效果 +2）+ 消耗品 4（`sea_patch` ¥30×2 晕船 -14；`ginger_tea` ¥35×2 疲劳 -10/晕船 -5/心理 +2；`energy_bar` ¥30×1 疲劳 -14；`family_voice` ¥25×1 心理 +16/疲劳 -2）；`normalizeLoadout(ids, budget)` 去未知/去重/按预算截断。`VOYAGE_SEEDS` 6 条（WX-0412 雾夜风暴 / WX-0414 冷锋横摇 / WX-0417 季风大浪 / WX-0419 闷热低压 / WX-0503 平流雾 / WX-0508 回南天）与 `seedForVoyage(n)`、`getSeaState(seed)`。`EVENTS` 37 张 + `pickEvent(ctx)`：`hash32(seed|beatId|beatIndex|dayOffset|practice|finalists)` 确定性抽取，`when:{seed,minFatigue,minSeasick,maxSanity,minDay,hasItem}` 条件切换。`deriveEnding` 六结局、`ACHIEVEMENTS` 8 项、`deriveAchievements`/`applyMemeAchievements`（节目效果≥12 补 `meme_lord`）。`eventHighlight(log)` 供结算与日志卡高光行。
+- **`GameSession`（`demo/src/game.js`）**：构造函数新增 `{dayOffset, seed, loadout, practiceTask}`；新增 `warnings` getter（疲劳/晕船/心理阈值分级）、`_applyStatEffects(e,{floorSanity})`（耳塞心理下限 55；防滑鞋 -3 疲劳）、`_pullEvent`、`reactEvent()`（一键回梗，每张仅一次，心理 +1~+4 与节目效果）、`useItem(id)`（返回 `{ok,reason,left,effect,quip,stats}`）、`_pressureReason()`。每拍 `_startBeat` 末尾抽事件；`resolveTask` 应用被动与状态效果后若越界（疲劳≥85 / 晕船≥90 / 心理≤8）置 `lastOutcome.earlyEnd=true; failReason` 并 `_finalize(reason)` 软「提前下船」（保留底薪、不死亡）。`_finalize` 增结局/成就/种子/节目效果/装备/消耗/练习字段。`serialize()/restore()` 增 `seed/practiceTask/loadout/bag/itemUses/meme/event/eventLog/seenEventIds`，旧快照（无 `eventLog` 数组）静默重抽事件并复位元字段；伪造 `loadout` 经 `normalizeLoadout` 拒绝、`bag/itemUses` 钳制整数 0–9 / 0–99。
+- **界面（`demo/src/main.js` / `index.html` / `styles.css`）**：`TITLE_VERSION='P0 v1.11'`、`package.json 1.11.0`；标题新增「🎒 上船准备」「🏅 航海档案」两枚可选入口（`#btnStart` 一键开局不变，`#btnPrepare` 显示上次装备件数、`#btnMeta` 显示成就数）。三个新弹层：`#prepare`（预算条/6 种子/7 装备卡/超预算置灰+逻辑拒绝/清空/出发）、`#profile`（8 成就墙 + 最近 12 条本地记录 + 4 项单项加练入口）、`#bagSheet`（被动标“已生效”、消耗品排前可随时用）。HUD 新增左上 `#eventCard`（标签/期号/标题/正文/节目效果/一键回梗按钮，已回变“已回 1 ✓”禁用）、`#warnRow` 警告条、右下 `#btnBag` 补给按钮；`.sheet{z-index:66}` 保证弹层高于警报栏。结算与 1080×1920 日志卡：印章按 practice/earlyEnd/passed 切换，追加结局标题/船期种子/节目效果/成就行/高光行。localStorage：`paochuan90.prep.v1`、`paochuan90.profile.v1`（成就合法 id 过滤、records ≤12、practiceDone）、`paochuan90.save.v1` 扩展字段；练习局不计合同趟数、不计 runs、只累加 `practiceDone`。
+- **第一人称与第三人称（“第二人称看别人模型”）核查**：第一人称驾驶台相机 0.65s 位移 <0.3（无漂移/抖动）；所有 NPC `CrewActor` 世界矩阵有限、无 NaN；第一人称与第三人称下大副/船长/阿岚/老周/老轨名牌 `nx/ny` 均在屏内；第三人称玩家 `intern` 模型 + 阿岚/大副/船长同屏可见，按住 ▲ 真实触摸前行 `y -0.12→0.594` 不出界不穿模；事件卡与第三人称 `▼/▲` 行走键、`先处理现场警报` 跳班键、`#btnBag` 补给按钮包围盒均不重叠；截图模式隐藏事件卡与警报栏。另实拍 915×412 手机尺寸准备弹层无溢出。**结论：第一人称手感与第二人称查看 NPC 模型未发现 bug，唯一注意点是事件卡内嵌在左上，第三人称紧贴镜头时可能与左侧大副名牌局部相叠（卡片层级在上，不影响名牌主体识别与全部操作热区），已记录不改动布局。**
+- **测试实测**：`game.test` 通过（原断言全保留 + v1.11 断言：预算归一化/事件字段形状/六结局/成就/同 seed 确定性序列与不同 seed 差异/一键回梗仅一次/消耗品次数与数值/耳塞下限 55/防滑鞋 -3/三阈值提前下船/警告分级/风暴夜传说/单项加练/快照往返与伪造钳制/旧快照迁移）；`rig.test` **55,542**；`.work/v111-audit.mjs` **29/29**（标题入口/准备弹层预算种子就绪/出发落装备/事件卡位置与一键回梗/无选项按钮/第一人称相机与 NPC 有限/第三人称名牌与模型/真实触摸前行/按键与卡片不重叠/截图模式隐藏事件卡/补给面板用能量棒/警告条 3 chips/结算/档案/单项加练/915 布局/无 console error）；`actions-smoke` **46/46**（基线数值 51/42/73 … 7280 不变）；`browser-smoke` **44/44**、`flow-audit` **26/26**（版本断言升 `P0 v1.11`）、`modes-audit` **16/16**、`micro-audit` **8/8** 全过。
+- **实拍**：新增 `docs/assets/demo/p0-v111-{title,prepare,event,third,bag,warn,settlement,profile,practice}.jpg` 共 9 张（1266×585 JPEG quality 88）；`docs/assets/demo/` 现共 **65 张**（v1.11 前目录实际 56 张，本轮新增 9 张；此前文档写作 55 张，以目录实际计数为准）。
+- **明确拒绝**：随机事件/概率触发、时间种子、A/B 选项式两难卡、死亡硬重来、事件影响考核/工资、服务器同步（联机/无限仍为规划态，事件卡当前仅单机确定性播报）。
+
+---
+
+## v1.10 验收（2026-12-24 上午）
 
 范围：推进 HANDOFF §9「NPC 岗位微动作与跨拍进场过渡」。**不改八拍规则、八项动作、职责链、CREW_SCHEDULE 与骨骼，不新增 OBJ**（仍 319 件 / 297,942 tris / 11,551,961 B）。
 

@@ -47,9 +47,13 @@
             <button id="btnGallery" class="btn btn-cream" type="button">美术与动作验收</button>
             <span class="title-chip">全部模型 · Sculta Rattle</span>
           </div>
+          <div class="title-row">
+            <button id="btnPrepare" class="btn btn-cream" type="button">🎒 上船准备</button>
+            <button id="btnMeta" class="btn btn-cream" type="button">🏅 航海档案</button>
+          </div>
           <div class="title-meta">
             <span>手机横屏 H5 · 可离线部署 · <button id="btnHowto" class="link-btn" type="button">怎么玩</button></span>
-            <span>P0 v1.10</span>
+            <span>P0 v1.11</span>
           </div>
         </div>
       </section>
@@ -103,6 +107,23 @@
         <!-- Overhead name + role tags for the on-site 3D crew (v0.8). -->
         <div id="crewLabels" class="crew-labels hidden" aria-hidden="true"></div>
 
+        <!-- v1.11 survival-pressure warning chips (thresholds only, never death) -->
+        <div id="warnRow" class="warn-row hidden" aria-live="polite"></div>
+
+        <!-- v1.11 deterministic event ticker: flavour + one-tap "回个 1" reaction -->
+        <aside id="eventCard" class="event-hud hidden" aria-live="polite">
+          <div class="ev-top">
+            <span class="ev-tag" id="eventTag">船讯群</span>
+            <span class="ev-seq" id="eventSeq">#1</span>
+          </div>
+          <div class="ev-title" id="eventTitle">收到请回复</div>
+          <p class="ev-text" id="eventText"></p>
+          <div class="ev-foot">
+            <span class="ev-meme" id="eventMeme">节目效果 +0</span>
+            <button id="btnEventReact" class="ev-react" type="button">回个 1</button>
+          </div>
+        </aside>
+
         <div id="outcomeToast" class="outcome-toast hidden" role="status"></div>
 
         <div id="thirdControls" class="third-controls hidden" aria-label="第三人称走动">
@@ -113,6 +134,7 @@
 
         <div class="hud-bottom">
           <div class="hud-hint" id="controlHint">留意右上角警报 · 亲手处理现场</div>
+          <button id="btnBag" class="btn btn-bag hidden" type="button" aria-label="打开随身补给">🎒 <span id="bagCount">0</span></button>
           <button id="btnSkip" class="btn btn-skip" type="button">值班中… <span>⏩</span></button>
         </div>
       </section>
@@ -190,7 +212,7 @@
             <button id="btnRunAgain" class="btn btn-cream" type="button">再跑一条船期</button>
             <button id="btnToTitle" class="btn btn-ghost" type="button">返回标题</button>
           </div>
-          <p class="settlement-note">未达目标按「软重来」处理：不死亡、不清零资历、不做羞辱播报。</p>
+          <p id="settlementNote" class="settlement-note">未达目标按「软重来」处理：不死亡、不清零资历、不做羞辱播报。</p>
         </article>
       </section>
 
@@ -277,6 +299,73 @@
           </div>
           <p class="mode-note">当前仍是 P0 垂直切片（一个航次 8 班），仅生涯模式可进入；另外两种是已规划界面，不影响现有断点存档与八项 3D 工位动作。</p>
           <div class="mode-keys"><span>Esc 关闭</span><span>M 模式</span><span>H 帮助</span></div>
+        </div>
+      </section>
+
+      <!-- v1.11 随身补给: consumables are one-tap uses, never bypass work -->
+      <section id="bagSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-label="随身补给">
+        <div class="sheet-shade" data-close-bag="1"></div>
+        <div class="sheet-card bag-card">
+          <div class="sheet-handle"></div>
+          <h3>随身补给 · 随时可用</h3>
+          <div id="bagList" class="bag-list"></div>
+          <p class="bag-note">消耗品不绕过任何工位动作，只帮你把状态拉回来；被动装备上船即生效。</p>
+          <button class="btn btn-primary" data-close-bag="1" type="button">回去值班</button>
+        </div>
+      </section>
+
+      <!-- v1.11 上船准备: ¥150 budget loadout + deterministic voyage seed -->
+      <section id="prepare" class="prepare hidden" role="dialog" aria-modal="true" aria-label="上船准备">
+        <div class="prepare-shade" data-close-prep="1"></div>
+        <div class="prepare-card">
+          <div class="prepare-head">
+            <div>
+              <div class="prepare-kicker">VOYAGE PREP · 预算 ¥150 · 船期种子 · 单趟装备</div>
+              <h2>上船准备：带什么，跑哪条船期</h2>
+            </div>
+            <button id="btnPrepClose" class="btn btn-cream btn-small" type="button">✕ 关闭</button>
+          </div>
+          <div class="prep-seed-row">
+            <span class="prep-label">船期种子 <b id="prepSeedNow">WX-0412 · 雾夜风暴</b></span>
+            <div id="prepSeeds" class="prep-seeds"></div>
+          </div>
+          <div class="prep-bar">
+            <span>已花 <b id="prepSpent">0</b> / ¥150</span>
+            <span>余额 <b id="prepLeft">150</b></span>
+            <span id="prepTip" class="prep-tip">花不完不退，但能拿「省到就是赚到」；花超了不让带。</span>
+          </div>
+          <div id="prepGrid" class="prep-grid"></div>
+          <div class="prepare-foot">
+            <button id="btnPrepClear" class="btn btn-ghost btn-small" type="button">清空装备</button>
+            <button id="btnPrepStart" class="btn btn-primary" type="button">⚓ 按这套装备出发</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- v1.11 航海档案: local achievements, best voyages, single-task drills -->
+      <section id="profile" class="profile hidden" role="dialog" aria-modal="true" aria-label="航海档案">
+        <div class="profile-shade" data-close-profile="1"></div>
+        <div class="profile-card">
+          <div class="profile-head">
+            <div>
+              <div class="profile-kicker">SEA LOG · 成就 · 船期记录 · 单项加练（只存本机）</div>
+              <h2>航海档案</h2>
+            </div>
+            <button id="btnProfileClose" class="btn btn-cream btn-small" type="button">✕ 关闭</button>
+          </div>
+          <div class="profile-body">
+            <section class="profile-ach">
+              <h3>成就 <small id="profileAchCount">0 / 8</small></h3>
+              <div id="profileAch" class="ach-grid"></div>
+            </section>
+            <section class="profile-side">
+              <h3>本地船期记录 <small id="profileRecCount"></small></h3>
+              <div id="profileRecords" class="rec-list"></div>
+              <h3>单项加练 <small>不计合同趟数 · 只练手感</small></h3>
+              <div id="practiceList" class="practice-list"></div>
+            </section>
+          </div>
+          <p class="profile-note">全部记录只写本机 localStorage；联机模式上线后读取各自本地存档做好友同步。</p>
         </div>
       </section>
 

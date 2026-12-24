@@ -1,12 +1,28 @@
 # 《跑船90天》项目交接文档
 
-> 最后更新：2026-12-24 上午（Asia/Shanghai，v1.10 全量收束）  
-> 当前版本：**P0 H5 Demo v1.10**  
+> 最后更新：2026-12-24（Asia/Shanghai，v1.11 全量收束）  
+> 当前版本：**P0 H5 Demo v1.11**  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
-> 最新提交：`cbe495b feat: add NPC post micro-motions and entrance fade transitions`（v1.10 功能）+ 本次收束提交（`git log -1`）；推送状态见 §11；前一次 `fd140d4 docs: finalize handoff for v1.9 and ignore media sidecars`（v1.9 收束）  
+> 最新提交：`e28cf04 docs: record v1.10 commit hash in handoff`（v1.10 收束）；本轮 v1.11 功能提交与收束提交见 §10 与 `git log -4`，推送状态见 §11；前一次 `cbe495b feat: add NPC post micro-motions and entrance fade transitions`（v1.10 功能）  
 > 本地工作目录：`D:\Downloads\跑船90天`；试玩地址：<http://127.0.0.1:8765/>
 
-## 0. v1.10 增量导读（最新，覆盖下文 v1.1–v1.9 旧值）
+## 0. v1.11 增量导读（最新，覆盖下文 v1.1–v1.10 旧值）
+
+- 当前版本 **v1.11（2026-12-24）**：按用户「（P0 生存压力最小闭环 → P1 开局构筑 + 船期种子 → P1 元进程）按顺序来，再加一条：事件卡和触发条件还有文案太正经，需要大量梗和现实可能出现的内容扩充可玩性、联机与意外性，并保证第一人称手感和第二人称看别人模型不出 bug」推进。**不新增 OBJ**（仍 319 件 / 297,942 tris / 11,551,961 B），不改八拍规则、八项动作、职责链、`CREW_SCHEDULE` 与骨骼，不改投影矩阵、不放开关节限位、不改遮挡触控热区。
+- **基线不漂移**：裸 `new GameSession()` 仍为 WX-0412 雾夜风暴、空装备、起始 42/38/72，全 good 终态 51/42/73 … 56/47/94 与薪津 ¥7,280 完全不变；`actions-smoke` 46/46 的硬编码数值未动。装备/消耗品/种子/事件回复只在相应条件触发时影响数值。
+- **新模块 `demo/src/events.js`**（纯数据 + 纯函数，无 DOM/无 `Math.random`/无 `Date`）：
+  - `LOADOUT_BUDGET = 150`，`LOADOUT_ITEMS` 7 件：被动 3 件 `grip_shoes`（¥60，绑扎/保养拍疲劳额外 -3）、`earplugs`（¥30，心理下限 55）、`lucky_sock`（¥10，开局节目效果 +2）；消耗品 4 件 `sea_patch`（¥30×2，晕船 -14）、`ginger_tea`（¥35×2，疲劳 -10 / 晕船 -5 / 心理 +2）、`energy_bar`（¥30×1，疲劳 -14）、`family_voice`（¥25×1，心理 +16 / 疲劳 -2）。`normalizeLoadout(ids, budget)` 丢弃未知/重复/超预算项。
+  - `VOYAGE_SEEDS` 6 条：WX-0412 雾夜风暴 / WX-0414 冷锋横摇 / WX-0417 季风大浪 / WX-0419 闷热低压 / WX-0503 平流雾 / WX-0508 回南天；`seedForVoyage(已完成趟数)` 轮换，`getSeaState(seed)` 给海况参数。
+  - `EVENTS` 37 张事件卡（`id/beats/priority/tag/title/text/reply/replyMeme/replyEffects/effects/when`）+ `pickEvent(ctx)`：`hash32(seed|beatId|beatIndex|dayOffset|practice|finalists)` 确定性选池、取最高 priority 池后哈希；`when:{seed,minFatigue,minSeasick,maxSanity,minDay,hasItem}` 随种子/状态/装备切换。事件是**播报卡 + 一键“回个 1 / 收到 · 梗 +N”**，`reactEvent()` 每张仅一次（心理 +1~+4、节目效果 +1~+3），**不是 A/B 选项**、不影响考核/工资/工位动作。
+  - `deriveEnding({assessment,meme,passed,earlyEnd,practice})` 六结局：`practice / early / legend（通过+考核≥5+节目效果≥10）/ steady（稳如老狗）/ passed（稳住了）/ honest（已老实）`；`ACHIEVEMENTS` 8 项 + `deriveAchievements` / `applyMemeAchievements`（节目效果≥12 补 `meme_lord`）；`eventHighlight(log)` 给结算/日志卡高光行。
+- **`demo/src/game.js`**：`constructor({dayOffset, seed, loadout, practiceTask})`；`PRACTICE_TASKS = ['lash_cargo','emergency_steer','meal_pour','port_horn']`（单拍、¥0 工资、不计合同趟数）；新增 `warnings` getter（疲劳/晕船/心理阈值分级）、`_applyStatEffects(e,{floorSanity})`（耳塞心理下限 55）、`_pullEvent`、`reactEvent()`、`useItem(id)`（返回 `{ok,reason,left,effect,quip,stats}`）、`_pressureReason()`。每拍 `_startBeat` 末尾抽事件；`resolveTask` 应用防滑鞋/状态效果后若越界（疲劳≥85 / 晕船≥90 / 心理≤8）置 `lastOutcome.earlyEnd=true/failReason` 并 `_finalize(reason)` 软「提前下船」（保留底薪、不死亡）。`_finalize` 输出结局/成就/种子/节目效果/装备/消耗/练习字段；`serialize()/restore()` 增 `seed/practiceTask/loadout/bag/itemUses/meme/event/eventLog/seenEventIds`，旧快照（无 `eventLog` 数组）静默重抽事件并复位元字段，伪造 `loadout` 经 `normalizeLoadout` 拒绝、`bag/itemUses` 钳制 0–9 / 0–99。
+- **`demo/src/main.js` / `index.html` / `styles.css`**：`TITLE_VERSION='P0 v1.11'`、`package.json 1.11.0`；标题新增「🎒 上船准备」「🏅 航海档案」可选入口（`#btnStart` 一键开局不变，`#btnPrepare` 显示件数、`#btnMeta` 显示成就数）。三弹层：`#prepare`（预算/6 种子/7 装备、超预算置灰+逻辑拒绝、清空、出发）、`#profile`（8 成就墙 + 最近 12 条记录 + 4 项加练入口）、`#bagSheet`（被动标“已生效”、消耗品排前随时用）；`.sheet{z-index:66}` 高于警报栏、`.bag-list{touch-action:pan-y}` 可滚动。HUD：左上 `#eventCard`（标签/期号/标题/正文/节目效果/一键回梗，已回变“已回 1 ✓”禁用）、`#warnRow`、右下 `#btnBag`。结算/1080×1920 日志卡：印章按 practice/earlyEnd/passed 切换，追加结局标题/船期种子/节目效果/成就/高光行。localStorage：`paochuan90.prep.v1`（装备/种子）、`paochuan90.profile.v1`（成就合法 id 过滤、records ≤12、practiceDone）、`paochuan90.save.v1` 扩展；练习局不计 runs/合同趟数、只加 `practiceDone`。
+- **第一人称 / 第三人称（“第二人称看别人模型”）核查结论**：`.work/v111-audit.mjs` 29/29 实测——第一人称驾驶台相机 0.65s 位移 <0.3；所有 NPC `CrewActor` 刚体变换有限无 NaN；第一/第三人称名牌投影均在屏内；第三人称玩家 `intern` + 阿岚/大副/船长同屏可见、按住 ▲ 真实触摸前行 `y -0.12→0.594` 不出界；事件卡与行走键/跳班键/补给按钮包围盒不重叠；截图模式隐藏事件卡；915×412 准备弹层无溢出。**未发现 bug**；唯一注意点：事件卡内嵌左上，第三人称贴近镜头时可能局部叠在左侧大副名牌上（卡片在上、不挡操作与识别），已记录不改布局。
+- **规模与测试**：资产不变；`game.test` 通过（原 + v1.11 新断言）、`rig.test` **55,542**、`.work/v111-audit.mjs` **29/29**、`actions-smoke` **46/46**（基线数值不变）、`browser-smoke` **44/44**、`flow-audit` **26/26**（版本断言升 v1.11）、`modes-audit` **16/16**、`micro-audit` **8/8**；实拍 **65 张**（新增 `p0-v111-{title,prepare,event,third,bag,warn,settlement,profile,practice}.jpg`，目录实际计数；此前文档写 55 张实为 56 张）。
+- **调研留痕**：`docs/RESEARCH_LOG.md` 第十四轮（`@kisinwen/sts-engine` seeded PRNG 纯计算、`determinismfix`、`game-mechanics-optimizations B_12_procedural_item_enemy_pools` 分层 seed/可读种子、`XiuXian-Overdue` `data/events.json` 数据驱动事件、ThreeJSON；采用分层 seed 确定性抽取 + 数据驱动 + 权重/条件触发，拒绝随机事件/时间种子/两难选项卡）。
+- **收束**：本文件 §1 摘要 / §2.2 测试 / §3 红线 / §4 目录 / §6.2 资产表 / §6.4 实拍脚本 / §7 测试证据 / §8 边界 / §9 下一步 / §10 提交记录 / §11 清单已刷新到 v1.11 真实状态。
+
+## 0. v1.10 增量导读（历史，规则未变）
 
 - 当前版本 **v1.10（2026-12-24 上午）**：推进 §9 下一项「NPC 岗位微动作与跨拍入场过渡」。本轮 **不改八拍规则、八项动作、职责链、CREW_SCHEDULE 与骨骼，不新增 OBJ**（仍 319 件 / 297,942 tris / 11,551,961 B）。
 - **叠加式微动（不替换基础姿态）**：`demo/src/rigMath.js` 新增 `composePose(pose, additive)`——微动是相对 `samplePose` 结果的偏移，叠加后重新钳制到 `LIMITS`：新增 `headYawMax 0.30`（约 17° 转头看仪表/同事）与 `torsoYawMax 0.10`（约 6° 上身跟随），原 `headMax 0.105` / `torsoMax 0.052` 与全部手脚限位不变；`poseAngleBounds` 纳入 `headY/torsoY`；`idle/walk/carry` 基础姿态的偏航恒为 0，手脚通道不参与微动。
@@ -95,7 +111,7 @@
 - **七个 3D 工位有现场 NPC/旁站/巡夜/下令见证，泡面为个人休息无 NPC**：绑扎甲板老周（带班）+阿岚（搭手）；应急舵机老轨（轮机长·授权旁站）；油水分离器老轨（轮机长·授权旁站）；护栏保养老周（水手长·带班）；**值班交接桌阿岚（值班水手·填写交接，桌右）+大副（甲板部·复核，桌左）**；**夜间盥洗区阿岚（值班水手·巡夜，右侧）**；**离泊侧翼汽笛台船长（船长·下令验收，左）+老轨（轮机长·见证，右）**。头顶都有职责名牌。
 - **各 3D 工位设备密度已升级（31+2+16+19+26+24 件细节/新增资产）**：货箱波纹/反光条/系固环/系缆桩/消防箱/背景叠箱门锁杆；保养区地台/底座/工具车/漆桶/墙管阀门；舵机台车钟/VHF/开关/扶手/驾驶台舱壁地台；分离器机舱墙/地台/管路/旁通阀/百叶/排油桶；交接桌舱壁/侧窗金框/木桌抽屉/青绿桌面/记录簿纸页/印泥/铜章木柄/签字笔/台灯；泡面桌舱壁/舷窗金框/木桌台面/置物架/瓷碗/保温壶/电热水壶/开口泡面杯/干面饼/水位盘/水柱/蒸汽；洗漱台舱壁/墙砖腰花/地垫地漏/黄铜镜框+镜面/置物架漱口杯洗手液/毛巾杆条纹毛巾/陶瓷盥洗槽/黄铜托架/鹅颈水龙头/红色冷水阀手轮/冷水管路/壁灯/水面/水柱/涟漪；汽笛台侧翼甲板/警示线/舷墙嵌板+柚木扶手/栏杆/汽笛立柱/黄铜长笛/控制盒+铭牌/压力表/悬臂+滑轮/拉索/拉环/救生圈/音波环/晨景背板。
 
-最新验收（v1.10）：`game.test` 通过、`rig.test` **55,542**、`micro-audit` **8/8**、`actions-smoke` **46/46**、`browser-smoke` **44/44**、`flow-audit` **26/26**、`modes-audit` **16/16**、实拍 **55 张**、文档本地链接 0 断链。v1.8 起有操作帮助/断点续玩/90 天合同时钟；v1.9 起主菜单不再显示美术主参考（内部口径不变）并新增三模式选择界面（规格见 `docs/GAME_MODES.md`）。
+最新验收（v1.11）：`game.test` 通过、`rig.test` **55,542**、`v111-audit` **29/29**、`actions-smoke` **46/46**（基线数值不变）、`browser-smoke` **44/44**、`flow-audit` **26/26**、`modes-audit` **16/16**、`micro-audit` **8/8**、实拍 **65 张**、文档本地链接 0 断链。v1.8 起有操作帮助/断点续玩/90 天合同时钟；v1.9 起主菜单不再显示美术主参考（内部口径不变）并新增三模式选择界面（规格见 `docs/GAME_MODES.md`）；v1.10 起船员岗位微动作与换拍入场过渡；v1.11 起有生存压力软失败、¥150 上船准备预算构筑、六条船期种子、37 张确定性梗事件卡与一键回梗、八项成就/本地航海档案与四项单项加练。
 
 ---
 
@@ -127,7 +143,7 @@ node demo/tests/actions-smoke.mjs
 - 后两个测试需要本地 HTTP 服务在 `http://127.0.0.1:8765/`，会启动 headless Edge（SwiftShader 软件渲染，慢，约数分钟）。脚本自行创建/清理测试用 Edge profile（`.work/edge-*`），不要手动杀用户的 Edge。
 - **重要坑**：`actions-smoke` 与 `browser-smoke` **不要同时并行跑**。两者都吃 SwiftShader CPU 时，`browser-smoke` 里 `rig carry button works (crate visible)` 的 4 秒等待曾超时一次；单独复跑即 **44/44**。先跑 actions，完成后再跑 browser。
 - 最新日志在 `demo/.artifacts/actions-smoke.log`、`demo/.artifacts/browser-smoke.log`（`.artifacts` 被忽略，不提交）。开发时临时截图/驱动脚本在 `.work/`（被忽略，不提交）。
-- `node .work/micro-audit.mjs`（8 项 v1.10 微动作/入场过渡：入场淡入与头部回正、驾驶台微动幅度/限位、工位微动、名牌 opacity、换拍重启、无 console error）同属 `.work/` 驱动脚本。
+- `node .work/micro-audit.mjs`（8 项 v1.10 微动作/入场过渡：入场淡入与头部回正、驾驶台微动幅度/限位、工位微动、名牌 opacity、换拍重启、无 console error）与 `node .work/v111-audit.mjs`（29 项 v1.11：准备弹层/预算种子、事件卡一键回梗无选项、第一/第三人称相机与 NPC 模型、真实触摸前行、按键不重叠、补给/警告条、结局档案与单项加练、无 console error）同属 `.work/` 驱动脚本，输出截图在 `.work/action-shots/v111-*.png`。
 - `node .work/flow-audit.mjs`（26 项流程闭环：帮助/断点续玩/合同时钟）与 `node .work/modes-audit.mjs`（16 项：无主参考文案、三模式卡与禁用态、键盘、生涯入口）依赖 `.work/` 下的驱动脚本；`.work/` 被 git 忽略、不随仓库分发，缺失时按 §6.4 的同类脚本自建（Edge headless + CDP + SwiftShader，端口 9388 / 9391）。
 
 ---
@@ -146,8 +162,11 @@ node demo/tests/actions-smoke.mjs
 8. **设备摆放要细节、清晰、不空旷、按现实功能关系（用户 v0.9 确认）**：每个设备有功能角色（承载/固定/安全/耗材/仪表/通信），成组摆放不随机堆箱；NPC 不挡手轮/面板操作热区。
 9. **每次新开发前先查 GitHub 开源实现并留痕**：2~3 个真实仓库，写 `docs/RESEARCH_LOG.md`（查了谁、读到什么、本项目采用/拒绝什么）后再动手；检索不可用要如实说明改查官方规范。
 10. **建模只用 Sculta Rattle**：所有新 3D 几何一律通过 `tools/build_sculta_assets.py` → Sculta Rattle MCP 的 `compose` 构建并 `inspect` 闭合校验；不用 Blender/手搓 OBJ/Three.js 手写几何替代。CanvasTexture 动态锈层/漆层/电子屏文字与 DOM HUD 属运行时材质，不算几何资产。
-12. **NPC 微动作与入场过渡（v1.10）**：微动只能以 `composePose` 叠加在 `samplePose` 之上并钳制到 `LIMITS`（新增 `headYawMax 0.30`/`torsoYawMax 0.10` 为上限，不得再放大；手脚通道不参与）；必须为 `actor` 时钟的纯函数（无随机数/`Date`），保持两次运行可复现；不得为微动引入 SkinnedMesh/AnimationMixer/GLTF 动画或放开自由布娃娃；不得遮挡触控热区、不破坏 `camera.project` 名牌链路。
 11. **模式入口与完全体边界（v1.9 用户确认）**：主菜单提供模式选择界面（生涯可进入 P0 垂直切片；联机/无限为规划态，按钮禁用并写明所需条件，不做假存档/假匹配）；完全体三模式规格以 `docs/GAME_MODES.md` 为准——生涯=单机成长线（实习机工/实习水手起步）、联机=同步最后一次游戏的证书/资历/金钱、无限=同船期匹配池按船型与船龄分档且全员从实习起步。
+12. **NPC 微动作与入场过渡（v1.10）**：微动只能以 `composePose` 叠加在 `samplePose` 之上并钳制到 `LIMITS`（新增 `headYawMax 0.30`/`torsoYawMax 0.10` 为上限，不得再放大；手脚通道不参与）；必须为 `actor` 时钟的纯函数（无随机数/`Date`），保持两次运行可复现；不得为微动引入 SkinnedMesh/AnimationMixer/GLTF 动画或放开自由布娃娃；不得遮挡触控热区、不破坏 `camera.project` 名牌链路。
+13. **事件卡与触发（v1.11）**：事件只能是「播报卡 + 一键回梗（收到/回个 1/…）」，**不得做成 A/B 选项或任何绕过工位动作的按钮**；抽取必须由 seed 哈希确定性决定（禁 `Math.random`/时间种子/随机概率），条件走 `when` 字段；反应只允许心理 +1~+4 与节目效果，不得影响考核、工资或工位手势；WX-0412 无装备时必须零数值漂移。
+14. **生存压力只做软失败（v1.11）**：越界只能在完成工位后判「提前下船」（留底薪、不死亡、不清零、可再跑），不得做永久失败/删档；基线初始值 42/38/72 与全 good 终态 56/47/94、¥7,280 不得改；装备值必须走 `normalizeLoadout` 白名单与预算 ¥150 校验，localStorage 伪造字段一律拒绝或钳制。
+15. **元进程与加练（v1.11）**：存档只用 `paochuan90.prep.v1` / `paochuan90.profile.v1` / `paochuan90.save.v1` 三键 + `pc90-muted-v1`；旧快照必须静默迁移不弹错；单项加练不计合同趟数/90 天时钟、工资 ¥0、只解锁 `practice_makes`；标题页 `#btnStart` 一键开局路径保持不变。
 
 ---
 
@@ -159,20 +178,21 @@ node demo/tests/actions-smoke.mjs
 ├─ README.md                    # 项目总览、版本状态、仓库导航
 ├─ docs/
 │  ├─ HANDOFF.md                # 本文件
-│  ├─ DEMO_ACCEPTANCE.md        # 逐版本验收证据、测试实测、边界、54 张实拍索引
+│  ├─ DEMO_ACCEPTANCE.md        # 逐版本验收证据、测试实测、边界、65 张实拍索引
 │  ├─ RESEARCH_LOG.md           # 每次开发前的 GitHub 调研留痕
 │  ├─ GAME_MODES.md             # 完全体三模式规格（生涯/联机/无限，v1.9）
 │  ├─ ART_DIRECTION.md          # 美术/骨骼/角色限位红线
 │  ├─ ASSET_PIPELINE.md         # Sculta 构建、分组、319 OBJ 清单与缓存坑
 │  ├─ spec/                     # 原始概念规格、设计基线、P0 简报、开放问题
-│  └─ assets/demo/              # 54 张验收实拍（文档用，非运行时）
+│  └─ assets/demo/              # 65 张验收实拍（文档用，非运行时）
 ├─ demo/
 │  ├─ index.html                # 唯一入口页（HUD/工作台/角色图鉴/结算等 DOM）
 │  ├─ styles.css                # 横屏布局、职责板、名牌、工作台等全部样式
-│  ├─ package.json              # version 1.10.0 / type module（仅元信息，无依赖）
+│  ├─ package.json              # version 1.11.0 / type module（仅元信息，无依赖）
 │  ├─ src/
 │  │  ├─ main.js                # 状态机、DOM 更新、帧循环、投影名牌、工位开关、日志卡
-│  │  ├─ game.js                # 纯规则：ROLES、CREW_SCHEDULE、BEATS、TASKS、resolveTask
+│  │  ├─ game.js                # 纯规则：ROLES、CREW_SCHEDULE、BEATS、TASKS、resolveTask、事件/装备/警告/结局状态机
+│  │  ├─ events.js              # v1.11 纯数据+纯函数：LOADOUT_ITEMS、VOYAGE_SEEDS、37 张 EVENTS、pickEvent、deriveEnding、ACHIEVEMENTS、PRACTICE_TASKS 配置
 │  │  ├─ crew.js                # CrewActor、crewMaterials、ROLE_TAGS、CREW_ROLE_IDS
 │  │  ├─ stage.js               # 主场景 Three 舞台；CREW_SLOTS/CREW_GALLERY；主场景 NPC 可见性
 │  │  ├─ work3d.js              # 八个 3D 工位（8/8 动作 3D 化）：场景、手势/射线投影、现场 NPC、镜头
@@ -181,7 +201,7 @@ node demo/tests/actions-smoke.mjs
 │  │  ├─ assets.js / materials.js / environment.js / character.js / rigMath.js
 │  ├─ assets/models/            # 319 个 Sculta OBJ + index.json（运行时唯一清单；port 51 / work3d 150 / character 30 / ship 19 / cabin 24 / corridor 17 / bridge 15 / engine 13）
 │  ├─ vendor/                   # Three.js v0.170.0（本地）
-│  └─ tests/                    # game.test.mjs / rig.test.mjs / browser-smoke.mjs / actions-smoke.mjs
+│  └─ tests/                    # game.test.mjs / rig.test.mjs / browser-smoke.mjs / actions-smoke.mjs（另有 .work/v111-audit.mjs）
 ├─ tools/build_sculta_assets.py # 唯一几何构建脚本（调用 Sculta Rattle MCP）
 ├─ models/                      # 集成冒烟用模型（不参与 Demo 运行时）
 └─ .work/                       # 临时脚本/截图/日志（被 git 忽略，不提交）
@@ -309,7 +329,7 @@ CREW_SCHEDULE[beatId][roleId] = {
 - 每个模型必须 `sculta_inspect` 闭合通过（脚本会校验 `solid=True`）；不要手写 OBJ/STL 或使用 Three.js 手搓几何替代。
 - 注意 `round_box` 的圆角半径必须小于最小边长一半（曾因 `work_hi_vis_vest` 等半径过大报错调整）；新增几何后以构建日志为准。
 
-### 6.2 当前资产规模（v1.10，以 `index.json` 为准）
+### 6.2 当前资产规模（v1.11，以 `index.json` 为准；v1.11 未新增 OBJ）
 
 | 分组 | OBJ 数 | 说明 |
 | --- | ---: | --- |
@@ -338,7 +358,7 @@ CREW_SCHEDULE[beatId][roleId] = {
 - `.work/crew-shot.mjs`：走到夜班走廊/角色图鉴截 `v08-corridor-crew.png`、`v08-crew-gallery.png`。
 - `.work/station-shots.mjs`：直接跳四个 3D 工位截 `v09-cargo/steering/separator/maintenance.png`（不完成，仅初态）。
 - `.work/work3d-drive.mjs`（绑扎全流程）、`.work/work3d-maint-drive.mjs`（除锈→刷漆）、`.work/work3d-wheels-drive.mjs`（舵机+排污阀）用真实触摸跑完并存 `w3d-*` 中/完成图；均在 `.work/action-shots/`。
-- 转换/更新文档实拍：Python PIL 读 `.work/action-shots/*.png` → `docs/assets/demo/*.jpg`（1266×585，quality 88）；`docs/assets/demo/` 现 **55 张**。v1.7–v1.10 常用脚本：`.work/view-audit.mjs`（标题/整船/六页图鉴）、`.work/port-audit.mjs`（港区四机位）、`.work/handover-shot.mjs`（交接章真实触摸）、`.work/v18-shots.mjs`（帮助/续玩/结算）、`.work/flow-audit.mjs`（26 项流程）、`.work/modes-audit.mjs`（16 项模式界面）、`.work/micro-audit.mjs`（8 项 NPC 微动作/入场过渡，输出 `v110-micro-bridge.png`/`v110-micro-workstation.png`）。注意 `.work/` 被 git 忽略、不随仓库分发。
+- 转换/更新文档实拍：Python PIL 读 `.work/action-shots/*.png` → `docs/assets/demo/*.jpg`（1266×585，quality 88）；`docs/assets/demo/` 现 **65 张**。v1.11 新增 `.work/v111-audit.mjs`（29 项，输出 `v111-title/prepare/prepare-full/event/third/third-moved/bag/warn/settlement/profile/practice-settlement/prepare-915.png`，文档取其中 9 张转 JPG）。v1.7–v1.10 常用脚本：`.work/view-audit.mjs`（标题/整船/六页图鉴）、`.work/port-audit.mjs`（港区四机位）、`.work/handover-shot.mjs`（交接章真实触摸）、`.work/v18-shots.mjs`（帮助/续玩/结算）、`.work/flow-audit.mjs`（26 项流程）、`.work/modes-audit.mjs`（16 项模式界面）、`.work/micro-audit.mjs`（8 项 NPC 微动作/入场过渡，输出 `v110-micro-bridge.png`/`v110-micro-workstation.png`）。注意 `.work/` 被 git 忽略、不随仓库分发。
 
 ---
 
@@ -348,9 +368,10 @@ CREW_SCHEDULE[beatId][roleId] = {
 
 | 脚本 | 当前结果 | 覆盖 |
 | --- | --- | --- |
-| `demo/tests/game.test.mjs` | 通过（输出 `game tests passed: {beats:8,tasks:8,gestureEngines:5,scheduleEntries:40,...}`） | 8 拍/8 任务、无 options、good/rough/mixed 数值；六岗 ROLES 的职责/权限/上级；任务四段职责链/实习生从不验收；交接章不拿船长章；个人休息 assessment=0；crew 6 人；`CREW_SCHEDULE` 40 条合法、休息必在 rest/station null、逐拍主场景/走廊角色名单、port 全员在岗；station 断言（storm/steering、shift3/separator、dawn/maintenance） |
+| `demo/tests/game.test.mjs` | 通过（原断言全保留 + v1.11 断言块） | 8 拍/8 任务、无 options、good/rough/mixed 数值；六岗 ROLES；职责链/实习生从不验收；`CREW_SCHEDULE` 40 条与逐拍名单；v1.11：预算/归一化/事件形状/六结局/成就/同 seed 确定性与不同 seed 差异/一键回梗一次/消耗品/耳塞 55 下限/防滑鞋 -3/三阈值 soft fail/警告分级/legend 装备局/单项加练/快照往返与伪造钳制/旧快照迁移 |
 | `demo/tests/rig.test.mjs` | **55,542 assertions** | 步态/动作关节限位、角色骨骼数学、v1.10 微动叠加不越界/俯仰通道保留/入场平滑单调 |
 | `demo/tests/actions-smoke.mjs` | **46/46 passed**（Edge headless SwiftShader，CDP 真实触摸） | 真实启动/标题/8 拍 8 动作全 good（4 个 3D：新相机下真实投影触摸全部通过；4 个 2D 手势）；职责板六卡+无滚动+实时值守行；逐拍主场景真身/名牌与作息；货箱绑扎工位老周+阿岚现场；应急舵机/分离器只有老轨（轮机长·授权旁站）；保养只有老周（水手长·带班）；完成前/收工前不算分、收工后结算；对话/音效（AudioContext running、静音阻断、恢复、17 类音效命中、water/horn 循环、结束 openLoops=0、无 console error）；日志卡 PNG；再跑复位 |
+| `.work/v111-audit.mjs`（不随仓库分发） | **29/29 passed** | v1.11：标题「上船准备」/预算 ¥150/6 种子/7 装备、超预算置灰拒绝、出发落装备；事件卡位置/一键回梗/无 A/B 选项；第一人称相机漂移 <0.3、NPC 变换有限；第三人大副/船长/阿岚/玩家 `intern` 可见且名牌在屏内；真实触摸 ▲ 前行 `y -0.12→0.594`；行走键/跳班键/补给按钮不重叠；截图模式隐藏事件卡；补给面板用能量棒；警告条 3 chips；结算结局/记录；档案 8 成就/记录/4 练习；单项加练结算；915×412 布局；无 console error |
 | `.work/micro-audit.mjs`（不随仓库分发） | **8/8 passed** | v1.10：入场 `fade` 0.039→1 与头部 `-0.15→-0.02` 回正；驾驶台 NPC 头部 yaw 摆动 0.22 rad 在限位内（最大头 0.20 / 躯干 0.07）；基础俯仰 `headX ≤ 0.032` 未放大；名牌 opacity 回 1；工位老周 0.1168 / 阿岚 0.2184 rad；换拍后 `enterT=0.05 fade=0.039` 重启入场；无 console error |
 | `.work/flow-audit.mjs`（不随仓库分发） | **26/26 passed** | 操作帮助、断点续玩与刷新恢复、90 天合同时钟、完成态进度 100%、结算清存档、放弃断点 |
 | `.work/modes-audit.mjs`（不随仓库分发） | **16/16 passed** | 玩家可见 UI 无主参考文案、三模式卡与禁用态、文案覆盖、844×390 布局无溢出、Esc/M 键、生涯入口、`btnStart` 兼容 |
@@ -359,9 +380,10 @@ CREW_SCHEDULE[beatId][roleId] = {
 ### 7.2 最近一次日志摘要
 
 - `demo/.artifacts/actions-smoke.log`：`ACTIONS SUMMARY 46/46 passed`；`ui:3` 等短声部总数随操作时序约 268–270（v1.1 曾见约 268；17 种音效全部命中，循环清理为 0；不以此为精确固定断言）。最后一轮完整跑是 **46/46**（新增三工位现场 NPC 检查通过；随后仅缩短了 3D 完成横幅文字，不影响任何手势/数值/名牌检查）。
-- `demo/.artifacts/browser-smoke.log`：`SMOKE SUMMARY 44/44 passed`。
-- `docs/assets/demo/`：**55 张**实拍（v1.7 重拍图鉴/港区，v1.8 新增帮助/续玩/结算，v1.9 新增模式选择，v1.10 新增岗位微动/入场过渡 2 张）；全部文档本地链接校验 **0 断链**（`README` / `demo README` / `DEMO_ACCEPTANCE` / `ASSET_PIPELINE` / `HANDOFF` / `RESEARCH_LOG` / `AGENTS` / `GAME_MODES`）。
-- v1.10 最近一次全量证据：`game.test` 通过、`rig.test` 55,542、`micro-audit` 8/8、`browser-smoke` 44/44、`actions-smoke` 46/46、`flow-audit` 26/26、`modes-audit` 16/16，均无 console error。
+- `demo/.artifacts/browser-smoke.log`：`SMOKE SUMMARY 44/44 passed`；`actions-smoke` 最新一轮 **46/46**（基线数值 51/42/73…7280 未变）。
+- v1.11 新增/重跑：`.work/v111-audit.mjs` **29/29**；`flow-audit` 26/26；`modes-audit` 16/16；`micro-audit` 8/8；`rig.test` 55,542。
+- `docs/assets/demo/`：**65 张**实拍（v1.7 重拍图鉴/港区，v1.8 新增帮助/续玩/结算，v1.9 新增模式选择，v1.10 新增岗位微动/入场过渡 2 张，v1.11 新增标题/准备/事件卡/第三人称/补给/警告条/结算/档案/单项加练 9 张）；全部文档本地链接校验 **0 断链**（`README` / `demo README` / `DEMO_ACCEPTANCE` / `ASSET_PIPELINE` / `HANDOFF` / `RESEARCH_LOG` / `AGENTS` / `GAME_MODES`）。
+- v1.11 最近一次全量证据：`game.test` 通过、`rig.test` 55,542、`v111-audit` 29/29、`micro-audit` 8/8、`browser-smoke` 44/44、`actions-smoke` 46/46、`flow-audit` 26/26、`modes-audit` 16/16，均无 console error。
 - 所有测试依赖本地 HTTP 服务；服务器没起会 connection refused/白页。
 
 ### 7.3 已知测试/运行注意点
@@ -384,13 +406,14 @@ CREW_SCHEDULE[beatId][roleId] = {
 4. **联机未实现**：`CrewActor`/`getCrewLabelData`/`ROLE_TAGS` 契约已留好，但无 WebSocket/服务器权威同步/远端玩家移动插值/防冒名/房间匹配。未来联机时远端玩家必须走同一 ROLES/模型工厂/名牌。v1.9 起主菜单提供模式选择界面（生涯可进入；联机/无限为规划态，按钮禁用并写明所需条件，不做假存档/假匹配），完全体三模式规格见 `docs/GAME_MODES.md`。
 5. **真机与打包未做**：只在桌面 Edge headless 验过；iOS Safari/Android WebView/bilibilitoy/TapTap 的横屏全屏/方向锁/触摸/音频解锁/帧率发热未验收；等用户提供打包 CLI。许可证尚未确定（README 末尾：无 LICENSE 前保留全部权利）。
 6. **音频**：零资源 WebAudio 合成，无 BGM/语音/外置文件；静音持久化 `localStorage['pc90-muted-v1']`；真机音量平衡/蓝牙/静音键未人耳验收；短声部计数随操作时序略变（约 268–270，17 类齐全、循环清理已测）。
-7. **内容量/数值**：8 拍垂直切片；15 分钟完整节奏、74 卡池、岸上卡片流/P1/P2/P3 未做；数值（+6/¥7,280 等）待试玩校准。
-8. **其他**：渲染/UI 以 844×390 为最紧验收尺寸；更高/更窄横屏由 CSS/Stage 适配回归覆盖，但更多机型待测；没有遥测/上传，`localStorage` 只存已跑船期数（`paochuan90.runs.v1`）、断点快照（`paochuan90.save.v1`）与静音标志。
+7. **内容量/数值**：8 拍垂直切片 + v1.11 的 37 张梗事件卡/7 件装备/6 种子/6 结局/8 成就/4 加练；15 分钟完整节奏、74 卡池、岸上卡片流/P1/P2/P3 未做；事件卡目前是**单机确定性播报**（无服务器推送、无玩家间互动、回复只影响心理与节目效果），并非联机事件；数值（+6/¥7,280、装备与事件回复值）待试玩校准。
+8. **其他**：渲染/UI 以 844×390 为最紧验收尺寸（v1.11 增测 915×412 准备弹层），更高/更窄横屏由 CSS/Stage 适配回归覆盖，但更多机型待测；没有遥测/上传，`localStorage` 存已跑船期数（`paochuan90.runs.v1`）、断点快照（`paochuan90.save.v1`，v1.11 含事件/装备/消耗品字段）、上船准备（`paochuan90.prep.v1`）、航海档案（`paochuan90.profile.v1`）与静音标志。
 
 ---
 
 ## 9. 下一步建议（按优先级）
 
+0. **（已完成，v1.11）生存压力软失败 → 开局构筑+船期种子 → 元进程 → 37 张确定性梗事件卡**：`events.js` + `GameSession` 警告/软失败/装备被动/消耗品/一键回梗/六结局/8 成就/4 单项加练；`main.js` 上船准备/航海档案/随身补给三弹层 + HUD 事件卡/警告条；`game.test`、`v111-audit` 29/29、五项回归全过。后续可做：事件池扩到 74 并给不同种子加权专属事件（保持 seed 哈希确定性）、成就与联机档案打通。
 1. **（已完成，v1.2–v1.5）八项动作全部升级为 Sculta 3D 工位并纳入现场 NPC**：交接章/泡面/洗脸/汽笛四工位已 3D 化，8/8 完成；后续新增工位仍走 Sculta Rattle + 更新 `index.json`/资产计数/文档 + actions-smoke 真实触摸与截图。以下子项保留作历史索引：
    - 值班交接章：值班室/驾驶台桌、真实 3D 交接记录簿与值班交接章、阿岚在旁填写交接/大副复核、头顶职责牌；保留“你只代盖交接章、不拿船长章”。3D 盖章手势与 2D 保持同样评分。
    - 泡面注水：茶水间/生活区桌、水壶/泡面杯、老周/阿岚休息状态在附近（或玩家个人休息，不强行布置 NPC），注水保持真实按住手势。
@@ -409,6 +432,9 @@ CREW_SCHEDULE[beatId][roleId] = {
 ## 10. 近期提交记录（Git）
 
 ```text
+（v1.11）feat: add survival pressure, loadout budget, voyage seeds, meme events and achievements  # 见 `git log -4`
+（v1.11）docs: record v1.11 commit hash in handoff                                      # 见 `git log -3`
+e28cf04 2026-12-24 上午 docs: record v1.10 commit hash in handoff
 cbe495b 2026-12-24 上午 feat: add NPC post micro-motions and entrance fade transitions
 6d9ee64 2026-12-23 上午 feat: hide art-reference card and add three-mode select
 253b0d7 2026-12-23 上午 docs: record v1.9 commit hash in handoff
@@ -429,13 +455,13 @@ a7e2fe1 2026-12-23 00:20 feat: add role duty chains and crew responsibility boar
 
 ## 11. 交付核对清单
 
-- [x] v1.2–v1.10 全部提交已落到本地 `main` 并推送 `origin/main`（v1.10 功能 `cbe495b` + 本次收束提交）；接手后先 `git status`，若显示 ahead 则 `git push origin main`。工作树 clean（`docs/assets/demo/*.miora` 为 WorkBuddy 媒体元数据，已加入 `.gitignore`，本地文件保留不删）。
+- [x] v1.2–v1.11 全部提交已落到本地 `main` 并推送 `origin/main`（v1.11 功能与收束提交见 §10 `git log -4`）；接手后先 `git status`，若显示 ahead 则 `git push origin main`。工作树 clean（`docs/assets/demo/*.miora` 为 WorkBuddy 媒体元数据，已加入 `.gitignore`，本地文件保留不删）。
 - [x] `http://127.0.0.1:8765/` 返回 200；纯 HTML Demo 可直接试玩。
 - [x] `node demo/tests/game.test.mjs`、`rig.test.mjs`（**55,542**）通过。
-- [x] `actions-smoke.mjs` 46/46、`browser-smoke.mjs` 单独 44/44、`flow-audit.mjs` 26/26（v1.8 流程闭环）、`.work/modes-audit.mjs` 16/16（v1.9 模式界面）、`.work/micro-audit.mjs` 8/8（v1.10 微动作/入场过渡）。
-- [x] 319 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 已更新（297,942 tris / 11,551,961 B，port 51）；55 张实拍在 `docs/assets/demo/`（v1.10 新增 `p0-v110-micro-bridge`、`p0-v110-micro-workstation`）。
-- [x] 设计口径、调研留痕、验收记录、资产说明、DEMO README、完全体模式规格（`docs/GAME_MODES.md`）、本交接文档齐备；本交接文档已刷新到 v1.10 真实状态。
+- [x] `actions-smoke.mjs` 46/46（v1.11 基线数值不变）、`browser-smoke.mjs` 单独 44/44、`flow-audit.mjs` 26/26（v1.8 流程闭环）、`.work/modes-audit.mjs` 16/16（v1.9 模式界面）、`.work/micro-audit.mjs` 8/8（v1.10 微动作/入场过渡）、`.work/v111-audit.mjs` 29/29（v1.11 准备/事件卡/第三人称/补给/档案/加练）。
+- [x] 319 个 Sculta OBJ 全部在 `demo/assets/models/`，`index.json` 未变（297,942 tris / 11,551,961 B，port 51）；65 张实拍在 `docs/assets/demo/`（v1.11 新增 `p0-v111-title/prepare/event/third/bag/warn/settlement/profile/practice.jpg`）。
+- [x] 设计口径、调研留痕、验收记录、资产说明、DEMO README、完全体模式规格（`docs/GAME_MODES.md`）、本交接文档齐备；本交接文档已刷新到 v1.11 真实状态。
 - [ ] 用户提供许可证选择与 bilibilitoy/TapTap 打包 CLI（待用户）。
-- [ ] 跨房间行走路径、TapTap 打包（需用户 `auth` 登录与 app 凭据）、真机与联机（后续迭代；8 项动作已全部 3D 化，NPC 微动作与入场淡入已于 v1.10 完成）。
+- [ ] 跨房间行走路径、TapTap 打包（需用户 `auth` 登录与 app 凭据）、真机与联机（后续迭代；8 项动作已全部 3D 化，NPC 微动作与入场淡入已于 v1.10 完成，生存压力/上船构筑/梗事件/元进程已于 v1.11 完成；事件池扩到 74 与联机档案同步待做）。
 
 > 有任何口径冲突，以当前用户最新指示优先，其次 `AGENTS.md` 的最高优先级修正；不确定时先记入 `docs/spec/OPEN_QUESTIONS.md` 并问用户，不悄悄改设计基线。

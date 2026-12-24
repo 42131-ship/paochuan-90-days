@@ -556,3 +556,27 @@
 - **名牌淡入**：`Stage.getCrewLabelData` 与 `Work3DStation.getCrewLabelData` 输出 `fade`；`main.js` 两处名牌更新写 `style.opacity`；换拍/进工位重新 `playEnter()` 时名牌与身体同步淡入。
 - **明确拒绝**：`AnimationMixer`/`SkinnedMesh`/引入 GLTF 动画、顶点形变呼吸、随机抖动/随机事件、放开关节限位、新增 OBJ（仍 319 件）。
 - **验证**：`rig.test` 55,542；`.work/micro-audit.mjs` 8/8（入场淡入与头部回正、驾驶台/工位微动幅度与限位、基础俯仰不变、名牌 opacity、换拍重启入场、无 console error）；`game.test`、`browser-smoke` 44/44、`actions-smoke` 46/46、`flow-audit` 26/26、`modes-audit` 16/16 全过；新增实拍 `p0-v110-micro-bridge.jpg`、`p0-v110-micro-workstation.jpg`（共 55 张）。
+
+## 2026-12-24 第十四轮 · 生存压力、装备构筑、确定性梗事件与元进程的开源对照（v1.11）
+
+**本次任务**：按规划顺序补齐对标「鳌太线模拟器」的差距——P0 生存压力最小闭环（软失败）→ P1 开局构筑 + 船期种子 → P1 元进程（多结局/成就/本地档案/单项加练）；并按用户追加要求把事件卡/触发条件/文案做得「有大量梗、有现实可能出现、有意外性又不靠随机」，同时保证第一人称手感与第三人称看 NPC 模型不出 bug。按 AGENTS 约定先查 GitHub/公开资料再动手。
+
+### 参考核对（实际检索/读取到的公开项目与文档）
+
+| 仓库 / 来源 | 与本轮相关的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `@kisinwen/sts-engine`（TypeScript 卡牌/战斗引擎包，npm 公开说明） | 用**显式 seed 的确定性 PRNG**驱动整局抽牌/遭遇，同一 seed 同一输入可复现 | **采用**：所有事件抽取走 `hash32(seed|beatId|...)` 纯函数，同一局重放序列一致、不同船期种子不同；**拒绝**：`Math.random`/`Date.now()` 做种子（无法回归、刷新即变） |
+| `determinismfix`（GitHub 仓库，游戏确定性修复工具/说明） | 指出 `Math.random`、系统时间、对象遍历顺序是模拟不可复现的主要来源；确定性应落在纯计算层 | **采用**：`events.js` 无 DOM、无随机、无时间，`pickEvent` 纯函数化；状态排序用事件 id/固定顺序；**拒绝**：运行时随机抖动或依赖本地时钟选事件 |
+| `game-mechanics-optimizations`（GitHub 文档 `B_12_procedural_item_enemy_pools`） | 程序化只产出**配置数据**而非硬编码逻辑：把可选项做成带权重/条件的池，按进度/状态分层抽取 | **采用**：`EVENTS` 37 张数据卡（`beats/priority/when/tag/effects/replyEffects`）+ 分层优先级池 + 条件过滤；`LOADOUT_ITEMS` 7 件数据化、`normalizeLoadout` 按预算归一；**拒绝**：纯随机池（无种子、无优先级、无条件约束） |
+| `XiuXian-Overdue`（GitHub 修仙题材文字游戏）`data/events.json` | 事件与文案全部放进 JSON/数据文件，代码只做条件判定与效果结算；大量贴近日常的吐槽/玩梗文案提升传播性 | **采用**：37 张事件卡全部放 `events.js:EVENTS` 数据数组（字段 `title/text/reply/replyMeme/tag`），文案走「跑船现场 + 现实职场/群聊梗」（船讯群 26 个“1”、对讲机串台、已读乱回、拖鞋失踪、老干妈失踪、机舱 41℃、回南天、工资到账…）；事件只加心理 + 节目效果；**拒绝**：选项式两难卡/事件改变考核或工资（保持红线「不是 A/B 选择题」） |
+| `ThreeJSON` 等 JSON 驱动 Schema 思路（GitHub 检索） | 数据与渲染/逻辑分离，Schema 先行、校验再加载 | **采用**：`events.js` 导出配置对象 + `loadoutItem()/eventById()` 查询；`main.js` 渲染前做 `normalizeLoadout`、成就 id 合法性、records ≤12 过滤；**拒绝**：为了数据驱动引入外部 Schema 库/构建步骤 |
+
+### 本轮决定（v1.11）
+
+- **分层确定性抽取**：`pickEvent(ctx)` 先按 `beats` 是否含当前拍、`practice`、`when` 条件（`seed/minFatigue/minSeasick/maxSanity/minDay/hasItem`）过滤，取当前最高 `priority` 的池，再用 `hash32(seed|beatId|beatIndex|dayOffset|practice|finalists)` 取模选一张；同一拍重进（旧快照恢复）用 `_pullEvent({apply:false})` 静默重抽不重复加数值。
+- **一键回梗不是选项**：`EVENTS` 每张只给 `reply/replyMeme/replyEffects`，`GameSession.reactEvent()` 每张一次（`seenEventIds`），给心理 +1~+4 与 `meme` +1~+3；不提供 A/B 分支、不改考核/工资/工位进度。`lucky_sock` 开局 `meme +2`，`meme ≥ 12` 解锁 `meme_lord`；`passed && assessment ≥ 5 && meme ≥ 10` 为 `legend`「风暴夜传说」。
+- **生存压力软失败**：`warnings` 按疲劳/晕船/心理三阈值分级给 HUD；完成工位后越界（疲劳≥85 / 晕船≥90 / 心理≤8）才 `_finalize(reason)` 提前下船（`salary = baseSalary`，无考核加分，不删档）；阈值判定只在亲手完成工位并收工后发生，不自动跳。
+- **开局构筑与种子**：¥150 预算下 7 件装备，被动 3 + 消耗品 4（带次数），防滑鞋/耳塞/红袜为被动效果；6 条船期种子按已完成趟数轮换，海况与事件池随种子变化；裸 `GameSession` 仍为 WX-0412 + 空装备，保证 v1.8/v1.10 基线断言不漂移。
+- **元进程**：`paochuan90.prep.v1`（上次装备/种子）/`paochuan90.profile.v1`（成就、records 最近 12 条、practiceDone）/`paochuan90.save.v1`（断点，v1.11 新字段）分开存；四项单项加练单拍、¥0、不计趟数。
+- **明确拒绝**：随机事件/概率触发、时间种子、A/B 选项式两难事件卡、死亡硬重来、事件影响考核/工资、真实联机事件推送（联机仍为规划态，事件卡当前仅单机确定性播报）。
+- **验证**：`game.test`（新增 v1.11 断言块）、`rig.test` 55,542、`.work/v111-audit.mjs` 29/29（含第一人称相机漂移 <0.3 与第三人称 NPC 模型/名牌/行走真实触摸）、`actions-smoke` 46/46、`browser-smoke` 44/44、`flow-audit` 26/26、`modes-audit` 16/16、`micro-audit` 8/8 全过；未新增 OBJ（仍 319 件）；实拍 65 张（新增 9 张 v1.11 实拍）。

@@ -6,6 +6,13 @@
 // matching action in src/actions.js. Only then does resolveTask() write stats,
 // assessment and the work log. There is no option button that bypasses work.
 
+import {
+  LOADOUT_BUDGET, normalizeLoadout, loadoutItem, pickEvent, getSeaState,
+  deriveEnding, deriveAchievements, applyMemeAchievements, eventHighlight,
+} from './events.js';
+
+export const PRACTICE_TASKS = Object.freeze(['lash_cargo', 'emergency_steer', 'meal_pour', 'port_horn']);
+
 export const INITIAL_STATS = Object.freeze({ fatigue: 42, seasick: 38, sanity: 72 });
 export const VOYAGE_META = Object.freeze({
   seed: 'WX-0412',
@@ -325,13 +332,35 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 export class GameSession {
   // dayOffset advances the 90-day contract clock after each completed voyage
   // (main.js feeds the persisted run count). Pure rules stay deterministic.
-  constructor({ dayOffset = 0 } = {}) {
+  // v1.11: seed / loadout / practiceTask are optional; a bare `new GameSession()`
+  // keeps the original WX-0412, empty-loadout baseline exactly.
+  constructor({ dayOffset = 0, seed = null, loadout = null, practiceTask = null } = {}) {
     this.dayOffset = clamp(Math.round(dayOffset || 0), 0, VOYAGE_META.daysRemaining);
+    this.seed = typeof seed === 'string' && seed ? seed : VOYAGE_META.seed;
+    this.seaState = getSeaState(this.seed);
+    this.practiceTask = practiceTask && TASKS[practiceTask] && PRACTICE_TASKS.includes(practiceTask) ? practiceTask : null;
+    this.loadout = normalizeLoadout(loadout);
+    this.loadoutItems = this.loadout.map((id) => loadoutItem(id)).filter(Boolean);
+    this.spent = this.loadoutItems.reduce((a, i) => a + i.cost, 0);
+    this.remittance = LOADOUT_BUDGET - this.spent;
+    this.bag = {};
+    this.passive = {};
+    for (const it of this.loadoutItems) {
+      if (it.kind === 'use') this.bag[it.id] = it.uses;
+      else this.passive[it.id] = true;
+    }
+    this.itemUses = 0;
+    this.meme = this.passive.lucky_sock ? 2 : 0;
+    this.seenEventIds = [];
+    this.eventLog = [];
+    this.event = null;
     this.stats = { ...INITIAL_STATS };
     this.peaks = { fatigue: this.stats.fatigue, seasick: this.stats.seasick, sanityMin: this.stats.sanity };
     this.hidden = { hull: 76, temp: 72, alert: 1, rating: 0 };
     this.assessment = 0;
-    this.beats = clone(BEATS);
+    this.beats = this.practiceTask
+      ? [clone(BEATS.find((b) => b.task === this.practiceTask))]
+      : clone(BEATS);
     this.beatIndex = 0;
     this.beatElapsed = 0;
     this.taskShown = false;
@@ -349,8 +378,93 @@ export class GameSession {
   get progress() { return clamp(this.beatElapsed / this.beat.duration, 0, 1); }
   get scene() { return this.beat.scene; }
   get timeLabel() {
+    if (this.practiceTask) return `单项加练 · ${this.currentTask.title}`;
     if (this.beat.id === 'port') return '港口窗口 · 离泊倒计时 04:30';
     return this.beat.badge;
+  }
+
+  // HUD pressure chips: thresholds are warnings only. Hitting a critical
+  // threshold after a job triggers a soft early end (never a hard death).
+  get warnings() {
+    const out = []; const s = this.stats;
+    if (s.fatigue >= 80) out.push({ code: 'fatigue', level: 2, label: '快站不住了' });
+    else if (s.fatigue >= 60) out.push({ code: 'fatigue', level: 1, label: '眼皮打架' });
+    if (s.seasick >= 80) out.push({ code: 'seasick', level: 2, label: '晕船到顶了' });
+    else if (s.seasick >= 55) out.push({ code: 'seasick', level: 1, label: '胃里翻江倒海' });
+    if (s.sanity <= 20) out.push({ code: 'sanity', level: 2, label: '快破防了' });
+    else if (s.sanity <= 40) out.push({ code: 'sanity', level: 1, label: '心里发空' });
+    return out;
+  }
+
+  _refreshPeaks() {
+    this.peaks.fatigue = Math.max(this.peaks.fatigue, this.stats.fatigue);
+    this.peaks.seasick = Math.max(this.peaks.seasick, this.stats.seasick);
+    this.peaks.sanityMin = Math.min(this.peaks.sanityMin, this.stats.sanity);
+  }
+
+  _applyStatEffects(e, { floorSanity = true } = {}) {
+    if (!e) return;
+    const f = Number(e.fatigue) || 0; const s = Number(e.seasick) || 0; const m = Number(e.sanity) || 0;
+    this.stats.fatigue = clamp(this.stats.fatigue + f);
+    this.stats.seasick = clamp(this.stats.seasick + s);
+    let san = clamp(this.stats.sanity + m);
+    if (floorSanity && this.passive?.earplugs && m < 0) san = Math.max(55, san);
+    this.stats.sanity = san;
+    this._refreshPeaks();
+  }
+
+  _pullEvent({ apply = true } = {}) {
+    if (this.finished) { this.event = null; return; }
+    const ev = pickEvent({
+      seed: this.seed, beatId: this.beat.id, beatIndex: this.beatIndex, dayOffset: this.dayOffset,
+      stats: this.stats, itemIds: this.loadout, meme: this.meme, practice: !!this.practiceTask,
+      used: this.seenEventIds,
+    });
+    if (!ev) { this.event = null; return; }
+    this.seenEventIds.push(ev.id);
+    const autoMeme = Math.max(0, Number(ev.effects?.meme ?? ev.meme ?? 1) || 0);
+    if (apply) {
+      this.meme += autoMeme;
+      this._applyStatEffects(ev.effects);
+    }
+    this.event = {
+      id: ev.id, seq: this.eventLog.length + 1, tag: ev.tag, title: ev.title, text: ev.text,
+      reply: ev.reply || '回个 1', replyMeme: ev.replyMeme ?? 1,
+      replyEffects: ev.replyEffects ? { ...ev.replyEffects } : null,
+      effects: ev.effects ? { ...ev.effects } : null,
+      meme: autoMeme, reacted: false, practice: !!this.practiceTask,
+    };
+    this.eventLog.push(this.event);
+  }
+
+  reactEvent() {
+    if (!this.event || this.event.reacted || this.finished) return null;
+    const ev = this.event;
+    ev.reacted = true;
+    const gain = Math.max(0, Number(ev.replyMeme) || 0);
+    this.meme += gain;
+    this._applyStatEffects(ev.replyEffects);
+    return { id: ev.id, memeGain: gain, stats: { ...this.stats }, meme: this.meme };
+  }
+
+  useItem(id) {
+    if (this.finished) return { ok: false, reason: 'finished' };
+    const def = loadoutItem(id);
+    if (!def || def.kind !== 'use') return { ok: false, reason: def ? 'passive' : 'unknown' };
+    const left = this.bag[id] || 0;
+    if (left <= 0) return { ok: false, reason: 'empty', id, name: def.name };
+    this.bag[id] = left - 1;
+    this.itemUses += 1;
+    this._applyStatEffects(def.effect);
+    return { ok: true, id, name: def.name, left: this.bag[id], effect: def.effect, quip: def.quip, stats: { ...this.stats } };
+  }
+
+  _pressureReason() {
+    if (this.practiceTask || this.finished) return null;
+    if (this.stats.fatigue >= 85) return 'fatigue';
+    if (this.stats.seasick >= 90) return 'seasick';
+    if (this.stats.sanity <= 8) return 'sanity';
+    return null;
   }
 
   _startBeat(index) {
@@ -361,6 +475,8 @@ export class GameSession {
     this.taskResolved = false;
     this.lastOutcome = null;
     this.broadcast = this.beat.intro;
+    this.event = null;
+    this._pullEvent();
   }
 
   tick(dt) {
@@ -396,19 +512,19 @@ export class GameSession {
     const task = this.currentTask;
     const q = quality === 'good' ? 'good' : 'rough';
     const res = task[q];
-    const e = res.effects;
-    this.stats.fatigue = clamp(this.stats.fatigue + (e.fatigue || 0));
-    this.stats.seasick = clamp(this.stats.seasick + (e.seasick || 0));
-    this.stats.sanity = clamp(this.stats.sanity + (e.sanity || 0));
+    const e = { ...res.effects };
+    // Equipment passives only apply when the player actually bought them; a
+    // bare loadout keeps the exact legacy numbers.
+    if (this.passive.grip_shoes && (task.id === 'lash_cargo' || task.id === 'rust_paint')) {
+      e.fatigue = Math.max(0, (e.fatigue || 0) - 3);
+    }
+    this._applyStatEffects(e);
     this.assessment += e.assessment || 0;
     if (e.hidden) {
       for (const [k, v] of Object.entries(e.hidden)) {
         if (k in this.hidden) this.hidden[k] = clamp(this.hidden[k] + v, -5, 130);
       }
     }
-    this.peaks.fatigue = Math.max(this.peaks.fatigue, this.stats.fatigue);
-    this.peaks.seasick = Math.max(this.peaks.seasick, this.stats.seasick);
-    this.peaks.sanityMin = Math.min(this.peaks.sanityMin, this.stats.sanity);
     const entry = {
       beat: this.beat.id, taskId: task.id, action: task.action, variant: task.variant || '',
       quality: q, good: q === 'good', label: task.actionLabel, title: task.title,
@@ -424,6 +540,14 @@ export class GameSession {
     };
     this.taskActive = false;
     this.taskResolved = true;
+    // Survival pressure (v1.11): crossing a critical threshold after a job
+    // ends the voyage early as a soft, non-humiliating "提前下船" — never death.
+    const reason = this._pressureReason();
+    if (reason) {
+      this.lastOutcome.earlyEnd = true;
+      this.lastOutcome.failReason = reason;
+      this._finalize(reason);
+    }
     return this.lastOutcome;
   }
 
@@ -446,12 +570,27 @@ export class GameSession {
       actions: clone(this.actions),
       broadcast: this.broadcast,
       summary: this.summary ? clone(this.summary) : null,
+      // v1.11: deterministic run identity + preparation + event log.
+      seed: this.seed,
+      practiceTask: this.practiceTask,
+      loadout: [...this.loadout],
+      bag: { ...this.bag },
+      itemUses: this.itemUses,
+      meme: this.meme,
+      event: this.event ? clone(this.event) : null,
+      eventLog: clone(this.eventLog),
+      seenEventIds: [...this.seenEventIds],
     };
   }
 
   static restore(snap) {
     if (!snap || snap.v !== 1) return null;
-    const s = new GameSession({ dayOffset: snap.dayOffset });
+    const s = new GameSession({
+      dayOffset: snap.dayOffset,
+      seed: snap.seed,
+      loadout: snap.loadout,
+      practiceTask: snap.practiceTask,
+    });
     if (!Number.isInteger(snap.beatIndex) || snap.beatIndex < 0 || snap.beatIndex >= s.beats.length) return null;
     s.beatIndex = snap.beatIndex;
     s.beatElapsed = clamp(Number(snap.beatElapsed) || 0, 0, s.beat.duration * 2);
@@ -479,6 +618,29 @@ export class GameSession {
     s.summary = snap.summary ? clone(snap.summary) : null;
     s.broadcast = typeof snap.broadcast === 'string' ? snap.broadcast : s.beat.intro;
     s.lastOutcome = null;
+    // v1.11 fields: keep unknown/legacy snapshots working, clamp forged bags.
+    s.itemUses = Number.isFinite(Number(snap.itemUses)) ? clamp(Math.round(Number(snap.itemUses)), 0, 99) : s.itemUses;
+    if (snap.bag && typeof snap.bag === 'object') {
+      for (const id of Object.keys(s.bag)) {
+        const v = Number(snap.bag[id]);
+        if (Number.isFinite(v)) s.bag[id] = clamp(Math.round(v), 0, 9);
+      }
+    }
+    if (Number.isFinite(Number(snap.meme))) s.meme = Math.max(0, Math.round(Number(snap.meme)));
+    if (Array.isArray(snap.eventLog)) s.eventLog = clone(snap.eventLog);
+    if (Array.isArray(snap.seenEventIds)) s.seenEventIds = [...snap.seenEventIds];
+    else s.seenEventIds = s.eventLog.map((e) => e && e.id).filter(Boolean);
+    s.event = snap.event ? clone(snap.event) : (s.eventLog.length ? clone(s.eventLog[s.eventLog.length - 1]) : null);
+    // Legacy (pre-v1.11) snapshots carry no event log: undo the constructor's
+    // first-beat event and re-draw silently for the restored beat, so old
+    // saves neither lose stats nor double-apply card effects.
+    if (!Array.isArray(snap.eventLog)) {
+      s.meme = 0;
+      s.seenEventIds = [];
+      s.eventLog = [];
+      s.event = null;
+      s._pullEvent({ apply: false });
+    }
     // A hands-on action cannot be serialized mid-gesture: restart the alert
     // from its beginning so the restored player physically completes it again.
     if (s.taskActive) {
@@ -499,18 +661,41 @@ export class GameSession {
     this._startBeat(this.beatIndex + 1);
   }
 
-  _finalize() {
+  // v1.11: ends the run — normal, soft early end (survival pressure), or a
+  // single-task practice drill. Never a death screen; wages stay positive and
+  // the player is always invited back.
+  _finalize(failReason = null) {
     this.finished = true;
-    const passed = this.assessment >= 1;
-    const salary = VOYAGE_META.baseSalary + this.assessment * 180;
-    let verdict;
-    if (this.assessment >= 5) verdict = '老轨：行啊，卡带。下趟还带你。';
-    else if (passed) verdict = '老轨：活儿都上手了。手再稳些，下趟更漂亮。';
-    else verdict = '海只是这趟先放过了你。';
+    const practice = !!this.practiceTask;
+    const earlyEnd = !practice && !!failReason;
+    const rawPassed = this.assessment >= 1;
     const goodCount = this.actions.filter((a) => a.good).length;
+    const practiceDone = practice && this.actions.length >= 1;
+    const passed = practice ? practiceDone : rawPassed && !earlyEnd;
+    const ending = deriveEnding({
+      assessment: this.assessment, meme: this.meme, passed: rawPassed && !earlyEnd, earlyEnd, practice,
+    });
+    // Legacy contract copy stays intact so old saves/log cards keep reading
+    // the same lines; early endings prepend their softer new line.
+    let verdict = ending.verdict;
+    if (!practice && earlyEnd && !/海只是这趟先放过了你/.test(verdict)) verdict += '海只是这趟先放过了你。';
+    const salary = practice ? 0 : VOYAGE_META.baseSalary + this.assessment * 180;
+    let assessmentLabel;
+    if (practice) assessmentLabel = practiceDone ? '单项加练 · 已完成' : '单项加练 · 未完成';
+    else if (earlyEnd) assessmentLabel = '提前下船 · 软重来';
+    else if (passed) assessmentLabel = '通过';
+    else assessmentLabel = '待改进 · 软重来';
+    let achievements = deriveAchievements({
+      assessment: this.assessment, goodCount, passed, earlyEnd, sanityMin: Math.round(this.peaks.sanityMin),
+      spent: this.spent, itemUses: this.itemUses, ending: ending.id, practice, practiceDone,
+    });
+    achievements = applyMemeAchievements(achievements, this.meme);
     this.summary = {
-      seed: VOYAGE_META.seed,
+      seed: this.seed,
+      seedName: this.seaState.label,
+      seaState: this.seaState.sea,
       day: VOYAGE_META.day + this.dayOffset,
+      dayOffset: this.dayOffset,
       totalDays: VOYAGE_META.totalDays,
       daysRemaining: VOYAGE_META.daysRemaining - this.dayOffset,
       lostContactDays: VOYAGE_META.lostContactDays,
@@ -519,15 +704,35 @@ export class GameSession {
       sanityMin: Math.round(this.peaks.sanityMin),
       assessment: this.assessment,
       passed,
-      assessmentLabel: passed ? '通过' : '待改进 · 软重来',
+      assessmentLabel,
       salary,
       baseSalary: VOYAGE_META.baseSalary,
-      bonus: salary - VOYAGE_META.baseSalary,
+      bonus: practice ? 0 : salary - VOYAGE_META.baseSalary,
       verdict,
       actions: clone(this.actions),
       goodCount,
       crew: ['你 · 实习水手', '老轨 · 轮机长（带教）', '大副 · 甲板部负责人', '阿岚 · 值班水手', '老周 · 水手长', '船长 · 全船指挥'],
       shipName: VOYAGE_META.shipName,
+      // v1.11 meta: ending / achievements / loadout / deterministic event log.
+      earlyEnd,
+      failReason: earlyEnd ? failReason : null,
+      ending: ending.id,
+      endingTitle: ending.title,
+      endingVerdict: ending.verdict,
+      achievements,
+      meme: this.meme,
+      spent: this.spent,
+      remittance: this.remittance,
+      loadout: [...this.loadout],
+      loadoutNames: this.loadoutItems.map((i) => i.name),
+      itemUses: this.itemUses,
+      practice,
+      practiceTask: this.practiceTask,
+      practiceTaskLabel: practice ? this.currentTask.actionLabel : null,
+      eventCount: this.eventLog.length,
+      reactedCount: this.eventLog.filter((e) => e.reacted).length,
+      eventHighlight: eventHighlight(this.eventLog),
+      eventLog: clone(this.eventLog),
     };
   }
 }

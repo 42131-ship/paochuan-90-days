@@ -294,6 +294,216 @@ assert.equal(CREW_SCHEDULE.port.chiefEngineer.station, 'horn');
   assert.equal(late.summary.daysRemaining, 62);
 }
 
+// ---------------------------------------------------------------------------
+// v1.11: loadout budget, deterministic meme events, soft early end, endings,
+// achievements, practice drills and checkpoint fields.
+// ---------------------------------------------------------------------------
+const v11Events = await import('../src/events.js');
+{
+  const { LOADOUT_BUDGET, LOADOUT_ITEMS, normalizeLoadout, VOYAGE_SEEDS, seedForVoyage, EVENTS, deriveEnding, deriveAchievements, applyMemeAchievements } = v11Events;
+  assert.equal(LOADOUT_BUDGET, 150);
+  assert.equal(LOADOUT_ITEMS.length, 7);
+  assert.equal(VOYAGE_SEEDS.length, 6);
+  assert.equal(new Set(VOYAGE_SEEDS.map((s) => s.id)).size, 6);
+  assert.equal(seedForVoyage(0), 'WX-0412');
+  assert.equal(seedForVoyage(6), 'WX-0412');
+  assert.equal(seedForVoyage(-1), 'WX-0508');
+  // Budget + sanitisation: unknown / duplicate / over-budget ids are dropped.
+  assert.deepEqual(normalizeLoadout(['nope']), []);
+  assert.deepEqual(normalizeLoadout(['lucky_sock', 'lucky_sock']), ['lucky_sock']);
+  assert.equal(normalizeLoadout(['grip_shoes', 'earplugs', 'ginger_tea', 'energy_bar']).includes('energy_bar'), false);
+  const allIds = LOADOUT_ITEMS.map((i) => i.id);
+  assert.ok(normalizeLoadout(allIds).reduce((a, id) => a + LOADOUT_ITEMS.find((i) => i.id === id).cost, 0) <= LOADOUT_BUDGET);
+  // Every event has a punchline card shape and is not an A/B dilemma.
+  for (const ev of EVENTS) {
+    assert.ok(ev.id && ev.title && ev.text && ev.reply && ev.tag, `event ${ev.id} complete`);
+    assert.equal(ev.options, undefined, 'events are ticker cards, never option lists');
+    assert.ok(Array.isArray(ev.beats) && ev.beats.length >= 1);
+  }
+  // Endings are derived from assessment / meme / early end / practice.
+  assert.equal(deriveEnding({ practice: true }).id, 'practice');
+  assert.equal(deriveEnding({ earlyEnd: true, assessment: 6 }).id, 'early');
+  assert.equal(deriveEnding({ passed: true, assessment: 6, meme: 10 }).id, 'legend');
+  assert.equal(deriveEnding({ passed: true, assessment: 6, meme: 9 }).id, 'steady');
+  assert.equal(deriveEnding({ passed: true, assessment: 3 }).id, 'passed');
+  assert.equal(deriveEnding({ passed: false }).id, 'honest');
+  const baseAch = deriveAchievements({ assessment: 6, goodCount: 8, passed: true, sanityMin: 70, spent: 0, itemUses: 0, ending: 'legend' });
+  assert.deepEqual(baseAch.sort(), ['all_good', 'first_watch', 'saver', 'sea_legend'].sort());
+  assert.ok(applyMemeAchievements(baseAch, 12).includes('meme_lord'));
+  assert.ok(!applyMemeAchievements(baseAch, 11).includes('meme_lord'));
+  assert.ok(deriveAchievements({ passed: false, sanityMin: 50, spent: 30 }).includes('soft_landing'));
+  assert.ok(!deriveAchievements({ passed: false, sanityMin: 20, spent: 30 }).includes('soft_landing'));
+  assert.ok(deriveAchievements({ passed: true, itemUses: 3, spent: 30 }).includes('bag_master'));
+  assert.deepEqual(deriveAchievements({ practice: true, practiceDone: true }), ['practice_makes']);
+
+  // Determinism: same seed + same choices => identical event log; bare session
+  // keeps the legacy baseline stats and an empty loadout.
+  const sA = new GameSession();
+  const sB = new GameSession();
+  assert.equal(sA.seed, 'WX-0412');
+  assert.deepEqual(sA.loadout, []);
+  assert.ok(sA.meme >= 0 && sA.event && sA.event.id === sB.event?.id);
+  assert.deepEqual(sA.stats, INITIAL_STATS);
+  let gA = 0;
+  while (!sA.finished && gA++ < 4000) { if (sA.taskActive) { sA.resolveTask('good'); sA.skip(); } else sA.tick(0.1); }
+  let gB = 0;
+  while (!sB.finished && gB++ < 4000) { if (sB.taskActive) { sB.resolveTask('good'); sB.skip(); } else sB.tick(0.1); }
+  assert.deepEqual(sA.eventLog.map((e) => e.id), sB.eventLog.map((e) => e.id), 'event log deterministic per run');
+  assert.equal(sA.summary.ending, 'steady');
+  assert.ok(sA.summary.eventLog.length === 8 && sA.summary.eventHighlight.length > 6);
+  assert.deepEqual(sA.summary.achievements.sort(), ['all_good', 'first_watch', 'saver'].sort());
+  // Different voyage seeds give different deterministic event sequences.
+  const seqs = new Set();
+  for (const seed of VOYAGE_SEEDS.map((s) => s.id)) {
+    const s = new GameSession({ seed });
+    let g = 0;
+    while (!s.finished && g++ < 4000) { if (s.taskActive) { s.resolveTask('good'); s.skip(); } else s.tick(0.1); }
+    assert.equal(s.seed, seed);
+    assert.equal(s.summary.ending, 'steady', `seed ${seed} baseline run is stable`);
+    seqs.add(s.eventLog.map((e) => e.id).join(','));
+  }
+  assert.ok(seqs.size >= 4, 'seeds produce distinct event sequences');
+
+  // reactEvent is a one-tap reaction: once only, adds meme + stat effects.
+  const react = new GameSession();
+  const beforeMeme = react.meme;
+  const evBefore = react.event;
+  assert.equal(evBefore.reacted, false);
+  const rr = react.reactEvent();
+  assert.ok(rr && rr.id === evBefore.id && rr.memeGain === evBefore.replyMeme);
+  assert.equal(react.meme, beforeMeme + evBefore.replyMeme);
+  assert.equal(react.event.reacted, true);
+  assert.equal(react.reactEvent(), null, 'cannot react twice to the same card');
+
+  // Consumables: use once, decrement, refuse passive/unknown/empty.
+  const bagS = new GameSession({ loadout: ['sea_patch', 'ginger_tea', 'lucky_sock'] });
+  assert.equal(bagS.spent, 30 + 35 + 10);
+  assert.equal(bagS.remittance, LOADOUT_BUDGET - 75);
+  assert.equal(bagS.meme, 3, 'lucky sock starts with +2 meme, plus first card +1');
+  assert.equal(bagS.useItem('lucky_sock').reason, 'passive');
+  assert.equal(bagS.useItem('nope').reason, 'unknown');
+  bagS.stats.seasick = 70; bagS.stats.fatigue = 60;
+  const u1 = bagS.useItem('sea_patch');
+  assert.ok(u1.ok && u1.left === 1 && bagS.stats.seasick === 56 && bagS.itemUses === 1);
+  assert.ok(bagS.useItem('sea_patch').ok);
+  assert.equal(bagS.useItem('sea_patch').reason, 'empty');
+  const u3 = bagS.useItem('ginger_tea');
+  assert.ok(u3.ok && bagS.stats.fatigue === 50 && bagS.stats.seasick === 37 && bagS.bag.ginger_tea === 1);
+  // Earplugs floor sanity at 55 when a card/task would push it below.
+  const plugs = new GameSession({ loadout: ['earplugs'] });
+  plugs.skip();
+  plugs.stats.sanity = 56;
+  plugs.resolveTask('rough');
+  assert.equal(plugs.stats.sanity, 55, 'earplugs keep sanity at or above 55');
+  assert.equal(plugs.stats.fatigue, 42 + 12);
+  // Grip shoes only soften deck work (绑扎/保养), not steering.
+  const shoes = new GameSession({ loadout: ['grip_shoes'] });
+  shoes.skip();
+  shoes.resolveTask('good');
+  assert.equal(shoes.stats.fatigue, 42 + 9 - 3, 'grip shoes reduce lashing fatigue by 3');
+  const bareLash = new GameSession();
+  bareLash.skip();
+  bareLash.resolveTask('good');
+  assert.equal(bareLash.stats.fatigue, 51);
+
+  // Survival pressure: crossing a critical threshold after work ends the
+  // voyage early as a soft "提前下船" — never death, positive pay kept.
+  for (const [setup, reason] of [
+    [(s) => { s.stats.fatigue = 84; }, 'fatigue'],
+    [(s) => { s.stats.seasick = 86; }, 'seasick'],
+    [(s) => { s.stats.sanity = 10; }, 'sanity'],
+  ]) {
+    const s = new GameSession();
+    s.skip();
+    setup(s);
+    s.resolveTask('rough');
+    assert.equal(s.finished, true, `early end on ${reason}`);
+    assert.equal(s.summary.earlyEnd, true);
+    assert.equal(s.summary.failReason, reason);
+    assert.equal(s.summary.ending, 'early');
+    assert.equal(s.summary.passed, false);
+    assert.ok(s.summary.salary >= 6200, 'soft early end still pays base salary');
+    assert.match(s.summary.assessmentLabel, /提前下船/);
+    assert.match(s.summary.verdict, /海只是这趟先放过了你/);
+    assert.match(s.lastOutcome?.failReason || s.summary.failReason, new RegExp(reason));
+  }
+  // Pressure thresholds surface as HUD warnings before the critical point.
+  const warnS = new GameSession();
+  assert.equal(warnS.warnings.length, 0);
+  warnS.stats.fatigue = 62; warnS.stats.seasick = 82; warnS.stats.sanity = 38;
+  const codes = warnS.warnings.map((w) => `${w.code}:${w.level}`).sort();
+  assert.deepEqual(codes, ['fatigue:1', 'sanity:1', 'seasick:2']);
+
+  // Gear run: lucky sock + earplugs + grip shoes unlock the hidden legend.
+  const gear = new GameSession({ loadout: ['lucky_sock', 'earplugs', 'grip_shoes'] });
+  let gGear = 0;
+  while (!gear.finished && gGear++ < 4000) { if (gear.taskActive) { gear.resolveTask('good'); gear.skip(); } else gear.tick(0.1); }
+  assert.equal(gear.summary.ending, 'legend');
+  assert.equal(gear.summary.endingTitle, '风暴夜传说');
+  assert.ok(gear.summary.achievements.includes('sea_legend'));
+  assert.ok(!gear.summary.achievements.includes('saver'));
+  assert.ok(gear.summary.meme >= 10);
+
+  // Single-task practice drill: one beat, no contract wage, practice badge.
+  const pr = new GameSession({ practiceTask: 'lash_cargo' });
+  assert.equal(pr.beats.length, 1);
+  assert.equal(pr.currentTask.id, 'lash_cargo');
+  assert.match(pr.timeLabel, /单项加练/);
+  pr.skip();
+  pr.resolveTask('good');
+  pr.skip();
+  assert.equal(pr.finished, true);
+  assert.equal(pr.summary.practice, true);
+  assert.equal(pr.summary.ending, 'practice');
+  assert.equal(pr.summary.salary, 0);
+  assert.equal(pr.summary.passed, true);
+  assert.deepEqual(pr.summary.achievements, ['practice_makes']);
+  // Even a critical stat cannot force an early end during practice.
+  const pr2 = new GameSession({ practiceTask: 'emergency_steer' });
+  pr2.skip(); pr2.stats.fatigue = 99; pr2.resolveTask('rough'); pr2.skip();
+  assert.equal(pr2.summary.earlyEnd, false);
+  assert.equal(pr2.summary.practice, true);
+  assert.equal(new GameSession({ practiceTask: 'wash_face' }).practiceTask, null, 'non-drill task ignored');
+
+  // v1.11 checkpoint fields round-trip, forged bags are clamped, and legacy
+  // snapshots (no v1.11 fields) still restore to the WX-0412 baseline.
+  const ck = new GameSession({ dayOffset: 2, seed: 'WX-0417', loadout: ['sea_patch', 'grip_shoes'] });
+  ck.reactEvent();
+  ck.useItem('sea_patch');
+  const ckSnap = JSON.parse(JSON.stringify(ck.serialize()));
+  assert.equal(ckSnap.seed, 'WX-0417');
+  assert.equal(ckSnap.loadout.length, 2);
+  assert.equal(ckSnap.bag.sea_patch, 1);
+  assert.equal(ckSnap.itemUses, 1);
+  assert.ok(ckSnap.eventLog.length === 1 && ckSnap.seenEventIds.length === 1);
+  const ckR = GameSession.restore(ckSnap);
+  assert.equal(ckR.seed, 'WX-0417');
+  assert.deepEqual(ckR.loadout, ['sea_patch', 'grip_shoes']);
+  assert.equal(ckR.bag.sea_patch, 1);
+  assert.equal(ckR.meme, ck.meme);
+  assert.equal(ckR.event.reacted, true);
+  assert.equal(ckR.itemUses, 1);
+  assert.deepEqual(ckR.eventLog.map((e) => e.id), ck.eventLog.map((e) => e.id));
+  assert.deepEqual(ckR.stats, ck.stats);
+  const forged = JSON.parse(JSON.stringify(ckSnap));
+  forged.bag.sea_patch = 999; forged.itemUses = -5; forged.loadout = ['nope', 'sea_patch', 'grip_shoes', 'grip_shoes'];
+  const forgedR = GameSession.restore(forged);
+  assert.equal(forgedR.bag.sea_patch, 9, 'bag uses are clamped');
+  assert.equal(forgedR.itemUses, 0);
+  assert.deepEqual(forgedR.loadout, ['sea_patch', 'grip_shoes']);
+  const conjure = JSON.parse(JSON.stringify(ckSnap));
+  conjure.loadout = ['grip_shoes']; conjure.bag = { energy_bar: 5 };
+  const conjureR = GameSession.restore(conjure);
+  assert.equal(conjureR.bag.energy_bar, undefined, 'forged bag cannot conjure unowned items');
+  const legacy = JSON.parse(JSON.stringify(ckSnap));
+  for (const k of ['seed', 'practiceTask', 'loadout', 'bag', 'itemUses', 'meme', 'event', 'eventLog', 'seenEventIds']) delete legacy[k];
+  const legacyR = GameSession.restore(legacy);
+  assert.equal(legacyR.seed, 'WX-0412');
+  assert.deepEqual(legacyR.loadout, []);
+  assert.equal(legacyR.meme, 0);
+  assert.ok(legacyR.event && legacyR.event.reacted === false, 'legacy restore re-draws its card silently');
+}
+
 console.log('game tests passed:', {
   beats: BEATS.length, tasks: Object.keys(TASKS).length,
   gestureEngines: 5,
