@@ -11,7 +11,7 @@ import { RIG, LIMITS } from './rigMath.js';
 import { ActionStation } from './actions.js';
 import { Work3DStation } from './work3d.js';
 import { GameAudio } from './audioscape.js';
-import { ROLE_TAGS, CREW_ROLE_IDS } from './crew.js';
+import { CREW_ROLE_IDS, ROSTER_CAST_IDS, crewIdentity } from './crew.js';
 import { DEPARTMENTS, ROSTER, rosterByDept, rankById, crewNameForRank, cardsForRank, rosterStats } from './roster.js';
 
 const $ = (id) => document.getElementById(id);
@@ -51,22 +51,59 @@ function initCrewLabels() {
   const layer = $('crewLabels'); if (!layer) return;
   layer.innerHTML = ''; state._crewTags = new Map();
   for (const roleId of ['intern', ...CREW_ROLE_IDS]) {
-    const r = ROLES[roleId]; if (!r) continue;
+    const idn = crewIdentity(roleId); if (!idn) continue;
     const el = document.createElement('div');
-    el.className = 'crew-tag hidden'; el.dataset.role = roleId; el.style.setProperty('--role-color', r.color);
-    el.innerHTML = `<b class="crew-name">${roleId === 'intern' ? '你' : r.name}</b><span class="crew-role">${ROLE_TAGS[roleId]}</span>`;
+    el.className = 'crew-tag hidden'; el.dataset.role = roleId; el.style.setProperty('--role-color', idn.color);
+    el.innerHTML = `<b class="crew-name">${roleId === 'intern' ? '你' : idn.name}</b><span class="crew-role">${idn.tag}</span>`;
     layer.appendChild(el); state._crewTags.set(roleId, el);
   }
+}
+
+// v1.13: roster 3D lineup name tags live inside the gallery overlay (the #hud
+// layer is hidden there). Same projection contract, separate DOM map.
+function initGalleryCrewLabels() {
+  const layer = $('galleryCrewLabels'); if (!layer) return;
+  layer.innerHTML = ''; state._galleryCrewTags = new Map();
+  for (const roleId of [...CREW_ROLE_IDS, ...ROSTER_CAST_IDS]) {
+    const idn = crewIdentity(roleId); if (!idn) continue;
+    const el = document.createElement('div');
+    el.className = 'crew-tag hidden'; el.dataset.role = roleId; el.style.setProperty('--role-color', idn.color);
+    el.innerHTML = `<b class="crew-name">${idn.name}</b><span class="crew-role">${idn.tag}</span>`;
+    layer.appendChild(el); state._galleryCrewTags.set(roleId, el);
+  }
+}
+
+function updateGalleryCrewLabels() {
+  const layer = $('galleryCrewLabels'); if (!layer) return;
+  const show = state.mode === 'gallery' && state.galleryTab === 'character' && state.galleryCrew !== 'core';
+  layer.classList.toggle('hidden', !show);
+  if (!show) return;
+  const rect = layer.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) return;
+  const data = state.stage.getCrewLabelData(); const seen = new Set();
+  // Stagger adjacent tags vertically so 10 narrow lineup pills never collide.
+  const order = [...data].sort((a, b) => a.nx - b.nx).map((d) => d.roleId);
+  for (const d of data) {
+    const el = state._galleryCrewTags?.get(d.roleId); if (!el) continue;
+    seen.add(d.roleId);
+    if (!d.visible) { el.classList.add('hidden'); continue; }
+    el.classList.remove('hidden');
+    el.style.opacity = (d.fade ?? 1).toFixed(2);
+    el.style.left = `${(d.nx * rect.width).toFixed(1)}px`;
+    const row = order.indexOf(d.roleId) % 2;
+    el.style.top = `${Math.max(20, d.ny * rect.height - row * 17)}px`;
+  }
+  for (const [roleId, el] of state._galleryCrewTags || []) if (!seen.has(roleId)) el.classList.add('hidden');
 }
 
 function initWorkCrewLabels() {
   const layer = $('workCrewLabels'); if (!layer) return;
   layer.innerHTML = ''; state._workCrewTags = new Map();
   for (const roleId of ['bosun', 'ratedSeafarer', 'chiefEngineer', 'chiefMate', 'captain']) {
-    const r = ROLES[roleId]; if (!r) continue;
+    const idn = crewIdentity(roleId); if (!idn) continue;
     const el = document.createElement('div');
-    el.className = 'crew-tag hidden'; el.dataset.role = roleId; el.style.setProperty('--role-color', r.color);
-    el.innerHTML = `<b class="crew-name">${r.name}</b><span class="crew-role">${ROLE_TAGS[roleId]}</span>`;
+    el.className = 'crew-tag hidden'; el.dataset.role = roleId; el.style.setProperty('--role-color', idn.color);
+    el.innerHTML = `<b class="crew-name">${idn.name}</b><span class="crew-role">${idn.tag}</span>`;
     layer.appendChild(el); state._workCrewTags.set(roleId, el);
   }
 }
@@ -121,6 +158,31 @@ function updateCrewLabels() {
   for (const [roleId, el] of state._crewTags || []) if (!seen.has(roleId)) el.classList.add('hidden');
 }
 
+// v1.14: third-person controller state. Movement is velocity-based (inertia +
+// sprint + analog stick magnitude); look is a clamped camera orbit offset.
+function newPlayerState() {
+  return {
+    x: 0, y: -0.12, yaw: 0, targetYaw: 0, vx: 0, vy: 0, speed: 0,
+    bobPhase: 0, stepDist: 0, stepAlt: 1,
+    joy: { x: 0, y: 0, mag: 0, id: null, active: false },
+    keys: { up: false, down: false, left: false, right: false, sprint: false },
+  };
+}
+function newLookState() {
+  return { yaw: 0, pitch: 0, tYaw: 0, tPitch: 0, id: null, active: false, lastX: 0, lastY: 0 };
+}
+
+// Loading-screen 航海手记: six short, practical notes (benchmark's 山中手记
+// counterpart) shown in rotation while the 326 Sculta OBJ load.
+const LOADING_NOTES = [
+  ['甲板绑扎', '先看受力路线再收紧；横摇里松动的货箱会越跳越大，绑带必须过导环再上棘轮。'],
+  ['值班交接', '交班不是签个字：未了事项、设备状态和下一班的警戒点都要写在记录簿上。'],
+  ['机舱巡检', '油水分离器 15 ppm 报警先查旁通与排油阀；排污手轮顺时针到位后才能回写记录。'],
+  ['风暴窗口', '风暴来临前先固定活动物、收起甲板散件；驾驶台仪表随船晃，HUD 永远钉在屏幕上。'],
+  ['个人状态', '疲劳和晕船会叠加；该喝水、洗脸、吃口热的就别硬扛，软失败比硬撑更真实。'],
+  ['虚构航次', '本作是航海职业教育向的虚构模拟；现实中的船舶操作必须持证并遵守安全规程。'],
+];
+
 const state = {
   mode: 'loading',
   lib: null,
@@ -130,9 +192,11 @@ const state = {
   session: null,
   cameraMode: 'first',
   galleryTab: 'ship',
+  galleryCrew: 'core',
   galleryReturn: 'title',
   galleryRig: { mode: 'walk', x: -1.1, dir: 1, targetYaw: -Math.PI / 2, currentYaw: -Math.PI / 2, pause: 0 },
-  player: { y: -0.12, yaw: 0, targetYaw: 0, keys: { up: false, down: false } },
+  player: newPlayerState(),
+  look: newLookState(),
   lastBeat: -1,
   lastScene: null,
   actions: null,
@@ -196,8 +260,25 @@ function showToast(html, ms = 2600) {
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+let loadingNoteTimer = 0;
+function startLoadingNotes() {
+  const tag = $('loadingNoteTag'), text = $('loadingNoteText');
+  if (!tag || !text) return;
+  let idx = 0;
+  const show = () => {
+    const [t, s] = LOADING_NOTES[idx % LOADING_NOTES.length];
+    tag.textContent = `航海手记 · ${String((idx % LOADING_NOTES.length) + 1).padStart(2, '0')} / ${String(LOADING_NOTES.length).padStart(2, '0')} · ${t}`;
+    text.textContent = s;
+    idx += 1;
+  };
+  show();
+  clearInterval(loadingNoteTimer);
+  loadingNoteTimer = setInterval(show, 1900);
+}
+
 async function boot() {
   try {
+    startLoadingNotes();
     state.materials = createMaterials();
     const lib = await loadAssetLibrary((p) => {
       $('loadingBar').style.width = `${Math.round(p * 100)}%`;
@@ -217,6 +298,7 @@ async function boot() {
     bindUI();
     initRoleBoard();
     initCrewLabels();
+    initGalleryCrewLabels();
     initWorkCrewLabels();
     $('btnSound').addEventListener('click', toggleSound);
     updateSoundButton();
@@ -227,6 +309,7 @@ async function boot() {
     window.visualViewport?.addEventListener?.('resize', resize);
     document.addEventListener('fullscreenchange', () => setTimeout(resize, 80));
     openTitle();
+    clearInterval(loadingNoteTimer);
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);
@@ -348,7 +431,8 @@ function startRun(opts = {}) {
   state.workEngine = null;
   state.settlementShownFor = null;
   state.lastStats = null;
-  state.player = { y: -0.12, yaw: 0, targetYaw: 0, keys: { up: false, down: false } };
+  state.player = newPlayerState();
+  state.look = newLookState();
   state.eventKey = '';
   state.bagKey = '';
   releaseAllInputs();
@@ -390,7 +474,7 @@ const RUNS_KEY = 'paochuan90.runs.v1';
 const SAVE_KEY = 'paochuan90.save.v1';
 const PREP_KEY = 'paochuan90.prep.v1';
 const PROFILE_KEY = 'paochuan90.profile.v1';
-const TITLE_VERSION = 'P0 v1.12';
+const TITLE_VERSION = 'P0 v1.15';
 
 function completedRuns() {
   try {
@@ -476,8 +560,8 @@ function refreshRunCount() {
   const n = completedRuns();
   const chip = document.querySelector('.title-meta span:last-child');
   if (chip) chip.textContent = n > 0
-    ? `已跑 ${n} 条船期 · 第 ${VOYAGE_META.day + n} 天 · ${TITLE_VERSION}`
-    : TITLE_VERSION;
+    ? `已跑 ${n} 条船期 · 第 ${VOYAGE_META.day + n} 天 · ${TITLE_VERSION} · 虚构航次`
+    : `${TITLE_VERSION} · 虚构航次 · 请勿模仿`;
   updateTitleSaveUI();
   const prepBtn = $('btnPrepare');
   if (prepBtn) {
@@ -554,16 +638,20 @@ function applyScene() {
   }
   if (isThird) {
     state.stage.setView('bridge-third', { charY: state.player.y, rigMode: 'idle' });
-    state.stage.setCharacterY(state.player.y, state.player.yaw);
+    state.stage.setCharacterY(state.player.y, state.player.yaw, state.player.x);
+    state.stage.setLookOffset(state.look.tYaw, state.look.tPitch);
+    $('lookPad')?.classList.remove('hidden');
   } else {
     state.stage.setView(view, view === 'ship' ? { pan: SHIP_PAN.play } : undefined);
+    $('lookPad')?.classList.add('hidden');
+    state.look = newLookState();
   }
   $('hudScene').textContent = SCENE_LABELS[scene] || '驾驶台';
   $('thirdControls').classList.toggle('hidden', !isThird);
   $('hud').classList.toggle('photo', state.cameraMode === 'photo' && isBridge);
   state.lastScene = scene;
   $('controlHint').textContent = isThird
-    ? '按住 ▲▼ 走动 · 端点、控制台与墙壁都有限位'
+    ? '左摇杆移动 · 右手拖动环顾 · 按住加速 / Shift 快走'
     : scene === 'ship'
       ? '船外镜头 · 3D 离泊港区：岸桥、堆场、灯塔与拖轮'
       : scene === 'cabin'
@@ -891,6 +979,7 @@ function skipBeat() {
 // ---------------------------------------------------------------------------
 function cycleCamera() {
   if (state.mode !== 'play' || state.workOpen) return;
+  releaseAllInputs();
   const idx = CAMERA_MODES.findIndex((m) => m.id === state.cameraMode);
   const next = CAMERA_MODES[(idx + 1) % CAMERA_MODES.length];
   state.cameraMode = next.id;
@@ -1108,7 +1197,8 @@ function renderRoster() {
   list.innerHTML = DEPARTMENTS.map((d) => {
     const ranks = rosterByDept(d.id);
     return `<section class="roster-dept" data-dept="${d.id}">`
-      + `<div class="roster-dept-head"><b>${d.name}<small>${d.en}</small></b><span>${d.note} · ${ranks.length} 岗</span></div>`
+      + `<div class="roster-dept-head"><b>${d.name}<small>${d.en}</small></b><span>${d.note} · ${ranks.length} 岗</span>`
+      + `<button type="button" class="roster-view-3d" data-roster-view="${d.id}">看 3D 列队 →</button></div>`
       + '<div class="roster-grid">'
       + ranks.map((r) => {
         const sup = r.supervisor ? rankById(r.supervisor) : null;
@@ -1203,7 +1293,7 @@ function drawLogCard(summary) {
   const ctx = c.getContext('2d');
   // Ocean night background
   const bg = ctx.createLinearGradient(0, 0, 0, 1920);
-  bg.addColorStop(0, '#0a2a3a'); bg.addColorStop(0.54, '#155261'); bg.addColorStop(1, '#0d3444');
+  bg.addColorStop(0, '#2f6b7e'); bg.addColorStop(0.54, '#2f6b7e'); bg.addColorStop(1, '#23566a');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, 1080, 1920);
   // stylised waves
   for (let i = 0; i < 5; i++) {
@@ -1223,22 +1313,22 @@ function drawLogCard(summary) {
   ctx.fillStyle = glow; ctx.fillRect(0, 0, 1080, 640);
 
   // Header pill + title
-  rr(ctx, 68, 86, 446, 68, 34); ctx.fillStyle = '#f28b3c'; ctx.fill();
-  ctx.fillStyle = '#14313c'; ctx.font = '900 35px "Microsoft YaHei","PingFang SC",sans-serif'; ctx.textBaseline = 'middle';
-  ctx.fillText('跑船90天 · 航海日志卡', 96, 122);
+  rr(ctx, 68, 86, 446, 68, 34); ctx.fillStyle = '#f58c52'; ctx.fill();
+  ctx.fillStyle = '#2f4148'; ctx.font = '900 35px "Microsoft YaHei","PingFang SC",sans-serif'; ctx.textBaseline = 'middle';
+  ctx.fillText('我的跑船躺平人生 · 航海日志卡', 96, 122);
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#fff1d2'; ctx.font = '900 98px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#fff4dd'; ctx.font = '900 98px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
   ctx.fillText('风暴值班', 64, 270);
-  ctx.fillStyle = '#ffd995'; ctx.font = '800 42px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillStyle = '#ffe3b0'; ctx.font = '800 42px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText(`合同第 ${summary.day} 天 / ${summary.totalDays} 天 · 实习水手`, 72, 336);
 
   // stamp
   ctx.save(); ctx.translate(874, 220); ctx.rotate(-0.13);
   rr(ctx, -120, -64, 240, 128, 28); ctx.lineWidth = 8;
-  ctx.strokeStyle = summary.passed ? '#8ed9c4' : '#ffd166';
+  ctx.strokeStyle = summary.passed ? '#9be3cf' : '#ffd36e';
   ctx.fillStyle = summary.passed ? 'rgba(44,143,138,.22)' : 'rgba(240,100,73,.2)';
   ctx.fill(); ctx.stroke();
-  ctx.fillStyle = summary.passed ? '#c5f3e6' : '#ffe2a0'; ctx.textAlign = 'center';
+  ctx.fillStyle = summary.passed ? '#d3f3ea' : '#ffe6b4'; ctx.textAlign = 'center';
   ctx.font = '900 42px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText(summary.endingTitle || (summary.passed ? '考核通过' : '待改进'), 0, 2);
   ctx.font = '800 25px "Microsoft YaHei","PingFang SC",sans-serif';
@@ -1248,84 +1338,84 @@ function drawLogCard(summary) {
   // main paper card
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 20;
-  rr(ctx, 54, 382, 972, 1188, 58); ctx.fillStyle = '#fff8e8'; ctx.fill();
+  rr(ctx, 54, 382, 972, 1188, 58); ctx.fillStyle = '#fffaf0'; ctx.fill();
   ctx.restore();
-  ctx.fillStyle = '#2c8f8a'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#2fa39b'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
   ctx.fillText(`P0 · 风暴夜首航 · 船期 ${summary.seed}${summary.seedName ? ' ' + summary.seedName : ''}`, 102, 450);
-  ctx.fillStyle = '#163e4d'; ctx.font = '900 55px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#33474f'; ctx.font = '900 55px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
   ctx.fillText('这一趟，你扛住了什么', 102, 526);
 
   const stats = [
-    ['疲劳峰值', summary.fatiguePeak, '#f0a13f', '#ffe8bc'],
-    ['晕船峰值', summary.seasickPeak, '#2c9692', '#d3f1e9'],
-    ['心理最低', summary.sanityMin, '#e87866', '#ffdcd2'],
+    ['疲劳峰值', summary.fatiguePeak, '#f5ad58', '#ffeccf'],
+    ['晕船峰值', summary.seasickPeak, '#3aa8a0', '#dff4ef'],
+    ['心理最低', summary.sanityMin, '#ee8776', '#ffe4dc'],
   ];
   stats.forEach(([label, val, color, bgc], i) => {
     const x = 102 + i * 296;
     rr(ctx, x, 580, 268, 200, 30); ctx.fillStyle = bgc; ctx.fill();
-    ctx.fillStyle = '#4f6c75'; ctx.font = '800 31px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillStyle = '#637c82'; ctx.font = '800 31px "Microsoft YaHei","PingFang SC",sans-serif';
     ctx.fillText(label, x + 24, 632);
-    ctx.fillStyle = '#143847'; ctx.font = '900 88px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = '#2f4148'; ctx.font = '900 88px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
     ctx.fillText(String(val), x + 24, 726);
     rr(ctx, x + 140, 702, 104, 14, 7); ctx.fillStyle = 'rgba(23,59,75,.12)'; ctx.fill();
     rr(ctx, x + 140, 702, Math.max(16, Math.round(104 * clamp(val, 0, 100) / 100)), 14, 7); ctx.fillStyle = color; ctx.fill();
   });
-  ctx.strokeStyle = '#d9c7a5'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]);
+  ctx.strokeStyle = '#e3d2b4'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]);
   ctx.beginPath(); ctx.moveTo(102, 832); ctx.lineTo(978, 832); ctx.stroke(); ctx.setLineDash([]);
 
-  ctx.fillStyle = '#2c8f8a'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#2fa39b'; ctx.font = '900 29px "Trebuchet MS","Microsoft YaHei",sans-serif';
   ctx.fillText('动手记录 · 岗位工作与个人调整', 102, 890);
   const labels = summary.actions.slice(0, 8).map((c) => (c.good ? '✓ ' : '· ') + (c.workType === 'personal' ? '[个人] ' : '[岗位] ') + c.label);
   const dense = labels.length > 6;
   ctx.font = `800 ${dense ? 26 : 30}px "Microsoft YaHei","PingFang SC",sans-serif`;
   labels.forEach((line, i) => {
     const y = (dense ? 927 : 940) + i * (dense ? 35 : 42);
-    ctx.fillStyle = summary.actions[i]?.good ? '#2c8f8a' : '#f28b3c';
+    ctx.fillStyle = summary.actions[i]?.good ? '#2fa39b' : '#f58c52';
     ctx.beginPath(); ctx.arc(116, y - 9, dense ? 6.5 : 8, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#1c4252';
+    ctx.fillStyle = '#33505c';
     ctx.fillText(line, 144, y);
   });
 
   // salary strip
-  rr(ctx, 102, 1186, 876, 176, 36); ctx.fillStyle = '#153c4c'; ctx.fill();
-  ctx.fillStyle = '#ffe3a9'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
+  rr(ctx, 102, 1186, 876, 176, 36); ctx.fillStyle = '#2f5869'; ctx.fill();
+  ctx.fillStyle = '#ffe6b4'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText('航次结余（含考核浮动）', 140, 1244);
-  ctx.fillStyle = '#fff8e8'; ctx.font = '900 78px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#fffaf0'; ctx.font = '900 78px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
   ctx.fillText(`¥ ${summary.salary.toLocaleString('en-US')}`, 136, 1328);
-  ctx.textAlign = 'right'; ctx.fillStyle = '#8ed9c4'; ctx.font = '800 32px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.textAlign = 'right'; ctx.fillStyle = '#9be3cf'; ctx.font = '800 32px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText(summary.passed ? '考核通过' : '软重来', 940, 1244);
-  ctx.fillStyle = '#ffd166'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillStyle = '#ffd36e'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText(`${summary.bonus >= 0 ? '+' : '−'}¥${Math.abs(summary.bonus)} 考核浮动`, 940, 1294);
   ctx.textAlign = 'left';
 
   // crew + seed row
   if (summary.eventHighlight) {
-    ctx.fillStyle = '#a85222'; ctx.font = '900 23px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillStyle = '#b05c2b'; ctx.font = '900 23px "Microsoft YaHei","PingFang SC",sans-serif';
     wrapText(ctx, `本趟高光 · 节目效果 ${summary.meme} · ${summary.eventHighlight}`, 106, 1396, 868, 28, 1);
   }
-  ctx.fillStyle = '#48646d'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillStyle = '#5c767e'; ctx.font = '800 30px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText('同船的人', 106, 1414);
-  ctx.fillStyle = '#1b4252'; ctx.font = '800 26px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillStyle = '#33505c'; ctx.font = '800 26px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText(summary.crew.slice(0, 3).join('  /  '), 106, 1452);
   ctx.fillText(summary.crew.slice(3, 6).join('  /  '), 106, 1486);
-  ctx.fillStyle = '#778d90'; ctx.font = '700 23px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.fillStyle = '#84999c'; ctx.font = '700 23px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText(`${summary.endingTitle ? '结局「' + summary.endingTitle + '」' : ''}${summary.practice ? '单项加练' : `船期种子 ${summary.seed} · 合同倒计时 ${summary.daysRemaining} 天`}`, 106, 1520);
   if (summary.achievements?.length) {
-    ctx.fillStyle = '#2c8f8a'; ctx.font = '800 22px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillStyle = '#2fa39b'; ctx.font = '800 22px "Microsoft YaHei","PingFang SC",sans-serif';
     wrapText(ctx, `成就解锁 · ${summary.achievements.map((a) => achievementName(a)).join(' / ')}`, 106, 1552, 868, 26, 1);
   }
 
   // verdict
   rr(ctx, 54, 1592, 972, 260, 46); ctx.fillStyle = 'rgba(8,34,46,.82)'; ctx.fill();
   ctx.strokeStyle = 'rgba(255,241,210,.25)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#f28b3c'; ctx.font = '900 28px "Trebuchet MS","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#f58c52'; ctx.font = '900 28px "Trebuchet MS","Microsoft YaHei",sans-serif';
   ctx.fillText('老轨 / 航海日志判词', 102, 1648);
-  ctx.fillStyle = '#fff1d2'; ctx.font = '900 50px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#fff4dd'; ctx.font = '900 50px "Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
   const verdictLines = summary.verdict.split('：');
   if (verdictLines.length === 2) {
-    ctx.fillStyle = '#ffe1a5'; ctx.font = '800 31px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillStyle = '#ffe6b4'; ctx.font = '800 31px "Microsoft YaHei","PingFang SC",sans-serif';
     ctx.fillText(verdictLines[0] + '：', 102, 1712);
-    ctx.fillStyle = '#fff1d2'; ctx.font = '900 45px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.fillStyle = '#fff4dd'; ctx.font = '900 45px "Microsoft YaHei","PingFang SC",sans-serif';
     wrapText(ctx, verdictLines[1], 102, 1772, 860, 54, 2);
   } else {
     wrapText(ctx, summary.verdict, 102, 1720, 860, 54, 2);
@@ -1333,7 +1423,7 @@ function drawLogCard(summary) {
   ctx.fillStyle = 'rgba(232,244,235,.62)'; ctx.font = '700 24px "Microsoft YaHei","PingFang SC",sans-serif';
   ctx.fillText('全部 3D 模型由 Sculta Rattle 建模', 58, 1892);
   ctx.textAlign = 'right';
-  ctx.fillText('跑船90天 · P0 试玩', 1022, 1892);
+  ctx.fillText('我的跑船躺平人生 · P0 试玩', 1022, 1892);
   ctx.textAlign = 'left';
   return c;
 }
@@ -1384,7 +1474,7 @@ function saveLogCard() {
     if (!blob) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `跑船90天-航海日志卡-${state.session?.summary?.seed || 'WX-0412'}.png`;
+    a.download = `我的跑船躺平人生-航海日志卡-${state.session?.summary?.seed || 'WX-0412'}.png`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }, 'image/png');
@@ -1427,36 +1517,93 @@ function openGallery(returnTo = 'title') {
   $('bagSheet')?.classList.add('hidden');
   // Gallery shows the full default roster, never the roster of the last beat played.
   state.stage.setCrewBeat(null);
+  state.galleryCrew = 'core';
+  state.stage.setGalleryCrew('core');
+  $('galleryUI')?.classList.remove('roster-lineup');
   showOnly(['galleryUI']);
   setGalleryTab('ship');
 }
 
-function setGalleryTab(tab) {
-  state.galleryTab = tab;
-  document.querySelectorAll('#galleryTabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-  $('characterActions').classList.toggle('hidden', tab !== 'character');
-  const viewMap = { ship: 'ship', engine: 'engine', bridge: 'bridge-photo', corridor: 'corridor', cabin: 'cabin', character: 'stage' };
-  if (tab === 'character') {
-    state.stage.setView('stage', { rigMode: 'walk' });
-    const g = state.galleryRig;
-    g.mode = 'walk'; g.x = -1.1; g.dir = 1; g.targetYaw = -Math.PI / 2; g.currentYaw = -Math.PI / 2; g.pause = 0;
-    state.stage.rig.setMode('idle');
-    state.stage.rig.reset('idle');
-    state.stage.rig.root.position.set(g.x, 0, state.stage.stageBaseZ);
-    state.stage.rig.root.rotation.set(0, 0, g.currentYaw);
-    document.querySelectorAll('#characterActions button').forEach((b) => b.classList.toggle('active', b.dataset.rig === 'walk'));
-  } else {
-    state.stage.setView(viewMap[tab], tab === 'ship' ? { pan: SHIP_PAN.gallery } : undefined);
+// v1.13: character gallery has two modes — the default six-core watch lineup
+// (intern walk rig + 5 named NPCs, unchanged) and a department roster lineup
+// showing all 19 posts as 3D crew with overhead name tags.
+function characterGalleryInfo() {
+  const gear = `character · ${libEntries('character')} 个 Sculta OBJ（含 13 件岗位装备）`;
+  if (state.galleryCrew === 'deck') {
+    return ['甲板部 10 岗 · 3D 列队', '弧形站位左→右：木工（黄帽+木围裙+工具袋）、舵工（蓝衫+对讲机）、三副（军官帽+珊瑚肩章+对讲机）、二副（军官帽金帽箍+肩章+对讲机）、水手长老周（黄帽+橙背心）、大副（白安全帽+金肩章）、船长（白帽金徽）、值班水手阿岚、实习水手、焊工（面罩+薄荷护目镜+皮围裙+工具袋）。', `${gear} · 甲板部 10 岗全员 3D 立绘 · Idle 限位与岗位微动作`];
   }
-  const info = {
+  if (state.galleryCrew === 'engine') {
+    return ['轮机部 7 岗 · 3D 列队', '弧形站位左→右：实习机工（奶油帽+工具袋）、值班机工（黄安全帽+工具袋）、三管（薄荷安全帽+工具袋）、二管（蓝安全帽+工具袋）、大管（白安全帽+肩章+工具袋）、老轨（橙安全帽+工具袋）、电机员 ETO（紫安全帽+对讲机+紫工具袋）。', `${gear} · 轮机部 7 岗全员 3D 立绘 · Idle 限位与岗位微动作`];
+  }
+  if (state.galleryCrew === 'catering') {
+    return ['事务部 2 岗 · 3D 列队', '左→右：大厨（高筒厨师帽+奶白围裙）、大台（领结+青绿围裙+托盘）；与驾驶台/机舱/甲板共用同一套 Q 版 Sculta 刚体骨架、色板与头顶名牌。', `${gear} · 事务部 2 岗 3D 立绘 · Idle 限位与岗位微动作`];
+  }
+  return ['六名值班核心 + 全船 19 岗 3D 立绘', '你（橙帽奶白衫·实习水手）、阿岚（奶油帽橙衫·值班水手）、老轨（橙安全帽+工具袋·轮机长）、大副（白安全帽+金肩章·甲板部负责人）、老周（黄安全帽+橙背心·水手长）、船长（白帽金徽+金肩章·全船总指挥）。同一套 Q 版 Sculta 身体骨架，无软蒙皮；头顶始终显示名字+职位。右上可切换甲板部 10 / 轮机部 7 / 事务部 2 的 3D 列队，全船 19 岗均有 3D 立绘（二副/三副/大管/二管/三管/ETO/木工/焊工/舵工/值班机工/实习机工/大厨/大台），配员册与人物事件卡见标题页「航海档案 → 全船配员」。', `${gear} · Idle/Walk/Carry 三态限位不变`];
+}
+
+function renderGalleryInfo() {
+  const info = state.galleryTab === 'character' ? characterGalleryInfo() : {
     ship: ['整船外观 · 215 m 级 Q 化集装箱船 + 离泊港区', '橙色圆角船壳、奶油上建、四艘橙色救生艇、圆角集装箱与甲板栏杆、船首护栏/锚/绞缆机；背景是 3D 离泊港区：岸壁码头、三台岸桥、南北堆场、两座带装卸雨棚与通风帽的仓库、调度塔、五座高杆灯、罐区、三辆集卡、防波堤灯塔、两艘拖轮与带窗带天际线的远景港城。整船与机舱、驾驶台、工位共用同一套色板与倒角语言。', `ship · ${triFor('ship').toLocaleString()} + 港口 ${triFor('port').toLocaleString()} 个三角面 · ${libEntries('ship')} 个整船 OBJ + ${libEntries('port')} 个港口 OBJ · 船首朝向 +Y`],
     engine: ['机舱剖面 · 主机与辅机统一套系', '橙色六缸缸盖、深青主机、奶油锅炉/辅机/储气罐、黄色检修吊轨与扶手、薄荷管线；为验收方便切开了右侧与前侧。', `engine · ${triFor('engine').toLocaleString()} 个三角面 · ${libEntries('engine')} 个 Sculta OBJ`],
     bridge: ['P0 主空间 · 驾驶台', '圆润大表盘、粗拨杆、橙色舵轮、警示灯、咖啡杯、左控制台的双筒望远镜与暖色顶灯；A 层仪表随船轻晃，B 层 HUD 钉屏不晃。', `bridge · ${triFor('bridge').toLocaleString()} 个三角面 · ${libEntries('bridge')} 个 Sculta OBJ · 6.8 × 6.0 × 2.95 m`],
     corridor: ['P0 连接空间 · 走廊', '奶油下墙 + 薄荷上墙、珊瑚色舱门、青色扶手与圆舷窗；左墙挂着灭火器，右墙有救生圈与值班公告板，所有物件来自同一色板与圆角语言。', `corridor · ${triFor('corridor').toLocaleString()} 个三角面 · ${libEntries('corridor')} 个 Sculta OBJ · 1.7 × 8.0 × 2.45 m`],
     cabin: ['P0 生活空间 · 宿舍', '铺位、木桌、圆窗、豆芽盆、泡面、家人照片与橙色海报；墙上挂钟、书桌上方搁板与书、床头柜台灯、圆凳、挂毛巾与航线图，汇款/生活感反哺心理 SAN 的落点。', `cabin · ${triFor('cabin').toLocaleString()} 个三角面 · ${libEntries('cabin')} 个 Sculta OBJ · 4.2 × 4.1 × 2.35 m`],
-    character: ['六名值班核心船员 + 全船 19 岗配员册', '你（橙帽奶白衫·实习水手）、阿岚（奶油帽橙衫·值班水手）、老轨（橙安全帽+工具袋·轮机长）、大副（白安全帽+金肩章·甲板部负责人）、老周（黄安全帽+橙背心·水手长）、船长（白帽金徽+金肩章·全船总指挥）。同一套 Q 版 Sculta 身体骨架，无软蒙皮；头顶始终显示名字+职位。全船配员 19 岗（另含三副/三管、二副/二管、大管、电机员 ETO、木工、舵工、焊工、大厨、大台、值班机工、实习机工等）与人物事件卡见标题页「航海档案 → 全船配员」。', `character · ${libEntries('character')} 个 Sculta OBJ（含 6 件岗位装备）· Idle/Walk/Carry 三态限位不变`],
-  }[tab];
+  }[state.galleryTab];
   $('galleryInfo').innerHTML = `<b>${info[0]}</b>${info[1]}<small>${info[2]}</small>`;
+}
+
+function resetGalleryRigWalk() {
+  const g = state.galleryRig;
+  g.mode = 'walk'; g.x = -1.1; g.dir = 1; g.targetYaw = -Math.PI / 2; g.currentYaw = -Math.PI / 2; g.pause = 0;
+  state.stage.rig.setMode('idle');
+  state.stage.rig.reset('idle');
+  state.stage.rig.root.position.set(g.x, 0, state.stage.stageBaseZ);
+  state.stage.rig.root.rotation.set(0, 0, g.currentYaw);
+  document.querySelectorAll('#characterActions button').forEach((b) => b.classList.toggle('active', b.dataset.rig === 'walk'));
+}
+
+function setGalleryTab(tab) {
+  state.galleryTab = tab;
+  document.querySelectorAll('#galleryTabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  const isChar = tab === 'character';
+  $('characterActions').classList.toggle('hidden', !isChar);
+  $('crewDeptTabs')?.classList.toggle('hidden', !isChar);
+  const viewMap = { ship: 'ship', engine: 'engine', bridge: 'bridge-photo', corridor: 'corridor', cabin: 'cabin', character: 'stage' };
+  if (isChar) {
+    state.galleryCrew = 'core';
+    $('galleryUI')?.classList.remove('roster-lineup');
+    state.stage.setView('stage', { rigMode: 'walk' });
+    state.stage.setGalleryCrew('core');
+    resetGalleryRigWalk();
+  } else {
+    $('galleryUI')?.classList.remove('roster-lineup');
+    state.stage.setView(viewMap[tab], tab === 'ship' ? { pan: SHIP_PAN.gallery } : undefined);
+  }
+  document.querySelectorAll('#crewDeptTabs button').forEach((b) => b.classList.toggle('active', b.dataset.crew === state.galleryCrew));
+  renderGalleryInfo();
+}
+
+function setGalleryCrew(filter) {
+  const f = ['core', 'deck', 'engine', 'catering'].includes(filter) ? filter : 'core';
+  state.galleryCrew = f;
+  if (state.galleryTab !== 'character') return f;
+  state.stage.setGalleryCrew(f);
+  $('galleryUI')?.classList.toggle('roster-lineup', f !== 'core');
+  $('characterActions')?.classList.toggle('hidden', f !== 'core');
+  document.querySelectorAll('#crewDeptTabs button').forEach((b) => b.classList.toggle('active', b.dataset.crew === f));
+  if (f === 'core') resetGalleryRigWalk();
+  else if (state.stage.rig) state.stage.rig.root.visible = false;
+  renderGalleryInfo();
+  return f;
+}
+
+// Entry from 航海档案 → 全船配员: jump straight to that department's 3D lineup.
+function openRosterGallery(deptId = 'deck') {
+  closeProfile?.();
+  closeSheet?.();
+  openGallery('title');
+  setGalleryTab('character');
+  setGalleryCrew(deptId);
 }
 
 function setGalleryRig(mode) {
@@ -1496,6 +1643,99 @@ function hasPointerKey(key) {
   return false;
 }
 
+// v1.14 third-person input: fixed left virtual joystick, right-hand drag look
+// pad and hold-to-sprint. Every pointer is tracked by pointerId so a thumb on
+// the stick and a finger dragging the view never steal each other's gesture.
+const JOY_RADIUS = 36;
+const JOY_DEAD = 0.14;
+const LOOK_YAW_MAX = 0.62;
+const LOOK_PITCH_MIN = -0.22;
+const LOOK_PITCH_MAX = 0.26;
+function clampLook() {
+  const l = state.look;
+  l.tYaw = clamp(l.tYaw, -LOOK_YAW_MAX, LOOK_YAW_MAX);
+  l.tPitch = clamp(l.tPitch, LOOK_PITCH_MIN, LOOK_PITCH_MAX);
+}
+function resetJoystick() {
+  const p = state.player; if (!p) return;
+  if (p.joy.id !== null) { try { $('joystick')?.releasePointerCapture?.(p.joy.id); } catch { /* best-effort */ } }
+  p.joy.x = 0; p.joy.y = 0; p.joy.mag = 0; p.joy.id = null; p.joy.active = false;
+  $('joystick')?.classList.remove('active');
+  const knob = $('btnForward');
+  if (knob) { knob.classList.remove('down'); knob.style.transform = ''; }
+}
+function endLookDrag() {
+  const l = state.look; if (!l) return;
+  if (l.id !== null) { try { $('lookPad')?.releasePointerCapture?.(l.id); } catch { /* best-effort */ } }
+  l.id = null; l.active = false;
+  $('lookPad')?.classList.remove('active');
+}
+function initJoystick() {
+  const joy = $('joystick'), knob = $('btnForward'); if (!joy || !knob) return;
+  const apply = (e) => {
+    const p = state.player; if (!p) return;
+    const r = joy.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy);
+    const k = len > JOY_RADIUS ? JOY_RADIUS / len : 1;
+    const kx = dx * k, ky = dy * k;
+    knob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+    const nx = kx / JOY_RADIUS, ny = -ky / JOY_RADIUS; // +y = forward (push up)
+    const raw = Math.min(1, Math.hypot(nx, ny));
+    if (raw < JOY_DEAD) {
+      p.joy.x = 0; p.joy.y = 0; p.joy.mag = 0;
+      knob.classList.remove('down');
+      return;
+    }
+    const mag = Math.min(1, (raw - JOY_DEAD) / (1 - JOY_DEAD));
+    const inv = 1 / raw;
+    p.joy.x = nx * inv * mag; p.joy.y = ny * inv * mag; p.joy.mag = mag;
+    knob.classList.toggle('down', p.joy.y > 0.02);
+  };
+  const down = (e) => {
+    if (state.mode !== 'play' || state.cameraMode !== 'third' || state.workOpen) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (state.player.joy.id !== null) return;
+    e.preventDefault();
+    state.player.joy.id = e.pointerId; state.player.joy.active = true;
+    joy.classList.add('active');
+    try { joy.setPointerCapture(e.pointerId); } catch { /* best-effort */ }
+    apply(e);
+  };
+  const move = (e) => { if (state.player.joy.id !== e.pointerId) return; e.preventDefault(); apply(e); };
+  const up = (e) => { if (state.player.joy.id !== e.pointerId) return; resetJoystick(); };
+  joy.addEventListener('pointerdown', down);
+  joy.addEventListener('pointermove', move);
+  joy.addEventListener('pointerup', up);
+  joy.addEventListener('pointercancel', up);
+  joy.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+function initLookPad() {
+  const pad = $('lookPad'); if (!pad) return;
+  pad.addEventListener('pointerdown', (e) => {
+    const l = state.look;
+    if (state.mode !== 'play' || state.cameraMode !== 'third' || state.workOpen || l.id !== null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    l.id = e.pointerId; l.active = true; l.lastX = e.clientX; l.lastY = e.clientY;
+    pad.classList.add('active');
+    try { pad.setPointerCapture(e.pointerId); } catch { /* best-effort */ }
+  });
+  pad.addEventListener('pointermove', (e) => {
+    const l = state.look; if (l.id !== e.pointerId) return;
+    e.preventDefault();
+    const dx = e.clientX - l.lastX, dy = e.clientY - l.lastY;
+    l.lastX = e.clientX; l.lastY = e.clientY;
+    l.tYaw -= dx * 0.0034;
+    l.tPitch -= dy * 0.0022;
+    clampLook();
+  });
+  const up = (e) => { if (state.look.id !== e.pointerId) return; endLookDrag(); };
+  pad.addEventListener('pointerup', up);
+  pad.addEventListener('pointercancel', up);
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
 function releaseAllInputs() {
   for (const [id, rec] of [...activePointers]) {
     try { if (rec.el.hasPointerCapture?.(id)) rec.el.releasePointerCapture(id); } catch { /* already released */ }
@@ -1503,11 +1743,12 @@ function releaseAllInputs() {
   }
   activePointers.clear();
   if (state.player) {
-    state.player.keys.up = false;
-    state.player.keys.down = false;
+    const k = state.player.keys;
+    k.up = false; k.down = false; k.left = false; k.right = false; k.sprint = false;
   }
-  $('btnForward')?.classList.remove('down');
-  $('btnBack')?.classList.remove('down');
+  resetJoystick();
+  endLookDrag();
+  $('btnSprint')?.classList.remove('down');
 }
 
 function bindUI() {
@@ -1518,6 +1759,13 @@ function bindUI() {
   $('btnPrepare')?.addEventListener('click', openPrepare);
   $('btnMeta')?.addEventListener('click', openProfile);
   $('btnPrepClose')?.addEventListener('click', closePrepare);
+  // v1.13: gallery roster department tabs + roster-page jump to 3D lineup.
+  $('crewDeptTabs')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-crew]'); if (b) setGalleryCrew(b.dataset.crew);
+  });
+  $('rosterList')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-roster-view]'); if (b) openRosterGallery(b.dataset.rosterView);
+  });
   $('btnPrepStart')?.addEventListener('click', startFromPrepare);
   $('btnPrepClear')?.addEventListener('click', clearPrepLoadout);
   $('prepare')?.addEventListener('click', (e) => {
@@ -1601,12 +1849,17 @@ function bindUI() {
     el.addEventListener('lostpointercapture', up);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   };
-  hold($('btnForward'), 'up');
-  hold($('btnBack'), 'down');
+  initJoystick();
+  initLookPad();
+  hold($('btnSprint'), 'sprint');
   window.addEventListener('keydown', (e) => {
     if (state.mode === 'play' && state.cameraMode === 'third' && !state.workOpen) {
-      if (e.code === 'ArrowUp' || e.code === 'KeyW') { state.player.keys.up = true; e.preventDefault(); }
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') { state.player.keys.down = true; e.preventDefault(); }
+      const k = state.player.keys;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') { k.up = true; e.preventDefault(); }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') { k.down = true; e.preventDefault(); }
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { k.left = true; e.preventDefault(); }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') { k.right = true; e.preventDefault(); }
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { k.sprint = true; e.preventDefault(); }
     }
     if (e.code === 'KeyC' && state.mode === 'play') cycleCamera();
     if (e.code === 'KeyH' && !state.workOpen) {
@@ -1629,8 +1882,12 @@ function bindUI() {
     }
   });
   window.addEventListener('keyup', (e) => {
-    if (e.code === 'ArrowUp' || e.code === 'KeyW') state.player.keys.up = false;
-    if (e.code === 'ArrowDown' || e.code === 'KeyS') state.player.keys.down = false;
+    const k = state.player?.keys; if (!k) return;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') k.up = false;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') k.down = false;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') k.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') k.right = false;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') k.sprint = false;
   });
   window.addEventListener('blur', releaseAllInputs);
   document.addEventListener('visibilitychange', () => {
@@ -1663,19 +1920,56 @@ function updatePlay(dt) {
   const p = state.player;
   const isThird = session.scene === 'bridge' && state.cameraMode === 'third';
   let moving = false;
-  if (isThird && !session.taskActive) {
-    const dir = ((p.keys.up || hasPointerKey('up')) ? 1 : 0) - ((p.keys.down || hasPointerKey('down')) ? 1 : 0);
-    if (dir !== 0) {
-      p.targetYaw = dir > 0 ? 0 : Math.PI;
-      const diff = shortestAngle(p.targetYaw - p.yaw);
-      p.yaw += diff * Math.min(1, dt * 12);
-      if (Math.abs(shortestAngle(p.targetYaw - p.yaw)) < 0.42) {
-        p.y = clamp(p.y + dir * 1.02 * dt, -0.12, 0.82);
-        moving = true;
+  let sprinting = false;
+  if (isThird) {
+    // v1.14: free walk is allowed while the work alert is pending — the player
+    // still has to enter the workstation and finish the hands-on gesture.
+    const k = p.keys;
+    // Analog stick magnitude + digital keyboard axes (keyboard wins if held).
+    let ix = p.joy.x, iy = p.joy.y;
+    const kx = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+    const ky = (k.up ? 1 : 0) - (k.down ? 1 : 0);
+    if (kx || ky) { const kl = Math.hypot(kx, ky); ix = kx / kl; iy = ky / kl; }
+    let mag = Math.min(1, Math.hypot(ix, iy));
+    if (mag < 0.02) { ix = 0; iy = 0; mag = 0; }
+    sprinting = !!(k.sprint || hasPointerKey('sprint')) && mag > 0.05;
+    const maxSpeed = sprinting ? 1.72 : 1.08;
+    const targetSpeed = maxSpeed * mag;
+    const tvx = mag > 0 ? (ix / mag) * targetSpeed : 0;
+    const tvy = mag > 0 ? (iy / mag) * targetSpeed : 0;
+    // Velocity smoothing: responsive start, short glide on release.
+    const a = 1 - Math.exp(-dt * (mag > 0 ? 9.5 : 12.5));
+    p.vx += (tvx - p.vx) * a;
+    p.vy += (tvy - p.vy) * a;
+    if (mag === 0 && Math.hypot(p.vx, p.vy) < 0.025) { p.vx = 0; p.vy = 0; }
+    const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
+    if (nx < -0.55 || nx > 0.55) p.vx = 0;
+    if (ny < -0.12 || ny > 0.82) p.vy = 0;
+    p.x = clamp(nx, -0.55, 0.55);
+    p.y = clamp(ny, -0.12, 0.82);
+    p.speed = Math.hypot(p.vx, p.vy);
+    if (mag > 0.05) p.targetYaw = Math.atan2(-ix, iy);
+    const diff = shortestAngle(p.targetYaw - p.yaw);
+    p.yaw += diff * Math.min(1, dt * 14);
+    moving = p.speed > 0.12;
+    if (moving) {
+      p.bobPhase += p.speed * dt * 5.2;
+      p.stepDist += p.speed * dt;
+      const stride = sprinting ? 0.82 : 0.62;
+      if (p.stepDist >= stride) {
+        p.stepDist -= stride;
+        p.stepAlt = -p.stepAlt;
+        state.audio?.sfx('step', { pitch: sprinting ? 6 : 0 });
+        try { navigator.vibrate?.(sprinting ? 10 : 5); } catch { /* optional haptics */ }
       }
+    } else {
+      p.stepDist = Math.min(p.stepDist, 0.4);
     }
-  } else if (!isThird) {
-    p.keys.up = false; p.keys.down = false;
+    state.stage.setLookOffset(state.look.tYaw, state.look.tPitch);
+  } else {
+    const k = p.keys;
+    k.up = false; k.down = false; k.left = false; k.right = false; k.sprint = false;
+    p.vx = 0; p.vy = 0; p.speed = 0;
   }
   if (session.beatIndex !== state.lastBeat) {
     state.lastBeat = session.beatIndex;
@@ -1694,8 +1988,11 @@ function updatePlay(dt) {
     pointerMoving: moving,
     alert: session.hidden.alert,
     stageRigMode: undefined,
+    camBob: isThird ? Math.min(1.5, p.speed / 1.08) : 0,
+    camPhase: p.bobPhase,
+    sprinting,
   };
-  if (isThird) state.stage.setCharacterY(p.y, p.yaw);
+  if (isThird) state.stage.setCharacterY(p.y, p.yaw, p.x);
   // Dial targets follow live state values instead of decorative random noise.
   state.stage.setDialTargets([
     -0.72 + (session.stats.seasick / 100) * 0.5,
@@ -1708,6 +2005,14 @@ function updatePlay(dt) {
 function updateGallery(dt) {
   const g = state.galleryRig;
   if (state.galleryTab === 'character') {
+    // v1.13 department roster lineup: static 3D posts with micro-motions; the
+    // walking intern rig is hidden so it never overlaps the lineup.
+    if (state.galleryCrew !== 'core') {
+      state.stage.rig.root.visible = false;
+      state._liveParams = { stageRigMode: 'idle' };
+      state.stage.setDialTargets([0.18 + Math.sin(performance.now() / 1200) * 0.15, 0.32, -0.22, -0.35]);
+      return;
+    }
     let displayedMode = g.mode;
     if (g.mode === 'idle') {
       displayedMode = 'idle';
@@ -1767,6 +2072,7 @@ function frame(nowMs) {
     // Three frame behind it instead of burning GPU on an invisible render.
     if (state.stage && !state.workOpen) state.stage.update(dt, now, params);
     updateCrewLabels();
+    updateGalleryCrewLabels();
     updateWorkCrewLabels();
   } catch (err) {
     console.error(err);
@@ -1778,7 +2084,7 @@ function frame(nowMs) {
 
 // Expose a small deterministic surface for browser smoke tests and the team.
 window.__poachuan = {
-  state, startRun, resumeRun, openTitle, openGallery, setGalleryTab, setGalleryRig, skipBeat,
+  state, startRun, resumeRun, openTitle, openGallery, setGalleryTab, setGalleryCrew, openRosterGallery, setGalleryRig, skipBeat,
   cycleCamera, drawLogCard, releaseAllInputs, enterLandscapeFullscreen,
   openWorkstation, closeWorkstationToBridge, finishTask, openSheet, closeSheet,
   openHowto, closeHowto, openModes, closeModes, saveCheckpoint, clearSave, readSave,

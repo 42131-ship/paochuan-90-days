@@ -591,6 +591,46 @@ const v12Roster = await import('../src/roster.js');
   assert.equal(rest12.event.who, pr12.event.who);
 }
 
+// ---------------------------------------------------------------------------
+// v1.13: 13 non-core roster posts get 3D crew identities + cast layer while
+// the six ROLES keys, five CREW_ROLE_IDS and 40-entry CREW_SCHEDULE stay put.
+// ---------------------------------------------------------------------------
+const v13Crew = await import('../src/crew.js');
+{
+  const { ROSTER } = v12Roster;
+  const { ROLE_TAGS, CREW_ROLE_IDS, ROSTER_CREW_IDS, ROSTER_CAST_IDS, ROSTER_CREW_NAMES, ROSTER_CREW_TAGS, crewIdentity } = v13Crew;
+  assert.equal(ROSTER_CREW_IDS.length, 13);
+  assert.deepEqual([...ROSTER_CREW_IDS].sort(), ROSTER.filter((r) => !r.roleId).map((r) => r.id).sort());
+  for (const id of ['secondMate', 'thirdMate', 'carpenter', 'qm', 'welder', 'secondEngineer', 'thirdEngineer', 'fourthEngineer', 'eto', 'oiler', 'cadetEngine', 'cook', 'steward']) {
+    assert.ok(ROSTER_CREW_IDS.includes(id), `v1.13 roster cast includes ${id}`);
+  }
+  assert.equal(ROSTER_CAST_IDS.length, 14);
+  assert.ok(ROSTER_CAST_IDS.includes('cadetDeck'));
+  for (const id of ROSTER_CREW_IDS) {
+    assert.ok(ROSTER_CREW_NAMES[id] && ROSTER_CREW_TAGS[id], `${id} has 3D name/tag`);
+    const idn = crewIdentity(id);
+    assert.ok(idn && idn.core === false && idn.name === ROSTER_CREW_NAMES[id] && idn.tag === ROSTER_CREW_TAGS[id] && /^#/.test(idn.color), `${id} identity resolves`);
+  }
+  assert.equal(new Set(ROSTER_CREW_IDS.map((id) => ROSTER_CREW_TAGS[id])).size, 13, '13 posts have distinct duty tags');
+  // Six core identities are unchanged; cadetDeck mirrors the intern for deck lineup.
+  for (const id of ['intern', ...CREW_ROLE_IDS]) {
+    const idn = crewIdentity(id);
+    assert.ok(idn && idn.core === true && idn.name === (id === 'intern' ? '你' : ROLES[id].name) && idn.tag === ROLE_TAGS[id]);
+  }
+  const deckMirror = crewIdentity('cadetDeck');
+  assert.ok(deckMirror && deckMirror.core === false && deckMirror.name === '实习水手');
+  assert.equal(crewIdentity('not-a-post'), null);
+  // Red lines: ROLES keys / CREW_ROLE_IDS / CREW_SCHEDULE / roster stats unchanged.
+  assert.deepEqual(Object.keys(ROLES).sort(), ['bosun', 'captain', 'chiefEngineer', 'chiefMate', 'intern', 'ratedSeafarer']);
+  assert.deepEqual([...CREW_ROLE_IDS], ['captain', 'chiefEngineer', 'chiefMate', 'bosun', 'ratedSeafarer']);
+  assert.equal(Object.keys(CREW_SCHEDULE).length, 8);
+  for (const beatId of Object.keys(CREW_SCHEDULE)) {
+    assert.deepEqual(Object.keys(CREW_SCHEDULE[beatId]).sort(), ['bosun', 'captain', 'chiefEngineer', 'chiefMate', 'ratedSeafarer']);
+    assert.equal(CREW_SCHEDULE[beatId].secondMate, undefined, 'roster cast never enters CREW_SCHEDULE');
+  }
+  assert.deepEqual(v12Roster.rosterStats(), { total: 19, byDept: { deck: 10, engine: 7, catering: 2 }, optional: 4, named: 6, cards: 67 });
+}
+
 console.log('game tests passed:', {
   beats: BEATS.length, tasks: Object.keys(TASKS).length,
   gestureEngines: 5,

@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { createModel } from './assets.js';
 import { CharacterRig } from './character.js';
-import { CrewActor, crewMaterials, CREW_ROLE_IDS, ROLE_TAGS } from './crew.js';
+import { CrewActor, crewMaterials, CREW_ROLE_IDS, ROLE_TAGS, ROSTER_CAST_IDS, crewIdentity } from './crew.js';
 import { ROLES, CREW_SCHEDULE } from './game.js';
 import { SkyDome, Ocean, Rain, moodColors } from './environment.js';
 import { RIG } from './rigMath.js';
@@ -9,6 +9,18 @@ import { RIG } from './rigMath.js';
 // World coordinates are Y-up. Sculta assets keep their native Z-up frames
 // under `worldRoot`, which is rotated -90° about X.
 const toWorld = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+// 无 GPU 的软件光栅（SwiftShader / llvmpipe）跳过逐像素 IBL，避免拖垮帧率。
+function detectSoftRenderer(renderer) {
+  try {
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    return /swiftshader|llvmpipe|software|basic render/i.test(String(name || ''));
+  } catch (e) {
+    return false;
+  }
+}
 
 // On-site crew placement in Sculta local coordinates (X right, Y depth, Z up).
 // Names + roles are projected to DOM tags by main.js: name first, then role.
@@ -39,6 +51,55 @@ const CREW_GALLERY = [
   { role: 'bosun', x: 1.73, y: 1.75, z: 0.85, yaw: Math.PI - 0.06, scale: 0.80 },
   { role: 'ratedSeafarer', x: 3.05, y: 1.55, z: 0.85, yaw: Math.PI - 0.12, scale: 0.80 },
 ];
+
+// v1.13 roster lineup stations: a shallow group-photo arc so every actor has
+// a unique screen X (no front-row occlusion), computed from the role order.
+// Core watch positions above are untouched; these only apply while the
+// gallery filter is a department.
+const ROSTER_LINEUP = Object.freeze({
+  deck: {
+    roles: ['carpenter', 'qm', 'thirdMate', 'secondMate', 'bosun', 'chiefMate', 'captain', 'ratedSeafarer', 'cadetDeck', 'welder'],
+    half: 4.6, frontY: 1.22, liftY: 1.35, scale: 0.72,
+  },
+  engine: {
+    roles: ['cadetEngine', 'oiler', 'fourthEngineer', 'thirdEngineer', 'secondEngineer', 'chiefEngineer', 'eto'],
+    half: 3.6, frontY: 1.25, liftY: 1.2, scale: 0.78,
+  },
+  catering: {
+    roles: ['cook', 'steward'],
+    half: 2.1, frontY: 1.62, liftY: 0.3, scale: 0.92,
+  },
+});
+// Centered group-photo camera per lineup size (Sculta local cam/look).
+const ROSTER_CAMERA = Object.freeze({
+  deck: { cam: [0, -5.1, 2.15], look: [0, 1.5, 1.72], fov: 44 },
+  engine: { cam: [0, -4.7, 2.1], look: [0, 1.5, 1.66], fov: 43 },
+  catering: { cam: [0, -4.3, 2.1], look: [0, 1.62, 1.8], fov: 42 },
+});
+const ROSTER_MICRO = Object.freeze({
+  // Core watch crew also get a look/scan in the roster lineup (play-beat
+  // slots keep their own CREW_SLOTS micro configs).
+  captain: { kind: 'nod', yaw: -0.10, pitch: 0.02, period: 6.0 },
+  chiefMate: { kind: 'scan', yaw: 0.20, pitch: 0.02, period: 5.6 },
+  bosun: { kind: 'scan', yaw: 0.24, period: 4.8 },
+  ratedSeafarer: { kind: 'look', yaw: 0.18, pitch: 0.02, period: 4.2 },
+  chiefEngineer: { kind: 'look', yaw: 0.20, pitch: 0.03, period: 5.0 },
+  secondMate: { kind: 'look', yaw: -0.20, pitch: 0.03, period: 5.2 },
+  thirdMate: { kind: 'scan', yaw: 0.22, pitch: 0.02, period: 4.8 },
+  carpenter: { kind: 'nod', yaw: 0.14, pitch: 0.03, period: 5.6 },
+  qm: { kind: 'look', yaw: 0.20, pitch: 0.02, period: 4.4 },
+  welder: { kind: 'attend', yaw: -0.16, pitch: 0.04, period: 5.0 },
+  secondEngineer: { kind: 'scan', yaw: 0.20, pitch: 0.02, period: 5.8 },
+  thirdEngineer: { kind: 'look', yaw: -0.18, pitch: 0.03, period: 4.6 },
+  fourthEngineer: { kind: 'nod', yaw: 0.12, pitch: 0.03, period: 5.2 },
+  eto: { kind: 'look', yaw: 0.22, pitch: 0.04, period: 4.0 },
+  oiler: { kind: 'scan', yaw: 0.24, pitch: 0.02, period: 5.4 },
+  cadetEngine: { kind: 'attend', yaw: 0.16, pitch: 0.03, period: 4.8 },
+  cook: { kind: 'nod', yaw: 0.12, pitch: 0.02, period: 5.6 },
+  steward: { kind: 'scan', yaw: 0.20, pitch: 0.02, period: 4.6 },
+  cadetDeck: { kind: 'look', yaw: -0.16, pitch: 0.02, period: 4.4 },
+});
+const ROSTER_SCALE = Object.freeze({ deck: 0.72, engine: 0.76, catering: 0.84 });
 
 const VIEWS = {
   title: {
@@ -109,14 +170,24 @@ export class Stage {
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    // v1.15 动森式暖绘本：Neutral 色调映射保留粉彩饱和度，不再把高光压灰。
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setClearColor(0x0c2a36, 1);
+    this.renderer.setClearColor(0x2f7f96, 1);
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x123843, 0.0035);
+    this.scene.fog = new THREE.FogExp2(0xcdeeea, 0.003);
+    // 程序化天空-地面渐变环境贴图（核心 Three 的 PMREM 即可），给所有标准材质
+    // 一层柔和的「软渐变」天光反射，暗部不再发死。软件光栅（SwiftShader /
+    // llvmpipe，无 GPU 的兜底渲染）逐像素采样 IBL 太慢，会拖垮帧率，自动跳过并
+    // 由半球光/补光承担同等明暗；真机 GPU 不受影响。
+    this.softGL = detectSoftRenderer(this.renderer);
+    if (!this.softGL) {
+      this.scene.environment = this._buildEnvMap();
+      this.scene.environmentIntensity = 0.58;
+    }
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.045, 1300);
     this.scene.add(this.camera);
 
@@ -132,18 +203,18 @@ export class Stage {
     this.rain.visible = false;
     this.scene.add(this.rain);
 
-    this.hemi = new THREE.HemisphereLight(0xbfefff, 0x2a5052, 1.5);
+    this.hemi = new THREE.HemisphereLight(0xd6f4ff, 0x8a7f66, 2.0);
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffe2b8, 2.6);
+    this.sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(this.mobileTier ? 1024 : 2048, this.mobileTier ? 1024 : 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.015;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
-    this.fill = new THREE.DirectionalLight(0x8bd5df, 0.75);
+    this.fill = new THREE.DirectionalLight(0xa6e6ee, 1.0);
     this.scene.add(this.fill);
-    this.roomLamp = new THREE.PointLight(0xffd69b, 16, 10, 2);
+    this.roomLamp = new THREE.PointLight(0xffdfae, 16, 10, 2);
     this.roomLamp.visible = false;
     this.scene.add(this.roomLamp);
 
@@ -206,8 +277,25 @@ export class Stage {
       this.worldRoot.add(actor.root);
       this.npcs.set(roleId, actor);
     }
+    // v1.13: roster cast (13 extra posts + cadetDeck mirror) lives in its own
+    // layer so `npcs` keeps the five core watch actors for play-beat checks.
+    this.rosterNpcs = new Map();
+    for (const roleId of ROSTER_CAST_IDS) {
+      const actor = new CrewActor(lib, materials, roleId);
+      actor.root.visible = false;
+      this.worldRoot.add(actor.root);
+      this.rosterNpcs.set(roleId, actor);
+    }
+    this.galleryCrew = 'core';
     this.rigMode = 'idle';
     this.charY = -0.25;
+    // v1.14 third-person feel: lateral strafe offset + clamped camera orbit
+    // (right-thumb drag) and walking head-bob consumed in updateCamera.
+    this.charX = 0;
+    this.lookYaw = 0;
+    this.lookPitch = 0;
+    this.lookTargetYaw = 0;
+    this.lookTargetPitch = 0;
 
     this.view = 'title';
     this.viewOpts = {};
@@ -217,6 +305,35 @@ export class Stage {
     this.stageBaseZ = 0.85;
     this.tmpLook = new THREE.Vector3();
     this.setView('title');
+  }
+
+  // v1.15: tiny procedural equirect (sky -> warm horizon -> sea-sage bounce)
+  // turned into a PMREM env map for soft, hue-shifted fills on every PBR part.
+  _buildEnvMap() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 32;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    const grad = g.createLinearGradient(0, 0, 0, 32);
+    grad.addColorStop(0, '#bff0ff');
+    grad.addColorStop(0.42, '#e8f7f4');
+    grad.addColorStop(0.52, '#fff0d2');
+    grad.addColorStop(0.62, '#ffd9a8');
+    grad.addColorStop(1, '#7fb2b0');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 32);
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const rt = pmrem.fromEquirectangular(tex);
+      pmrem.dispose();
+      tex.dispose();
+      return rt.texture;
+    } catch (e) {
+      return null;
+    }
   }
 
   mount(groupName, id, opts = {}) {
@@ -253,12 +370,18 @@ export class Stage {
     this.rain.visible = !!v.rain;
     const mc = moodColors(v.mood);
     this.scene.fog.color.set(mc.fog);
-    this.scene.fog.density = v.mood === 'storm' ? 0.0032 : 0.0015;
+    this.scene.fog.density = v.mood === 'storm' ? 0.0028 : 0.0012;
+    if (!this.softGL) this.scene.environmentIntensity = v.mood === 'storm' ? 0.52 : 0.62;
     this.roomLamp.visible = false;
     this.rig.root.visible = false;
     this._followInit = false;
     this._lookSmooth = undefined;
     this.rigMode = 'idle';
+    this.charX = 0;
+    this.lookYaw = 0;
+    this.lookPitch = 0;
+    this.lookTargetYaw = 0;
+    this.lookTargetPitch = 0;
     this.bridge.rotation.y = 0;
     this.bridge.position.set(0, 0, 0);
     this.camera.fov = v.fov;
@@ -328,8 +451,9 @@ export class Stage {
 
   _layoutCrew(viewName) {
     for (const actor of this.npcs.values()) actor.setVisible(false);
-    const place = (role, slot) => {
-      const actor = this.npcs.get(role); if (!actor) return;
+    for (const actor of this.rosterNpcs.values()) actor.setVisible(false);
+    const place = (role, slot, actorOverride) => {
+      const actor = actorOverride || this.npcs.get(role); if (!actor) return;
       actor.root.position.set(slot.x, slot.y, slot.z);
       actor.root.rotation.set(0, 0, slot.yaw);
       actor.root.scale.setScalar(slot.scale);
@@ -342,7 +466,27 @@ export class Stage {
       actor.playEnter();
     };
     if (viewName === 'stage') {
-      for (const slot of CREW_GALLERY) place(slot.role, slot);
+      if (this.galleryCrew === 'core' || !ROSTER_LINEUP[this.galleryCrew]) {
+        for (const slot of CREW_GALLERY) place(slot.role, slot);
+        return;
+      }
+      const cfg = ROSTER_LINEUP[this.galleryCrew];
+      const n = cfg.roles.length;
+      const step = n > 1 ? (cfg.half * 2) / (n - 1) : 0;
+      cfg.roles.forEach((role, i) => {
+        const actor = this.npcs.get(role) || this.rosterNpcs.get(role); if (!actor) return;
+        const x = -cfg.half + i * step;
+        const y = cfg.frontY + cfg.liftY * Math.pow(x / cfg.half, 2);
+        const yaw = Math.PI + Math.max(-0.20, Math.min(0.20, -x * 0.05));
+        place(role, { x, y, z: 0.85, yaw, scale: cfg.scale, micro: ROSTER_MICRO[role] || null }, actor);
+      });
+      const rc = ROSTER_CAMERA[this.galleryCrew];
+      if (rc) {
+        this.camera.fov = rc.fov;
+        this.camera.position.copy(toWorld(...rc.cam));
+        this.camera.lookAt(this.tmpLook.copy(toWorld(...rc.look)));
+        this.camera.updateProjectionMatrix();
+      }
       return;
     }
     const zone = viewName.startsWith('bridge') ? 'bridge' : viewName;
@@ -374,24 +518,38 @@ export class Stage {
     if (this.view) this._layoutCrew(this.view);
   }
 
+  // v1.13: gallery character-tab roster filter: 'core' (default watch lineup)
+  // or a department id ('deck' / 'engine' / 'catering') from ROSTER_LINEUP.
+  setGalleryCrew(filter) {
+    this.galleryCrew = ['core', 'deck', 'engine', 'catering'].includes(filter) ? filter : 'core';
+    if (this.view === 'stage') {
+      if (this.galleryCrew === 'core') this.setView('stage', { rigMode: 'walk' });
+      else this._layoutCrew('stage');
+    }
+    return this.galleryCrew;
+  }
+
   // Project visible crew head anchors + player third-person anchor to normalized
   // screen coordinates. main.js turns these into "名字 + 职位" DOM tags. Future
   // multiplayer avatars can append {roleId, displayName, anchor} to this list.
   getCrewLabelData() {
     const out = [];
     const push = (roleId, anchor, displayName, fade = 1) => {
+      const idn = crewIdentity(roleId); if (!idn) return;
       const world = new THREE.Vector3();
       anchor.getWorldPosition(world);
       const ndc = world.clone().project(this.camera);
-      const role = ROLES[roleId];
       out.push({
-        roleId, name: displayName || role.name, tag: ROLE_TAGS[roleId] || role.short,
+        roleId, name: displayName || idn.name, tag: idn.tag,
         nx: ndc.x * 0.5 + 0.5, ny: -ndc.y * 0.5 + 0.5,
         visible: ndc.z > -1 && ndc.z < 1 && Math.abs(ndc.x) < 1.12 && Math.abs(ndc.y) < 1.16,
         fade,
       });
     };
     for (const actor of this.npcs.values()) {
+      if (actor.root.visible) push(actor.roleId, actor.labelAnchor, undefined, actor.micro?.fade ?? 1);
+    }
+    for (const actor of this.rosterNpcs.values()) {
       if (actor.root.visible) push(actor.roleId, actor.labelAnchor, undefined, actor.micro?.fade ?? 1);
     }
     if (this.rig.root.visible && (this.view === 'bridge-third' || this.view === 'stage')) {
@@ -401,16 +559,16 @@ export class Stage {
   }
 
   configureOutsideLight(mood) {
-    this.hemi.color.set(0xc8f4ff);
-    this.hemi.groundColor.set(mood === 'warm' ? 0x3b766c : 0x25516b);
-    this.hemi.intensity = 1.55;
-    this.sun.color.set(mood === 'warm' ? 0xffd9a6 : 0xffefc8);
-    this.sun.intensity = 2.9;
-    this._baseSunIntensity = 2.9;
+    this.hemi.color.set(0xd8f4ff);
+    this.hemi.groundColor.set(mood === 'warm' ? 0xffd9a8 : 0xffe0b8);
+    this.hemi.intensity = 2.1;
+    this.sun.color.set(mood === 'warm' ? 0xffd9a8 : 0xfff1d6);
+    this.sun.intensity = 2.7;
+    this._baseSunIntensity = 2.7;
     this.sun.position.set(120, 170, 90);
     this.sun.target.position.set(0, 12, 0);
-    this.fill.color.set(0x7edce5);
-    this.fill.intensity = 0.65;
+    this.fill.color.set(0xa6e6ee);
+    this.fill.intensity = 1.0;
     this.fill.position.set(-100, 50, -120);
     this.fill.target.position.set(0, 10, 0);
     this.sun.shadow.camera.left = -135;
@@ -424,18 +582,19 @@ export class Stage {
   }
 
   configureInteriorLight(name, v) {
-    this.hemi.color.set(0x9bcbd8);
-    this.hemi.groundColor.set(0x1f3438);
-    this.hemi.intensity = 0.95;
-    this.sun.color.set(0xa8dbe6);
-    this.sun.intensity = 2.15;
-    this._baseSunIntensity = 2.15;
+    // v1.15 暖绘本室内：暖奶油主光 + 薄荷冷补光 + 抬亮的薰衣草/暖沙半球光。
+    this.hemi.color.set(0xcfdcff);
+    this.hemi.groundColor.set(0x9a8672);
+    this.hemi.intensity = 1.7;
+    this.sun.color.set(0xfff0d2);
+    this.sun.intensity = 2.35;
+    this._baseSunIntensity = 2.35;
     // Interior key light sits just inside the front window, below the ceiling,
     // so the room roof never blocks the shadow-casting directional light.
     this.sun.position.set(4.5, 2.55, -2.65);
     this.sun.target.position.set(0, 0.65, 1.35);
-    this.fill.color.set(0xffc98b);
-    this.fill.intensity = 1.1;
+    this.fill.color.set(0x9fe0d8);
+    this.fill.intensity = 1.35;
     this.fill.position.set(-3.4, 2.25, 0.8);
     this.fill.target.position.set(0, 0.9, -1.0);
     this.sun.shadow.camera.left = -7.5;
@@ -450,23 +609,23 @@ export class Stage {
     // most of the work so a character standing near the ceiling light never
     // blows out or changes colour as they walk beneath it.
     const l = v.interiorLamp || (name === 'corridor' ? [0, 0.3, 2.2, 5] : [0, 0.25, 2.3, 5]);
-    this.roomLamp.color.set(0xffd08a);
-    this.roomLamp.intensity = l[3];
+    this.roomLamp.color.set(0xffd9a0);
+    this.roomLamp.intensity = l[3] * 1.4;
     this.roomLamp.distance = 11;
     this.roomLamp.position.copy(toWorld(l[0], l[1], l[2]));
   }
 
   configureGalleryLight() {
-    this.hemi.color.set(0xd9f5ff);
-    this.hemi.groundColor.set(0x486a6c);
-    this.hemi.intensity = 1.8;
-    this.sun.color.set(0xffe1b0);
-    this.sun.intensity = 2.6;
-    this._baseSunIntensity = 2.6;
+    this.hemi.color.set(0xe6f7ff);
+    this.hemi.groundColor.set(0xf0cfa4);
+    this.hemi.intensity = 2.15;
+    this.sun.color.set(0xfff0cf);
+    this.sun.intensity = 2.55;
+    this._baseSunIntensity = 2.55;
     this.sun.position.set(32, 48, 35);
     this.sun.target.position.set(0, 1.5, 0);
-    this.fill.color.set(0x9fdde8);
-    this.fill.intensity = 1.15;
+    this.fill.color.set(0xa9e8ee);
+    this.fill.intensity = 1.25;
     this.fill.position.set(-26, 24, -28);
     this.fill.target.position.set(0, 1.5, 0);
     this.sun.shadow.camera.left = -20;
@@ -477,23 +636,23 @@ export class Stage {
     this.sun.shadow.camera.far = 110;
     this.sun.shadow.camera.updateProjectionMatrix();
     this.roomLamp.visible = true;
-    this.roomLamp.color.set(0xffe0b3);
+    this.roomLamp.color.set(0xffe6bb);
     this.roomLamp.intensity = 48;
     this.roomLamp.distance = 30;
     this.roomLamp.position.set(3, 7, 5);
   }
 
   configureStageLight() {
-    this.hemi.color.set(0xd6f7ff);
-    this.hemi.groundColor.set(0x438c82);
-    this.hemi.intensity = 1.6;
-    this.sun.color.set(0xffe2b3);
-    this.sun.intensity = 2.6;
-    this._baseSunIntensity = 2.6;
+    this.hemi.color.set(0xe4f8ff);
+    this.hemi.groundColor.set(0x9bd8c2);
+    this.hemi.intensity = 2.05;
+    this.sun.color.set(0xfff0cc);
+    this.sun.intensity = 2.55;
+    this._baseSunIntensity = 2.55;
     this.sun.position.set(8, 12, 8);
     this.sun.target.position.set(0, 1.0, 0);
-    this.fill.color.set(0x9be1e8);
-    this.fill.intensity = 0.85;
+    this.fill.color.set(0xa8e9e0);
+    this.fill.intensity = 1.15;
     this.fill.position.set(-6, 5, -8);
     this.fill.target.position.set(0, 1.0, 0);
     this.sun.shadow.camera.left = -6;
@@ -504,16 +663,24 @@ export class Stage {
     this.sun.shadow.camera.far = 35;
     this.sun.shadow.camera.updateProjectionMatrix();
     this.roomLamp.visible = true;
-    this.roomLamp.color.set(0xffe7c0);
+    this.roomLamp.color.set(0xffe8c4);
     this.roomLamp.intensity = 16;
     this.roomLamp.distance = 14;
     this.roomLamp.position.set(2, 4, 3);
   }
 
-  setCharacterY(y, yaw = 0) {
+  setCharacterY(y, yaw = 0, x = 0) {
     this.charY = y;
-    this.rig.root.position.set(0, y, 0);
+    this.charX = x || 0;
+    this.rig.root.position.set(this.charX, y, 0);
     this.rig.root.rotation.set(0, 0, yaw);
+  }
+
+  // v1.14 right-thumb camera orbit offset (radians). Values are clamped by the
+  // caller; Stage smooths to the target every frame in updateCamera.
+  setLookOffset(yaw = 0, pitch = 0) {
+    this.lookTargetYaw = Math.max(-0.62, Math.min(0.62, yaw || 0));
+    this.lookTargetPitch = Math.max(-0.22, Math.min(0.26, pitch || 0));
   }
 
   setDialTargets(targets) {
@@ -577,6 +744,9 @@ export class Stage {
     for (const actor of this.npcs.values()) {
       if (actor.root.visible) actor.update(dt, 'idle');
     }
+    for (const actor of this.rosterNpcs.values()) {
+      if (actor.root.visible) actor.update(dt, 'idle');
+    }
 
     // Dials.
     for (let i = 0; i < 4; i++) {
@@ -598,15 +768,45 @@ export class Stage {
     const v = this.viewDef;
     if (v.follow) {
       const y = this.charY;
+      const cx = this.charX || 0;
       const fc = v.followCam || [0.95, -2.45, 2.14];
       const fl = v.followLook || [0.12, 0.35, 0.98];
-      const targetCam = toWorld(fc[0], y + fc[1], fc[2]);
-      const targetLook = toWorld(fl[0], y + fl[1], fl[2]);
-      // Smooth only the follow translation; keep the camera inside the bridge.
+      const sdt = Math.min(dt, 0.05);
+      // Smooth camera orbit toward the look target (right-thumb drag).
+      const lookK = 1 - Math.exp(-sdt * 11);
+      this.lookYaw += (this.lookTargetYaw - this.lookYaw) * lookK;
+      this.lookPitch += (this.lookTargetPitch - this.lookPitch) * lookK;
+      const baseLook = toWorld(fl[0] + cx, y + fl[1], fl[2]);
+      const baseCam = toWorld(fc[0] + cx, y + fc[1], fc[2]);
+      const off = baseCam.clone().sub(baseLook);
+      // Orbit horizontally around world Y, then tilt vertically while keeping
+      // the same orbit radius so the player stays framed.
+      const cy = Math.cos(this.lookYaw), sy = Math.sin(this.lookYaw);
+      const ox = off.x * cy + off.z * sy;
+      const oz = -off.x * sy + off.z * cy;
+      const horiz = Math.hypot(ox, oz);
+      const len = Math.hypot(horiz, off.y);
+      const baseAng = Math.atan2(off.y, horiz);
+      const ang = Math.max(0.08, Math.min(0.85, baseAng - this.lookPitch));
+      const hh = Math.cos(ang) * len;
+      const scale = horiz > 1e-5 ? hh / horiz : 1;
+      const targetLook = baseLook;
+      const targetCam = new THREE.Vector3(targetLook.x + ox * scale, targetLook.y + Math.sin(ang) * len, targetLook.z + oz * scale);
+      // Walking head-bob (phase driven by the controller; subtle so it never
+      // fights the storm roll or the fixed HUD).
+      const bob = params.camBob || 0, ph = params.camPhase || 0;
+      if (bob > 0.001) {
+        targetCam.y += Math.sin(ph * 2) * 0.016 * bob;
+        targetCam.x += Math.sin(ph) * 0.011 * bob;
+      }
+      // Keep the follow camera inside the bridge shell.
+      targetCam.x = Math.max(-2.6, Math.min(2.6, targetCam.x));
+      targetCam.y = Math.max(1.25, Math.min(2.75, targetCam.y));
+      targetCam.z = Math.max(0.35, Math.min(3.4, targetCam.z));
       if (!this._followInit) { this._followInit = true; this.camera.position.copy(targetCam); }
-      this.camera.position.lerp(targetCam, 1 - Math.exp(-Math.min(dt, 0.05) * 7));
+      this.camera.position.lerp(targetCam, 1 - Math.exp(-sdt * 7));
       this._lookSmooth = this._lookSmooth || targetLook.clone();
-      this._lookSmooth.lerp(targetLook, 1 - Math.exp(-Math.min(dt, 0.05) * 8));
+      this._lookSmooth.lerp(targetLook, 1 - Math.exp(-sdt * 8));
       this.camera.lookAt(this._lookSmooth);
       return;
     }

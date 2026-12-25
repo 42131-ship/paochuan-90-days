@@ -3,27 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#0b2f3e">
+  <meta name="theme-color" content="#24505f">
   <meta name="screen-orientation" content="landscape">
   <meta name="x5-orientation" content="landscape">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>跑船90天 · 风暴值班 P0 试玩</title>
+  <title>我的跑船躺平人生 · 风暴值班 P0 试玩</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f28b3c'/%3E%3Cpath d='M10 36h44l-8 14H20z' fill='%23173b4b'/%3E%3Crect x='27' y='17' width='14' height='15' rx='3' fill='%23fff1d2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div id="app">
-    <canvas id="scene" aria-label="跑船90天 3D 场景"></canvas>
+    <canvas id="scene" aria-label="我的跑船躺平人生 3D 场景"></canvas>
     <div id="ui">
       <!-- Initial asset loading -->
       <section id="loading" class="loading-screen">
         <div class="loading-card">
           <div class="loading-mark">⚓</div>
-          <h1>跑船90天</h1>
+          <h1>我的跑船躺平人生</h1>
           <p id="loadingText">正在装载 Sculta 船坞…</p>
           <div class="loading-bar"><i id="loadingBar"></i></div>
-          <small>全部 3D 模型由 Sculta Rattle 建模 · Three.js 呈现</small>
+          <div id="loadingNote" class="loading-note">
+            <b id="loadingNoteTag">航海手记 · 01 / 06</b>
+            <span id="loadingNoteText">甲板作业先看受力路线，再动手收紧；松动的货箱在横摇里会越跳越大。</span>
+          </div>
+          <small>全部 3D 模型由 Sculta Rattle 建模 · Three.js 呈现 · 虚构航次</small>
         </div>
       </section>
 
@@ -31,7 +35,7 @@
       <section id="titleScreen" class="screen title-screen hidden">
         <div class="title-top">
           <div class="eyebrow"><span class="eyebrow-dot"></span> P0 垂直切片 · 风暴夜值班</div>
-          <h1 class="game-logo"><span>跑船</span><em>90</em><span>天</span></h1>
+          <h1 class="game-logo game-logo-long"><span>我的跑船</span><em>躺平</em><span>人生</span></h1>
           <p class="logo-sub">风暴值班 · 海员模拟器</p>
           <p class="title-tagline">一条船，一个航次，一阵专挑你值班时来的风暴。</p>
         </div>
@@ -53,13 +57,15 @@
           </div>
           <div class="title-meta">
             <span>手机横屏 H5 · 可离线部署 · <button id="btnHowto" class="link-btn" type="button">怎么玩</button></span>
-            <span>P0 v1.12</span>
+            <span>P0 v1.15 · 虚构航次 · 请勿模仿危险操作</span>
           </div>
         </div>
       </section>
 
       <!-- Gameplay HUD -->
       <section id="hud" class="screen hidden">
+        <!-- v1.14: third-person look pad (drag anywhere off-HUD to orbit the camera) -->
+        <div id="lookPad" class="look-pad hidden" aria-hidden="true"></div>
         <div class="hud-chrome">
           <header class="hud-top">
             <div class="voyage-chip"><span class="live-dot"></span><span id="hudTime">04:00–08:00 班</span></div>
@@ -126,10 +132,19 @@
 
         <div id="outcomeToast" class="outcome-toast hidden" role="status"></div>
 
+        <!-- v1.14: fixed left virtual joystick (knob keeps id btnForward for the
+             legacy touch-hold regression + accessibility) + hold-to-sprint. -->
         <div id="thirdControls" class="third-controls hidden" aria-label="第三人称走动">
-          <button id="btnBack" class="walk-btn" type="button" aria-label="向后走">▼</button>
-          <div class="walk-label">第三人称走动<small>按住走 · 不会冲进控制台</small></div>
-          <button id="btnForward" class="walk-btn" type="button" aria-label="向前走">▲</button>
+          <div id="joystick" class="joystick" role="group" aria-label="移动摇杆">
+            <span class="joy-ring" aria-hidden="true"></span>
+            <span class="joy-tick joy-fwd" aria-hidden="true">▲</span>
+            <span class="joy-tick joy-back" aria-hidden="true">▼</span>
+            <span class="joy-tick joy-left" aria-hidden="true">◀</span>
+            <span class="joy-tick joy-right" aria-hidden="true">▶</span>
+            <button id="btnForward" class="joy-knob" type="button" aria-label="移动摇杆：向上推前进，左右平移，向下后退">●</button>
+          </div>
+          <div class="walk-label">左推摇杆走动<small>轻推慢走 · 推满小跑 · 右手拖动环顾</small></div>
+          <button id="btnSprint" class="sprint-btn" type="button" aria-label="按住加速快走">加速</button>
         </div>
 
         <div class="hud-bottom">
@@ -256,8 +271,9 @@
             <li><b>③ 亲手做</b>：按、拖、转真实手势完成动作，进度到 100% 才能收工。</li>
             <li><b>④ 下班领结果</b>：验收播报写入状态与考核，再点「下班 · 下一班」。</li>
           </ol>
-          <p class="howto-note">8 班走完出航海日志卡与汇款结算；未达标是软重来，不死亡不清零。刷新或中途离开会从断点继续，8 项动作都必须在工位上亲手完成。</p>
-          <div class="howto-keys"><span>Esc 菜单</span><span>H 帮助</span><span>M 模式</span><span>C 镜头</span><span>▲▼ 第三人称走动</span></div>
+          <p class="howto-note">8 班走完出航海日志卡与汇款结算；未达标是软重来，不死亡不清零。刷新或中途离开会从断点继续，8 项动作都必须在工位上亲手完成。第三人称下：左下摇杆移动（轻推慢走/推满小跑）、右手拖动环顾、按住「加速」或 Shift 快走，键盘可用 WASD/方向键。</p>
+          <p class="howto-note howto-safety">安全提示：本作是虚构航次模拟，海上作业、设备操作与应急流程均经过游戏化简化；现实中的船舶作业必须持证并遵守安全规程，请勿模仿游戏中的危险操作。</p>
+          <div class="howto-keys"><span>Esc 菜单</span><span>H 帮助</span><span>M 模式</span><span>C 镜头</span><span>WASD 移动 · Shift 加速</span><span>拖动 环顾</span></div>
         </div>
       </section>
 
@@ -380,7 +396,7 @@
               <span>人物事件卡 <b id="rosterCards">0</b> 张</span>
             </div>
             <div id="rosterList" class="roster-list"></div>
-            <p class="roster-note">“标准配员”为常见货船基本编制；“部分船型 / 自动化船”按船型与自动化程度单配或兼任。人物事件卡为确定性播报（只加心理与节目效果，不改变考核与工资），点卡上「回个 1」即可接梗。</p>
+            <p class="roster-note">“标准配员”为常见货船基本编制；“部分船型 / 自动化船”按船型与自动化程度单配或兼任。人物事件卡为确定性播报（只加心理与节目效果，不改变考核与工资），点卡上「回个 1」即可接梗。各部门标题右侧「看 3D 列队 →」可查看该部门全员 3D 立绘、站位与头顶名牌。</p>
           </div>
           <p class="profile-note">全部记录只写本机 localStorage；联机模式上线后读取各自本地存档做好友同步。</p>
         </div>
@@ -421,6 +437,14 @@
           <button type="button" data-tab="cabin">宿舍</button>
           <button type="button" data-tab="character">角色动作</button>
         </nav>
+        <!-- v1.13: roster 3D lineup department filter (character tab only) -->
+        <nav id="crewDeptTabs" class="crew-dept-tabs hidden" role="tablist" aria-label="全船 19 岗 3D 列队">
+          <button type="button" data-crew="core" class="active">值班核心 6</button>
+          <button type="button" data-crew="deck">甲板部 10</button>
+          <button type="button" data-crew="engine">轮机部 7</button>
+          <button type="button" data-crew="catering">事务部 2</button>
+        </nav>
+        <div id="galleryCrewLabels" class="crew-labels" aria-hidden="true"></div>
         <div id="galleryInfo" class="gallery-info"></div>
         <div id="characterActions" class="rig-actions hidden">
           <button type="button" data-rig="idle">待机</button>
@@ -437,7 +461,7 @@
       <div class="rotate-phone" aria-hidden="true"><span>📱</span></div>
       <div class="rotate-copy">
         <h2>请把手机横过来</h2>
-        <p>《跑船90天》是横屏值班模拟：横屏才能同时装下驾驶台、状态条和两只拇指的按键。</p>
+        <p>《我的跑船躺平人生》是横屏值班模拟：横屏才能同时装下驾驶台、状态条和两只拇指的按键。</p>
         <button id="btnRotateContinue" class="btn btn-cream btn-small" type="button">仍要继续竖屏预览</button>
       </div>
     </section>

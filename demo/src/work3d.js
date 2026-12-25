@@ -106,29 +106,42 @@ export class Work3DStation {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    // v1.15 与主场景一致的暖绘本色调：Neutral 映射 + 柔和环境光（PMREM 渐变）。
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.14;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(W, H, false);
 
     this.scene = new THREE.Scene();
+    // 软件光栅（无 GPU 的兜底渲染）跳过 PMREM 环境光，避免逐像素 IBL 拖慢帧率。
+    let softGL = false;
+    try {
+      const gl = this.renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const rname = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      softGL = /swiftshader|llvmpipe|software|basic render/i.test(String(rname || ''));
+    } catch (e) { softGL = false; }
+    if (!softGL) {
+      this.scene.environment = this._buildEnvMap();
+      this.scene.environmentIntensity = 0.6;
+    }
     this.camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 60);
     this.world = new THREE.Group();
     this.world.rotation.x = -Math.PI / 2; // Sculta Z-up → Three Y-up
     this.scene.add(this.world);
 
-    this.hemi = new THREE.HemisphereLight(0xd9f4ff, 0x244b55, 1.55);
+    this.hemi = new THREE.HemisphereLight(0xe4f4ff, 0x9a8672, 2.05);
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffe2b6, 3.25);
+    this.sun = new THREE.DirectionalLight(0xfff1d6, 3.05);
     this.sun.position.set(-4.2, 8.2, 7.5);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     Object.assign(this.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -4, near: 1, far: 26 });
     this.sun.shadow.bias = -0.00045;
     this.scene.add(this.sun);
-    this.fill = new THREE.DirectionalLight(0x87d7ff, 1.15);
+    this.fill = new THREE.DirectionalLight(0xa6e6ee, 1.35);
     this.fill.position.set(6, 3.5, 4);
     this.scene.add(this.fill);
 
@@ -188,6 +201,32 @@ export class Work3DStation {
     }
     this._bind();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  _buildEnvMap() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 32;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    const grad = g.createLinearGradient(0, 0, 0, 32);
+    grad.addColorStop(0, '#c8f1ff');
+    grad.addColorStop(0.45, '#fff3d8');
+    grad.addColorStop(0.6, '#ffe0b4');
+    grad.addColorStop(1, '#93c2b8');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 32);
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const rt = pmrem.fromEquirectangular(tex);
+      pmrem.dispose();
+      tex.dispose();
+      return rt.texture;
+    } catch (e) {
+      return null;
+    }
   }
 
   _model(id, opts = {}) { return createModel(this.lib, id, this.materials, opts); }
@@ -387,7 +426,7 @@ export class Work3DStation {
     const ppm = Math.max(5, Math.round(15 - 10 * progress));
     const bypass = Math.max(0, Math.round((1 - progress) * 100));
     const g = c.createLinearGradient(0, 0, 0, 332);
-    g.addColorStop(0, '#0e3a48'); g.addColorStop(1, '#061a25');
+    g.addColorStop(0, '#2b5f73'); g.addColorStop(1, '#1c4055');
     c.fillStyle = g; c.fillRect(0, 0, 512, 332);
     c.strokeStyle = 'rgba(118,224,212,.55)'; c.lineWidth = 4; rr(c, 10, 10, 492, 312, 26); c.stroke();
     c.fillStyle = '#ffb84d'; c.beginPath(); c.arc(42, 48, 9, 0, 134); c.fill();
@@ -543,7 +582,7 @@ export class Work3DStation {
     c.fillStyle = '#103b4a'; c.font = '800 36px "Microsoft YaHei", "Segoe UI", sans-serif';
     c.fillText('航海日志 · 值班交接记录', w / 2, 58);
     c.fillStyle = '#2f6f7c'; c.font = '600 18px "Microsoft YaHei", "Segoe UI", sans-serif';
-    c.fillText('跑船90天 · 风暴夜值班 · 04:00–08:00 班次', w / 2, 94);
+    c.fillText('我的跑船躺平人生 · 风暴夜值班 · 04:00–08:00 班次', w / 2, 94);
     c.strokeStyle = 'rgba(23,83,98,.26)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(56, 118); c.lineTo(w - 56, 118); c.stroke();
     // ---- left page: filled handover record (阿岚) ----
@@ -779,7 +818,7 @@ export class Work3DStation {
     const p = clamp(clear, 0, 1);
     // Shiny metal mirror backing: cool teal reflection with window-light streaks.
     const g = c.createLinearGradient(0, 0, w * 0.35, h);
-    g.addColorStop(0, '#5c95a4'); g.addColorStop(0.46, '#3a707f'); g.addColorStop(1, '#1e4655');
+    g.addColorStop(0, '#8fc4cf'); g.addColorStop(0.46, '#6ba6b8'); g.addColorStop(1, '#4b8499');
     c.fillStyle = g; c.fillRect(0, 0, w, h);
     const gl = c.createLinearGradient(w * 0.50, 0, w * 0.88, h);
     gl.addColorStop(0, 'rgba(230,252,255,0)'); gl.addColorStop(0.45, 'rgba(220,248,255,.24)'); gl.addColorStop(1, 'rgba(230,252,255,0)');
@@ -943,7 +982,7 @@ export class Work3DStation {
     if (!c) return;
     const horizon = 194;
     const sky = c.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#eeb578'); sky.addColorStop(0.42, '#f5d29b'); sky.addColorStop(0.78, '#d3e7d4'); sky.addColorStop(1, '#93d2c5');
+    sky.addColorStop(0, '#7fd0ef'); sky.addColorStop(0.42, '#ffe7bd'); sky.addColorStop(0.78, '#ffe0a6'); sky.addColorStop(1, '#a7e4da');
     c.fillStyle = sky; c.fillRect(0, 0, w, horizon);
     // Low sunrise: glow + disc.
     const sunX = 300, sunY = 150;
@@ -976,7 +1015,7 @@ export class Work3DStation {
     c.fillRect(470, horizon - 16, 120, 16); c.fillRect(506, horizon - 46, 14, 30); c.fillRect(502, horizon - 52, 22, 8);
     // Sea band + sun reflection column + wave strokes.
     const sea = c.createLinearGradient(0, horizon, 0, h);
-    sea.addColorStop(0, '#3f8591'); sea.addColorStop(0.35, '#225f6f'); sea.addColorStop(1, '#0d3342');
+    sea.addColorStop(0, '#66c2d2'); sea.addColorStop(0.35, '#48a3ba'); sea.addColorStop(1, '#2e7b98');
     c.fillStyle = sea; c.fillRect(0, horizon, w, h - horizon);
     const refl = c.createLinearGradient(sunX - 90, 0, sunX + 90, 0);
     refl.addColorStop(0, 'rgba(255,224,160,0)'); refl.addColorStop(0.5, 'rgba(255,224,160,.42)'); refl.addColorStop(1, 'rgba(255,224,160,0)');
@@ -1054,7 +1093,7 @@ export class Work3DStation {
   _drawSteelBase() {
     const c = this.baseCanvas.getContext('2d');
     const g = c.createLinearGradient(0, 0, 0, PH);
-    g.addColorStop(0, '#c7dade'); g.addColorStop(.42, '#9bb6be'); g.addColorStop(1, '#7696a0');
+    g.addColorStop(0, '#e4eff0'); g.addColorStop(.42, '#c2d8db'); g.addColorStop(1, '#9dbcc3');
     c.fillStyle = g; c.fillRect(0, 0, PW, PH);
     const rng = rnd(112);
     for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(238,250,248,${0.025 + rng() * 0.07})`; c.fillRect(20 + rng() * (PW - 160), 18 + rng() * (PH - 36), 40 + rng() * 170, 1.5 + rng() * 2); }

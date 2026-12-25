@@ -602,3 +602,72 @@
 - **界面**：`#profile` 航海档案新增「全船配员 19 岗」分页（汇总条 + 部门分组 2 列岗位卡，内部滚动）；`#roleBoard` 提示 19 岗；事件卡标签显示人物岗位；图鉴角色说明更新。
 - **明确拒绝/边界**：为 13 个非核心岗立即新增 3D 模型/改 `CREW_SLOTS`/改 `ROLES` 六键（先数据与人物卡、3D「慢慢扩充」）；随机人物事件或无 seed 事件；人物卡影响考核/工资；声称 19 岗全部有 3D 立绘。
 - **验证**：`game.test` 新增 v1.12 断言通过、`rig.test` 55,542、`v112-audit` **15/15**、`v111-audit` 29/29、`actions-smoke` 46/46、`browser-smoke` 44/44、`flow-audit` 26/26、`modes-audit` 16/16、`micro-audit` 8/8；未新增 OBJ（仍 319 件）；实拍 70 张（+5 张 v112）。
+
+## 2026-12-25 第十六轮 · 13 个非核心岗位的 3D 立绘、配员列队站位与微动作开源对照（v1.13）
+
+**本次任务**：按 HANDOFF §9 第一优先级与用户确认，为 ETO、三副/三管、二副/二管、大管、大厨、大台、木工、焊工、舵工、值班机工、实习机工等 13 岗补 3D 立绘、配员列队站位与岗位微动作；复用 `CrewActor` / `char_*` 刚体骨架，不改 `ROLES` 六键、`CREW_ROLE_IDS` 五名值班核心、`CREW_SCHEDULE` 40 条与主场景八拍 NPC 名单，不破坏第三人称触控热区与名牌投影。按 AGENTS 约定先查 GitHub 开源做法再动手。
+
+### 参考核对（实际检索/读取到的公开仓库）
+
+| 仓库 / 来源 | 与本轮相关的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| `readyplayerme/visage`（React/three.js 头像展示组件库，MIT） | 用 `Avatar` 组件统一展示同一套身体，以 `modelSrc` / `headwear` 附件挂到骨骼节点；对资源格式做白名单校验；用组件化的角色展示页承载验收与分享 | **采用**：一个 `CrewActor` 工厂统一承载 19 岗，身体复用同一套 `char_*`、服装/装备作为独立 Sculta 附件挂到 `head` / `torso` 节点；角色图鉴新增按部门筛选的 3D 列队；**拒绝**：引入 GLB/VRM 外部头像资产、React 运行时或联网资源校验（P0 保持零外链、纯 ES Modules + Sculta OBJ） |
+| `pmndrs/drei`（react-three-fiber 辅助组件库，GitHub 公开 README） | `Html` 把 DOM 标签投影到 3D 锚点；`Billboard`/`Center` 做面向相机的展示；验收页用同一相机投影保证标签与模型一致 | **采用**：沿用已验证的 `camera.project` 世界锚点 → DOM 胶囊名牌链路，图鉴 3D 列队复用同一 `getCrewLabelData()` 输出 `{roleId,name,tag,nx,ny,visible,fade}`；**拒绝**：把 DOM 标签塞进 WebGL 场景或引入 R3F/新依赖 |
+| `Boytchev/disfigure`（three.js 非骨架绑定库，GitHub 公开仓库） | 不给模型加 skeleton/bone/skinning，用枢轴点（pivot）与刚性分区驱动部件；强调轻量、可复现的枢轴式姿态 | **采用**：继续用 `char_*` 刚体分段 + `CharacterRig` 显式枢轴 + `LIMITS` 限位；岗位微动仍走 `composePose` 叠加与纯时间函数（沿用 v1.10 结论）；**拒绝**：引入 TSL 顶点变形或按顶点 fuzzy subspace 重写现有骨骼（会破坏 55,542 条 rig 断言与移动端性能） |
+
+### 本轮决定（v1.13）
+
+- **数据边界不动**：`ROLES` 六键、`CREW_ROLE_IDS` 五名值班核心、`CREW_SCHEDULE` 40 条、八拍主场景 NPC 名单与 `rosterStats()`（19 岗 / named 6 / optional 4 / cards 67）全部保持；13 个非核心岗的 3D 立绘走新层 `ROSTER_CREW_IDS`（`ROSTER` 里 `roleId:null` 的 13 岗）+ `ROSTER_CAST_IDS`（含 `cadetDeck` 列队替身），由 `crewIdentity()` 统一取名字/短职责/岗位色。
+- **13 岗差异化造型（Sculta 新增装备 7 件）**：`npc_chef_toque`（大厨高筒帽）、`npc_apron`（大厨/大台/木工/焊工按岗位换色）、`npc_welding_mask` + `npc_welding_lens`（焊工面罩与护目镜）、`npc_bow_tie`（大台领结）、`npc_steward_tray`（大台托盘）、`npc_shoulder_radio`（二副/三副/舵工/ETO 肩挂对讲机）；其余复用 `npc_safety_helmet`（白/蓝/薄荷/紫/黄按岗位换色）、`npc_epaulettes`（大管/二副/三副金或珊瑚肩章）、`npc_captain_visor`/`npc_captain_braid`（二副/三副军官帽）、`npc_toolbelt_pouch`（木工/焊工/轮机岗/实习机工）、`npc_hi_vis_vest` 等既有附件；全部走 `tools/build_sculta_assets.py` → `sculta_compose` 布尔并集 + `sculta_inspect` 闭合校验。
+- **站位与微动作**：角色图鉴「角色动作」页新增部门筛选（值班核心 6 / 甲板部 10 / 轮机部 7 / 事务部 2），部门列队走 `stage.js:ROSTER_LINEUP` 两排错位站位 + `ROSTER_MICRO`（`look/scan/nod/attend`，纯 `actor` 时钟 + 角色哈希相位），头顶名牌走新的 `#galleryCrewLabels`（同样 `camera.project`，`pointer-events:none`）；核心视图、第三人称行走热区与 `CREW_SLOTS` 原位不动。
+- **入口**：航海档案 → 全船配员每个部门标题右侧「看 3D 列队」可直接跳到图鉴对应部门列队；`window.__poachuan` 暴露 `setGalleryCrew`、`openRosterGallery`。
+- **明确拒绝**：把 13 岗塞进 `CREW_SCHEDULE` / 改主场景八拍 NPC 名单（会破坏第三人称触控与既有 46/44 回归）；引入 GLB/VRM/React/新依赖；放开骨骼限位或改用软蒙皮；新增随机微动。
+- **验证结果**：7 件新装备 `sculta_compose` + `sculta_inspect` 全部闭合通过（`npc_chef_toque` 1,140 / `npc_apron` 1,344 / `npc_welding_mask` 1,280 / `npc_welding_lens` 332 / `npc_bow_tie` 956 / `npc_steward_tray` 1,764 / `npc_shoulder_radio` 464 tris）；全库 326 OBJ / 305,222 tris / 11,848,680 B（character 37）；`game.test` 增 v1.13 断言通过、`rig.test` 55,542、`.work/v113-audit.mjs` **17/17**（含 10 人列队名牌错层、微动 `peakHead 0.22 ≤ 0.30` / `peakTorso 0.084 ≤ 0.10`、配员页直达、915×412、无 console error）、`actions-smoke` 46/46、`browser-smoke` 44/44；实拍 4 张。
+
+## 2026-12-25 第十七轮 · 第三人称手感与触屏摇杆/环顾输入调研（v1.14）
+
+**本次任务**：补齐对标《鳌太线模拟器》暴露的「手感 + 操作摇杆」短板——当前跑船只有 ▲▼ 两个按钮做前后移动，无虚拟摇杆/力度调速/加速/右手环顾/惯性/脚步反馈；按投入产出排序先做操作底座与手感层，再补加载手记/虚构声明等低成本表现项，全部完成后与对标做双方比分对比。先查公开资料与实现指南。
+
+### 参考核对（实际检索/读取到的公开资料）
+
+| 来源 | 与本轮相关的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| paprika3d《three.js virtual joystick mobile touch controls》（技术指南） | 手机无指针锁：左下摇杆 + 其余区域拖动转视角；摇杆/按钮是叠在 canvas 上的 HTML 时，装饰环必须 `pointer-events:none`；**每个手指按 `pointerId` 独立跟踪**，否则第二指会抢走第一指角色导致视角乱转 | **采用**：`#lookPad` 独立 `pointerId`（`look.id`）与摇杆 `joy.id` 互不干扰，装饰环/刻度 `pointer-events:none`，仅底座与 knob 可点；**拒绝**：把摇杆挂到 canvas 上导致与 HUD 按钮抢事件 |
+| Terresquall《Virtual Joystick Pack — User Guide》 | 摇杆四要素：Sensitivity、Radius（最大位移）、Deadzone（0–1 百分比死区，低于死区不触发）、Edge Snap（出死区后吸附边缘） | **采用**：`JOY_R=36px`、`DEAD=0.14`、死区外重映射 `(mag-dead)/(1-dead)`、归一化到 0..1 输出模拟量；**拒绝**：Edge Snap（本作需要轻推慢走、全推快走的连续速度，不吸附） |
+| Microsoft GDK《A designer's guide to building touch controls》 | 角色控制游戏优先**固定（absolute）左摇杆**；若游戏有走/跑速度变化（按摇杆量调速）则用可渐变输入的摇杆，固定摇杆在渐进调速场景不可用 | **采用**：固定中心左摇杆，输出 0..1 模拟量驱动速度（轻推慢走 / 推满小跑），按住加速键再乘冲刺倍率；**拒绝**：浮动摇杆（会改变玩家肌肉记忆，且与审计触点坐标不稳定） |
+| 对标《鳌太线模拟器》实测（`bilibilitoy.com/toy/aotai`） | 触摸「左手推摇杆，右手滑屏环顾」；WASD + Shift 加速 + C 稳步/蹲伏 + 拖动环顾；走起来状态栏自动隐去；右下按钮随情境变「加速/抓紧」；脚下/雪坡/风口按住抓紧、快进×4、脚步与体力挂钩 | **采用**：左摇杆 + 右手拖动环顾（带阻尼与角度限位）+ 键盘 WASD/Shift；走动时脚步音效/镜头微晃/触感；**拒绝**：照搬「抓紧/蹲伏/快进」等登山专属机制（跑船场景是驾驶台，用「加速」与惯性走停即可） |
+
+### 本轮决定（v1.14）
+
+- **输入底座**：左下固定虚拟摇杆（knob 复用 `#btnForward` 保持既有 44/46 回归链路与可访问性；彻底删除旧 `#btnBack`）；`#lookPad` 透明层在第三人称接管拖动环顾；`pointerId` 分离，转屏/切后台/开菜单/切镜头释放全部输入并回弹。
+- **移动手感**：状态机改为速度向量（`vx/vy`）+ 指数加减速（输入 9.5/s、松手 12/s）+ 转向 14 rad/s 阻尼；摇杆模拟量 × 速度上限（走 1.08、冲刺 1.72），横向小范围平移 ±0.55、前后 -0.12..0.82；键盘 WASD/方向键 + Shift。
+- **镜头手感**：第三人称跟随相机支持 `lookYaw ±0.62` / `lookPitch -0.22..0.26` 环绕 + 平滑跟随；行走镜头微晃（脚步相位驱动）；镜头位置限制在驾驶台内。
+- **反馈**：新增 WebAudio `step` 合成脚步声（走/冲刺音高不同，节流），脚步触发轻震动 `navigator.vibrate`（若支持）；摇杆/加速按钮按压态与指针捕获。
+- **低成本表现项**：加载页 6 条「航海手记」轮播；标题版本 chip 加「虚构航次 · 请勿模仿」并在操作帮助补充安全/免责说明。
+- **验证结果**：`.work/v114-audit.mjs` **14/14**（4px 死区零输入；轻推 0.29 档 0.27 速 vs 推满 1.0 档 0.98 速；松手回弹并滑行 y 0.295→0.323 / vy 1.06→0.57→0；横移目标 yaw -π/2 与后退；二指加速 1.56 速 + 镜头微晃 1.44；二指摇杆+环顾相机 x 1.08→0.14；视角限位 ±0.62 / -0.22..0.26；键盘 W 1.08 / Shift 1.62 / D 横移；`step` 音效与 `navigator.vibrate` [5,5,5]；转屏/暂停释放输入；无 console error）；`game.test`、`rig.test` 55,542、`actions-smoke` 46/46、`browser-smoke` 44/44（`touch hold survives thumb slide` 由新摇杆通过 -0.12→0.19）；实拍 `p0-v114-third-controls.jpg`。
+
+## 2026-12-25 第十八轮 · 《集合啦！动物森友会》式绘本质感与开源着色做法调研（v1.15）
+
+**本次任务**：用户要求「整体画风迭代成动物之森那种，朝着 Q 版去、年龄划分别太低龄；玩法基调其他都别变，只变画风和美术风格」。即：在不改八拍、八项动作、职责链、作息、数值的前提下，把视觉从「奶油驾驶台 × 深青风暴夜」的复古玩具感，整体迭代为更温暖、柔和、符号化的「动森式手办绘本」；美术方向文档与实现同步重写。
+
+### 参考核对（实际检索/读取到的公开资料与仓库）
+
+| 来源 | 与本轮相关的做法 | 采用 / 拒绝 |
+| --- | --- | --- |
+| 任天堂 CEDEC 2020 演讲《集合啦！动物森友会》艺术设计（GameLook 中文纪要；4gamer 报道） | **符号化设计**：「抓住事物特征、只保留在游戏里起作用的特点」；角色处于「符号↔写实」中间带；草地/树/花用图样化符号（三角草纹）；轮廓优先，远处一眼可辨；「游玩点」铺满画面但信息量克制；刻意舍弃的信息留出想象空间 | **采用**：剪影优先（角色按岗位换帽/装备即可远读）、减少细碎机械细节和高光噪点、色块整而少（3 档材质）、大圆角轮廓；**拒绝**：把玩法改成动森式收集/钓鱼/慢生活（玩法基调不动） |
+| `gameartstyles.com` — Animal Crossing: New Horizons | 特征标签：**无描边（No outlines）、柔和渐变明暗（Soft gradient shading）、鲜艳但低反差色板**（橙/黄/绿/青/棕/红 + 白） | **采用**：不做黑色描边、不用重卡通赛璐璐硬边；`MeshStandardMaterial` 软 PBR + 低对比打光 + 抬亮暗部（色相偏移的浅影，不发黑）；**拒绝**：全屏后期描边（移动端成本 + 与软 PBR 冲突） |
+| `IanHuntress/CandyCrossing`（GitHub，MIT，Three.js 浏览器版动森改编） | 浏览器 Three.js 第三人称 + 场景道具 + 目录式模型组织；早期贴图/模型堆叠方式较旧 | **采用**：仅确认「浏览器 3D 也能做出动森式氛围」的方向，不取其旧贴图/资源格式；继续用 Sculta 参数化 OBJ + 运行时单色材质 |
+| `craftzdog/ghibli-style-shader` + Daniel John Morris《Ghibli-Style Shaders and Frosted Glass in Three.js》 | 色阶量化：明暗分档且**暗部色相向冷/亮偏移**；水面按正弦波积量化为 3 档色带（高光带加暖偏移）；天空 FBM 云投影到平面慢漂；轻微暖调 grading | **采用**：海面 vertex color 由连续插值改为 3~4 段「色带 + 暖色浪尖」；天空云层量化为圆润团块（符号化云朵）+ 缓慢漂移；暗部用蓝紫/青灰偏移代替压黑；**拒绝**：后处理描边/整屏 Sobel 与全自定义 ShaderMaterial 地形（本作模型走共享 PBR 材质，不重写渲染管线） |
+| three.js Discourse《Unlit water shader with foam》（Mugen87）及跟帖 | NPR 非写实水面：不受光照的明亮基色 + 浪尖/障碍泡沫，比官方 water 轻，支持雾与色调映射 | **采用**：海面提亮为受光友好的高明度青绿，浪尖加奶油白泡沫带；继续沿用现有 `Ocean` 顶点色方案（头部 `browser-smoke` 渲染预算只做 sanity，不引入额外渲染目标）；**拒绝**：水面反射/折射 RT（移动端成本高） |
+
+### 本轮决定（v1.15）
+
+- **美术方向重写**：`docs/ART_DIRECTION.md` 从「How to Fish × Mayday 复古玩具」迭代为「**动森式·暖绘本手办风（Cozy Vinyl Storybook）**」——原两参考降为结构与工位来源，色彩/材质/光影/角色/UI 全部按新口径；**年龄向为全年龄但不低幼**：保持 2.3~2.5 头身、克制高光、低饱和背景 + 明亮点缀，不做婴儿奶嘴化装饰；TapTap 适龄仍为 **12+**（不下调）。
+- **色板**：`demo/src/materials.js` 的 35 个既有 key 全部替换为动森式暖粉彩（杏橙船壳、香草奶油、西瓜珊瑚、黄油黄、薄荷、天空蓝、蓝莓石板蓝），并新增 `floor_wood / wall_sage / wall_butter / cocoa / leaf_green`；新增 `MODEL_PALETTE_OVERRIDES` 按模型 id 改色（驾驶台/走廊/7 个工位地板 → 蜂蜜木地板；餐区墙 → 黄油、盥洗区/交班墙 → 鼠尾草；港区陆地 → 草绿、码头 → 木栈道；集装箱门杆/系缆桩 → 蓝莓蓝等），`assets.js` 加载模型库时套用覆写。
+- **材质**：全库切到「哑光搪胶/缎面漆」——金属度几乎归零（≤0.06，仅黄铜件 0.12）、粗糙度 0.5~0.85、给灯/表盘/窗加柔和自发光抬暗部；不再有金属反光与死黑。
+- **环境与光影**：`environment.js` 三套心情换新（`sunny` 白日奶油天、`warm` 金色黄昏、`storm` 靛紫绘本风暴夜——不再近黑）；天空云层改为符号化团块云 + 缓慢漂移；海面改为 4 段色带 + 奶油白浪尖；雨线更细更亮更疏。`stage.js` 增加程序化渐变环境贴图（`PMREMGenerator.fromEquirectangular`，核心 Three 即可）做柔和环境光，切到 `NeutralToneMapping` 保留粉彩饱和度，各视角灯光改为暖主光 + 薄荷冷补光 + 高半球光；`work3d.js` 同步色调映射/曝光/灯光。
+- **角色**：`tools/build_sculta_assets.py:CHAR` 重雕——更大更圆的头（0.39→0.41）、大黑瞳 + 双高光（白巩膜收窄、更动森）、眉毛由方盒换圆球、腮红更明显、手/臂/腿更圆胖、靴子由方盒换圆角盒（**保持 `rigMath.RIG` 枢轴、靴底 z=-0.19 / 脚尖包络与躯干半宽 0.29×0.99 不变**，55,542 条 rig 断言无需放宽）；`npc_*` 头饰（安全帽/厨师帽/面罩/帽箍）外径 +0.02 适配新头围。
+- **配色（19 岗）**：`crew.js:PALETTES` 换动森式高饱和明快配色（珊瑚/黄油/薄荷/天蓝/葡萄/青苹果），保持岗位可辨。
+- **UI**：`styles.css` 主色变量与深青表面整体转向「暖奶油纸卡 + 杏橙主按钮 + 鼠尾草青 + 蓝莓墨字」，圆角/投影更软；布局与触控热区尺寸零改动。
+- **不改**：八拍、8 项 3D 动作、岗位职责链、`CREW_SCHEDULE` 40 条、`ROLES`、`RIG`/`LIMITS`、数值基线、`TITLE_VERSION` 只从 v1.14 升到 v1.15。
+

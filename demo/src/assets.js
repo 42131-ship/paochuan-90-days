@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { MODEL_PALETTE_OVERRIDES } from './materials.js';
 
 // Sculta Rattle OBJ loader: files contain vertices and triangle faces only.
 // We compute crease-aware smooth normals so rounded parts look soft while
@@ -127,6 +128,10 @@ export async function loadAssetLibrary(onProgress) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, total) }, worker));
+  // v1.15 画风迭代：按 materials.js 的逐模型色板覆写（只改运行时配色，不动 OBJ/index）。
+  for (const [id, colorKey] of Object.entries(MODEL_PALETTE_OVERRIDES)) {
+    if (byId[id]) byId[id].color = colorKey;
+  }
   return { byId, entries: index.models };
 }
 

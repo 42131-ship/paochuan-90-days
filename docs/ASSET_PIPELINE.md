@@ -6,7 +6,7 @@
 
 ```powershell
 & 'D:\tools\sculta-rattle\.venv\Scripts\python.exe' `
-  'D:\Downloads\跑船90天\tools\build_sculta_assets.py'
+  'D:\Downloads\我的跑船躺平人生\tools\build_sculta_assets.py'
 ```
 
 可选参数：
@@ -25,7 +25,7 @@
 
 | 分组 | 说明 |
 | --- | --- |
-| `character` | 阿岚 Q 版角色：刚性分段骨骼部件、可搬运货箱、验收舞台地板/条纹 |
+| `character` | 阿岚 Q 版角色：刚性分段骨骼部件、可搬运货箱、验收舞台地板/条纹，以及全船 19 岗岗位装备（v0.8 六名值班核心装备 6 件 + v1.13 新增 7 件） |
 | `ship` | 215 m 级 Q 化集装箱船整船外观（19 件）：橙色船壳、红色船底、奶油上建/甲板、窗、烟囱、救生艇、甲板栏杆、船首护栏、桥楼栏杆、锚链孔、船锚、首楼与压顶、多色集装箱 |
 | `port` | 3D 离泊港区（51 件：v1.6 的 36 件 + v1.7 的 15 件）：陆域台地、岸壁码头+压顶/护舷/标线/岸桥轨/系缆桩、三台岸桥（门架/大梁/机房/玻璃/吊索）、三色堆场、两座仓库（主体/双坡屋面/卷帘门）、调度塔（塔身/玻璃指挥舱/顶盖天线）、港区灯、防波堤+灯塔（基座塔身/红箍顶帽/灯室）、两艘拖轮（船体/驾驶室/烟囱桅杆/红箍腰线/舷窗）、航标浮筒、远景天际线（楼体/三面窗带/女儿墙屋顶）；v1.7 补五座高杆灯（灯杆/灯头）、三辆带箱集卡（车头/挂车/三色箱）、储罐罐区（罐体/罐顶/围堰）、仓库装卸雨棚与屋顶通风帽、北堆场三色箱 |
 | `engine` | 剖面机舱：壳体、主机、缸盖、飞轮、辅机、锅炉、管线、吊轨、控制台、灯具 |
@@ -48,7 +48,7 @@
 
 | 分组 | OBJ 数量 | 说明 |
 | --- | ---: | --- |
-| `character` | 30 | 原有阿岚/货箱/舞台部件 24 个 + v0.8 岗位装备 6 个：船长帽檐/帽箍帽徽、高级船员肩章、通用安全帽几何、水手长高可视背心、轮机长工具袋 |
+| `character` | 37 | 原有阿岚/货箱/舞台部件 24 个 + v0.8 岗位装备 6 个（船长帽檐/帽箍帽徽、高级船员肩章、通用安全帽几何、水手长高可视背心、轮机长工具袋）+ v1.13 新增 7 个：`npc_chef_toque`（大厨高筒帽）、`npc_apron`（围裙，大厨/大台/木工/焊工运行时换色）、`npc_welding_mask` + `npc_welding_lens`（焊工面罩+护目镜片）、`npc_bow_tie`（大台领结）、`npc_steward_tray`（大台托盘）、`npc_shoulder_radio`（二副/三副/舵工/ETO 肩挂对讲机） |
 | `ship` | 19 | v1.6 重建：13 个原有材质分组（段数提到 seg 36–48、集装箱改圆角 `round_box`）+ 6 个新增：`ship_bow_rail`、`ship_bridge_rail`、`ship_hawse`、`ship_anchor`、`ship_forecastle`、`ship_forecastle_trim` |
 | `port` | 51 | v1.6 新增 3D 离泊港区（36 件）＋ v1.7 细节 15 件：`port_mast_poles`/`port_mast_lamps`（五座高杆灯）、`port_truck_cab`/`port_truck_dark`/`port_truck_cargo_teal`/`port_truck_cargo_coral`/`port_truck_cargo_cream`（三辆带箱集卡）、`port_tanks`/`port_tank_roofs`/`port_tank_bund`（储罐罐区）、`port_shed_canopy`/`port_shed_vents`（仓库装卸雨棚与屋顶通风帽）、`port_yard_north_teal`/`port_yard_north_coral`/`port_yard_north_cream`（北堆场）。v1.6 明细：（`PORT` 列表）：`port_land` 陆域台地、`port_quay` + 压顶/护舷/标线/岸桥轨/系缆桩、岸桥 5 件（三台）、堆场 3 色、仓库 3 件（两座）、调度塔 3 件、`port_lights`、防波堤 + 灯塔 3 件、拖轮 5 件（两艘）、航标浮筒、天际线 3 件（楼体/窗带/屋顶）；全部做 `--only ship_ port_ --force` 重编与闭合校验 |
 | `engine` | 13 | 主机的缸盖/缸体/飞轮/辅机/锅炉/管线/控制台/灯 |
@@ -56,6 +56,6 @@
 | `corridor` | 17 | 上下墙/地面/门/舷窗/扶手/管线/灯 + v1.7 六件：`corridor_extinguisher`（灭火器）、`corridor_lifebuoy`（救生圈）、`corridor_notice_board`/`corridor_board_notes`（公告板与便签）、`corridor_fittings_navy`（门牌脚灯五金）、`corridor_accents_cream`（浅色收边） |
 | `cabin` | 24 | 床/床品/桌/窗/豆芽/泡面/照片/海报/地毯/灯 + v1.7 八件：`cabin_wood_furniture`、`cabin_teal_details`、`cabin_cream_textiles`、`cabin_navy_details`、`cabin_books_blue`、`cabin_stool_seat`、`cabin_coral_details`、`cabin_lamp_glow`（挂钟/搁板与书/圆凳/台灯/挂毛巾/航线图等） |
 | `work3d` | 150 | v0.4 3D 动作工位（19 个）＋ v0.5 双 3D 手轮（13 个）＋ v0.9 真实设备/环境细节 31 个（货箱波纹/反光/系固环/系缆桩/消防箱/叠箱筋与锁杆；保养地台/底座/警示胶带/工具车/漆桶/墙管/阀门；车钟/VHF/频道屏/开关/扶手；分离器机舱墙/地台/管路/旁通阀/排油桶/废油/百叶）＋ v1.1 应急舵机驾驶台承托环境 2 个：`work_steer_floor`（防滑地台）与 `work_steer_wall`（背景舱壁+腰线/踢脚）＋ v1.2 值班交接章 3D 值班桌 16 个（`work_hand_*`：舱壁/地面/侧窗与金框、木质值班桌与抽屉、青绿桌面、书写垫、记录簿硬封+纸页、印泥盒与朱红印泥、铜章体+木柄、签字笔、铜台灯+奶油灯罩）＋ v1.3 泡面注水 3D 茶水桌 19 个（`work_meal_*`：舱壁+护墙腰线/踢脚、地面、圆舷窗+金框、木质茶水桌+奶油台面、餐垫、墙置物架+瓷碗叠+保温壶、电热水壶+深青盖/提手、开口泡面纸杯（difference 挖空）+珊瑚空心标签环、干面饼、汤面水位盘、水柱、蒸汽团）＋ v1.4 冷水洗脸 3D 盥洗区 26 个（`work_wash_*`：走廊舱壁+腰线/踢脚、奶油墙砖+珊瑚腰花、地面+防滑筋、防滑垫、黄铜地漏、黄铜镜框+铆钉、镜下水木架、漱口杯+牙刷、按压洗手液瓶、黄铜毛巾杆、奶油毛巾+珊瑚条纹、difference 挖空的陶瓷盥洗槽+前缘挡水、黄铜托架+排水口、加粗黄铜鹅颈水龙头、红色冷水环、红色阀体、红色手轮、奶油轮帽、青绿冷水管路+管卡、壁灯，以及水面/水柱/双圈涟漪 3 件动态件）＋ v1.5 离泊鸣笛 3D 侧翼汽笛台 24 个（`work_horn_*`：侧翼甲板+防滑筋、黄色警示线、前舷墙+踢脚、7 道加强嵌板、柚木扶手帽、右侧奶油栏杆、汽笛立柱+底座+斜撑+装饰箍、分段扩张黄铜喇叭口+喉管+箍环、深色喇叭内壁、托架、压缩空气管、控制盒、黄铜铭牌、压力表盘/表圈、可摆橙针、拉索悬臂、黄铜滑轮组、拉索静态段、可变长度拉索、橙色拉环、救生圈+四段反光带、汽笛音波环） |
-| **合计** | **319** | **297,942 三角面 · 11,551,961 B（约 11,283 KiB / 11.02 MiB）OBJ**；其中 ship 47,744、port 77,062、bridge 11,218、corridor 8,292、cabin 12,688、work3d 107,860 三角面 |
+| **合计** | **326** | **305,222 三角面 · 11,848,680 B（约 11,571 KiB / 11.30 MiB）OBJ**；其中 character 30,484（v1.13 新增 7 件岗位装备 7,280）、ship 47,744、port 77,062、bridge 11,218、corridor 8,292、cabin 12,688、work3d 107,860 三角面 |
 
 构建脚本结束时会重新打印资产数、三角面总数、包体大小；`index.json` 是运行时唯一资产清单。

@@ -16,7 +16,7 @@ export const PRACTICE_TASKS = Object.freeze(['lash_cargo', 'emergency_steer', 'm
 export const INITIAL_STATS = Object.freeze({ fatigue: 42, seasick: 38, sanity: 72 });
 export const VOYAGE_META = Object.freeze({
   seed: 'WX-0412',
-  shipName: '跑船90天号',
+  shipName: '躺平号',
   day: 23,
   totalDays: 90,
   daysRemaining: 67,

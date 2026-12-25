@@ -103,44 +103,50 @@ def asset(name, group, color, steps, *, expect=None, note=""):
 # ---------------------------------------------------------------------------
 CHAR = [
     asset("char_head_skin", "character", "skin", chain(
-        S("sphere", [0.39], (0, 0, 0.33), scale=(1.04, 0.94, 0.95), seg=32),
-        S("sphere", [0.085], (-0.398, 0.0, 0.32), scale=(0.42, 0.75, 1.0), seg=16),
-        S("sphere", [0.085], (0.398, 0.0, 0.32), scale=(0.42, 0.75, 1.0), seg=16),
-        S("sphere", [0.058], (0, 0.37, 0.29), scale=(1.0, 1.18, 0.86), seg=16),
-    ), expect=([0.83, 0.77, 0.74], 0.08)),
+        # v1.15 动森式：更大的圆头 + 圆润腮帮 + 小圆鼻头 + 圆耳朵。
+        S("sphere", [0.41], (0, 0, 0.33), scale=(1.05, 0.96, 0.94), seg=32),
+        S("sphere", [0.16], (0, 0.27, 0.20), scale=(1.45, 0.75, 0.55), seg=24),
+        S("sphere", [0.085], (-0.425, 0.0, 0.31), scale=(0.42, 0.75, 1.0), seg=16),
+        S("sphere", [0.085], (0.425, 0.0, 0.31), scale=(0.42, 0.75, 1.0), seg=16),
+        S("sphere", [0.052], (0, 0.392, 0.285), scale=(1.0, 1.15, 0.86), seg=16),
+    ), expect=([0.89, 0.82, 0.77], 0.06)),
     asset("char_head_hair", "character", "hair", chain(
-        S("sphere", [0.405], (0, -0.03, 0.46), scale=(1.02, 0.93, 0.62), seg=32),
-        S("sphere", [0.08], (-0.35, 0.02, 0.29), scale=(0.72, 1.0, 1.25), seg=16),
-        S("sphere", [0.08], (0.35, 0.02, 0.29), scale=(0.72, 1.0, 1.25), seg=16),
+        S("sphere", [0.425], (0, -0.035, 0.46), scale=(1.03, 0.95, 0.62), seg=32),
+        S("sphere", [0.085], (-0.375, 0.03, 0.28), scale=(0.72, 1.0, 1.25), seg=16),
+        S("sphere", [0.085], (0.375, 0.03, 0.28), scale=(0.72, 1.0, 1.25), seg=16),
     )),
     asset("char_head_eye_white", "character", "eye_white", chain(
-        S("sphere", [0.105], (-0.15, 0.338, 0.39), scale=(0.93, 0.42, 1.22), seg=24),
-        S("sphere", [0.105], (0.15, 0.338, 0.39), scale=(0.93, 0.42, 1.22), seg=24),
+        S("sphere", [0.102], (-0.15, 0.356, 0.376), scale=(0.94, 0.40, 1.18), seg=24),
+        S("sphere", [0.102], (0.15, 0.356, 0.376), scale=(0.94, 0.40, 1.18), seg=24),
     )),
     asset("char_head_eye_ink", "character", "ink", chain(
-        S("sphere", [0.056], (-0.145, 0.375, 0.39), scale=(0.82, 0.45, 1.22), seg=20),
-        S("sphere", [0.056], (0.145, 0.375, 0.39), scale=(0.82, 0.45, 1.22), seg=20),
-        S("sphere", [0.05], (0, 0.36, 0.175), scale=(1.9, 0.35, 0.55), seg=20),
-        S("box", [0.12, 0.035, 0.028], (-0.155, 0.335, 0.548), rot=(0, -8, 0)),
-        S("box", [0.12, 0.035, 0.028], (0.155, 0.335, 0.548), rot=(0, 8, 0)),
+        # 大黑瞳（白巩膜只留一圈细边）+ 小微笑 + 圆球软眉（动森式友好表情）。
+        S("sphere", [0.078], (-0.147, 0.398, 0.386), scale=(0.84, 0.40, 1.15), seg=22),
+        S("sphere", [0.078], (0.147, 0.398, 0.386), scale=(0.84, 0.40, 1.15), seg=22),
+        S("sphere", [0.05], (0, 0.352, 0.165), scale=(1.75, 0.36, 0.52), seg=20),
+        S("sphere", [0.072], (-0.16, 0.36, 0.556), scale=(1.12, 0.34, 0.36), rot=(0, -8, 0), seg=16),
+        S("sphere", [0.072], (0.16, 0.36, 0.556), scale=(1.12, 0.34, 0.36), rot=(0, 8, 0), seg=16),
     )),
     asset("char_head_eye_glint", "character", "eye_white", chain(
-        S("sphere", [0.019], (-0.128, 0.401, 0.415), scale=(1.0, 0.55, 1.0), seg=12),
-        S("sphere", [0.019], (0.160, 0.401, 0.415), scale=(1.0, 0.55, 1.0), seg=12),
+        # 两只眼睛各一大一小两颗高光，光源方向统一偏左上。
+        S("sphere", [0.027], (-0.167, 0.406, 0.410), scale=(1.0, 0.5, 1.0), seg=12),
+        S("sphere", [0.027], (0.127, 0.406, 0.410), scale=(1.0, 0.5, 1.0), seg=12),
+        S("sphere", [0.012], (-0.127, 0.403, 0.358), scale=(1.0, 0.5, 1.0), seg=10),
+        S("sphere", [0.012], (0.167, 0.403, 0.358), scale=(1.0, 0.5, 1.0), seg=10),
     )),
     asset("char_head_blush", "character", "blush", chain(
-        S("sphere", [0.085], (-0.26, 0.299, 0.25), scale=(1.35, 0.25, 0.62), seg=20),
-        S("sphere", [0.085], (0.26, 0.299, 0.25), scale=(1.35, 0.25, 0.62), seg=20),
+        S("sphere", [0.088], (-0.272, 0.300, 0.245), scale=(1.35, 0.25, 0.62), seg=20),
+        S("sphere", [0.088], (0.272, 0.300, 0.245), scale=(1.35, 0.25, 0.62), seg=20),
     )),
     asset("char_cap", "character", "cream", chain(
-        S("cylinder", [0.34, 0.14], (0, 0, 0.61), seg=32),
-        S("sphere", [0.35], (0, 0, 0.665), scale=(1.05, 0.97, 0.52), seg=32),
-        S("sphere", [0.30], (0, 0.29, 0.575), scale=(1.05, 0.78, 0.16), seg=24),
-        S("sphere", [0.045], (0, 0, 0.842), seg=16),
+        S("cylinder", [0.355, 0.15], (0, 0, 0.625), seg=32),
+        S("sphere", [0.365], (0, 0, 0.68), scale=(1.06, 0.98, 0.55), seg=32),
+        S("sphere", [0.315], (0, 0.30, 0.588), scale=(1.06, 0.80, 0.17), seg=24),
+        S("sphere", [0.048], (0, 0, 0.872), seg=16),
     )),
     asset("char_cap_band", "character", "shirt", chain(
-        S("torus", [0.335, 0.032], (0, 0, 0.605), seg=32),
-        S("sphere", [0.045], (0, 0.355, 0.635), seg=16),
+        S("torus", [0.35, 0.034], (0, 0, 0.62), seg=32),
+        S("sphere", [0.047], (0, 0.37, 0.652), seg=16),
     )),
     asset("char_neck", "character", "skin", chain(
         S("cylinder", [0.15, 0.18], (0, 0, 0.55), seg=24),
@@ -156,39 +162,40 @@ CHAR = [
         S("round_box", [0.32, 0.08, 0.27, 0.035], (0, 0.228, 0.40), seg=24),
     )),
     asset("char_torso_detail", "character", "accent", chain(
-        S("sphere", [0.068], (0, 0.268, 0.34), scale=(1.2, 0.22, 0.82), seg=24),
-        S("sphere", [0.027], (-0.088, 0.266, 0.478), seg=16),
-        S("sphere", [0.027], (0.088, 0.266, 0.478), seg=16),
+        S("sphere", [0.07], (0, 0.27, 0.34), scale=(1.2, 0.22, 0.82), seg=24),
+        S("sphere", [0.034], (-0.09, 0.268, 0.48), seg=16),
+        S("sphere", [0.034], (0.09, 0.268, 0.48), seg=16),
     )),
     asset("char_collar", "character", "accent", chain(
-        S("torus", [0.205, 0.038], (0, 0, 0.585), seg=32),
+        S("torus", [0.205, 0.042], (0, 0, 0.585), seg=32),
     )),
     asset("char_upperarm", "character", "shirt", chain(
-        S("sphere", [0.128], (0, 0, -0.012), scale=(1.05, 1.0, 0.9), seg=24),
-        S("cylinder", [0.11, 0.27], (0, 0, -0.135), seg=24),
+        S("sphere", [0.136], (0, 0, -0.012), scale=(1.05, 1.0, 0.9), seg=24),
+        S("cylinder", [0.118, 0.27], (0, 0, -0.135), seg=24),
     )),
     asset("char_forearm", "character", "skin", chain(
-        S("sphere", [0.112], (0, 0, -0.025), seg=24),
-        S("cylinder", [0.098, 0.25], (0, 0, -0.15), seg=24),
-        S("sphere", [0.115], (0, 0, -0.295), scale=(1.02, 1.0, 0.92), seg=24),
-        S("sphere", [0.045], (0.065, 0.055, -0.30), seg=16),
+        S("sphere", [0.12], (0, 0, -0.025), seg=24),
+        S("cylinder", [0.104, 0.25], (0, 0, -0.15), seg=24),
+        S("sphere", [0.115], (0, 0, -0.295), scale=(1.04, 1.02, 0.94), seg=24),
+        S("sphere", [0.05], (0.068, 0.058, -0.30), seg=16),
     )),
     asset("char_thigh", "character", "overalls", chain(
-        S("sphere", [0.15], (0, 0, -0.01), seg=24),
-        S("cylinder", [0.14, 0.27], (0, 0, -0.14), seg=24),
-        S("sphere", [0.128], (0, 0, -0.27), seg=24),
+        S("sphere", [0.156], (0, 0, -0.01), seg=24),
+        S("cylinder", [0.148, 0.27], (0, 0, -0.14), seg=24),
+        S("sphere", [0.134], (0, 0, -0.27), seg=24),
     )),
     asset("char_shin", "character", "overalls", chain(
-        S("sphere", [0.125], (0, 0, -0.01), seg=24),
-        S("cylinder", [0.115, 0.25], (0, 0, -0.135), seg=24),
-        S("sphere", [0.12], (0, 0, -0.255), scale=(1.02, 1.0, 0.9), seg=24),
+        S("sphere", [0.13], (0, 0, -0.01), seg=24),
+        S("cylinder", [0.122, 0.25], (0, 0, -0.135), seg=24),
+        S("sphere", [0.126], (0, 0, -0.255), scale=(1.02, 1.0, 0.9), seg=24),
     )),
     asset("char_boot", "character", "boots", chain(
-        S("box", [0.215, 0.30, 0.16], (0, 0.055, -0.11)),
-        S("sphere", [0.12], (0, 0.16, -0.10), scale=(0.88, 0.95, 0.75), seg=24),
+        # 圆角雨靴：底 z=-0.19 / 脚尖包络与 rig.test 采样点保持不变，只把方盒倒圆。
+        S("round_box", [0.215, 0.30, 0.16, 0.055], (0, 0.055, -0.11), seg=20),
+        S("sphere", [0.122], (0, 0.16, -0.10), scale=(0.88, 0.95, 0.75), seg=24),
     )),
     asset("char_boot_cuff", "character", "accent", chain(
-        S("torus", [0.132, 0.028], (0, 0, -0.02), seg=24),
+        S("torus", [0.138, 0.03], (0, 0, -0.015), seg=24),
     )),
     asset("prop_cargo_crate", "character", "coral", chain(
         S("round_box", [0.58, 0.44, 0.38, 0.06], (0, 0, 0), seg=24),
@@ -1437,12 +1444,12 @@ WORK3D = [
 # of the main stage groups; CrewActor instances them per role.
 NPC = [
     asset("npc_captain_visor", "character", "dash_navy", chain(
-        S("round_box", [0.62, 0.34, 0.055, 0.025], (0, 0.40, 0.635), rot=(-14, 0, 0), seg=16),
-    ), note="船长白色大檐帽的深青帽檐（挂到头部组，替换原帽带）"),
+        S("round_box", [0.64, 0.34, 0.055, 0.025], (0, 0.41, 0.652), rot=(-14, 0, 0), seg=16),
+    ), note="船长白色大檐帽的蓝莓蓝帽檐（挂到头部组，替换原帽带）"),
     asset("npc_captain_braid", "character", "accent", chain(
-        S("torus", [0.348, 0.036], (0, 0, 0.615), seg=32),
-        S("sphere", [0.06], (0, 0.36, 0.655), scale=(1.0, 0.45, 1.15), seg=20),
-    ), note="船长帽金色帽箍+正面帽徽"),
+        S("torus", [0.358, 0.038], (0, 0, 0.63), seg=32),
+        S("sphere", [0.062], (0, 0.375, 0.67), scale=(1.0, 0.45, 1.15), seg=20),
+    ), note="船长帽金色帽箍+正面帽徽（v1.15 按新头围 +0.02）"),
     asset("npc_epaulettes", "character", "accent", chain(
         S("round_box", [0.24, 0.16, 0.045, 0.018], (-0.30, 0.02, 0.565), seg=16),
         S("round_box", [0.24, 0.16, 0.045, 0.018], (0.30, 0.02, 0.565), seg=16),
@@ -1450,10 +1457,10 @@ NPC = [
         S("sphere", [0.027], (0.30, 0.02, 0.60), seg=14),
     ), note="高级船员肩章：船长与大副共用，挂到躯干组"),
     asset("npc_safety_helmet", "character", "container_yellow", chain(
-        S("sphere", [0.43], (0, 0, 0.73), scale=(1.03, 1.0, 0.68), seg=32),
-        S("cylinder", [0.455, 0.06], (0, 0, 0.665), seg=32),
-        S("round_box", [0.12, 0.44, 0.08, 0.035], (0, 0, 0.925), seg=16),
-    ), note="安全帽：老轨/大副/老周共用几何，运行时按岗位换成橙/白/黄材质"),
+        S("sphere", [0.45], (0, 0, 0.75), scale=(1.04, 1.0, 0.68), seg=32),
+        S("cylinder", [0.475, 0.06], (0, 0, 0.675), seg=32),
+        S("round_box", [0.12, 0.46, 0.08, 0.038], (0, 0, 0.945), seg=16),
+    ), note="安全帽：老轨/大副/老周共用几何，运行时按岗位换成橙/白/黄材质（v1.15 按新头围 +0.02）"),
     asset("npc_hi_vis_vest", "character", "hull_orange", chain(
         S("round_box", [0.50, 0.07, 0.50, 0.030], (0, 0.232, 0.34), seg=20),
         S("round_box", [0.50, 0.07, 0.50, 0.030], (0, -0.232, 0.34), seg=20),
@@ -1464,6 +1471,46 @@ NPC = [
         S("round_box", [0.19, 0.14, 0.16, 0.045], (0.265, 0.13, 0.26), seg=16),
         S("box", [0.07, 0.20, 0.05], (0.265, 0.03, 0.39)),
     ), note="轮机长腰侧工具袋，挂到躯干组"),
+    # v1.13 roster cast (13 non-core posts): shared char_* body + role gear.
+    # Frames match the rig: head parts are in head-pivot space (head sphere
+    # centre z≈0.33, front y≈0.37); torso parts are in torso-pivot space.
+    asset("npc_chef_toque", "character", "cream", chain(
+        S("cylinder", [0.355, 0.18], (0, 0, 0.715), seg=32),
+        S("sphere", [0.395], (0, 0, 0.885), scale=(1.06, 1.02, 0.66), seg=32),
+        S("sphere", [0.155], (-0.205, 0.02, 0.99), scale=(1.0, 1.0, 0.72), seg=20),
+        S("sphere", [0.155], (0.205, 0.02, 0.99), scale=(1.0, 1.0, 0.72), seg=20),
+    ), note="大厨高筒厨师帽：帽箍+蓬松帽顶（v1.15 按新头围 +0.02，挂到头组）"),
+    asset("npc_apron", "character", "cream", chain(
+        S("round_box", [0.34, 0.06, 0.24, 0.025], (0, 0.245, 0.44), seg=20),
+        S("round_box", [0.56, 0.065, 0.34, 0.03], (0, 0.21, 0.19), seg=24),
+        S("round_box", [0.60, 0.065, 0.08, 0.025], (0, 0.238, 0.32), seg=16),
+        S("round_box", [0.05, 0.05, 0.20, 0.015], (-0.115, 0.20, 0.55), seg=12),
+        S("round_box", [0.05, 0.05, 0.20, 0.015], (0.115, 0.20, 0.55), seg=12),
+    ), note="岗位围裙：胸挡+下摆+腰带+两条颈带（大厨/大台/木工/焊工运行时换色）"),
+    asset("npc_welding_mask", "character", "hull_red", chain(
+        S("round_box", [0.80, 0.24, 0.50, 0.11], (0, 0.36, 0.35), seg=24),
+        S("torus", [0.432, 0.045], (0, 0, 0.47), seg=32),
+    ), note="焊工面罩：兜住面部的圆角罩壳+头箍（v1.15 按新头围 +0.02，替换基础帽，挂到头组）"),
+    asset("npc_welding_lens", "character", "glass_navy", chain(
+        S("round_box", [0.47, 0.05, 0.18, 0.02], (0, 0.485, 0.40), seg=20),
+    ), note="焊工面罩深色护目镜片（贴在面罩正面上）"),
+    asset("npc_bow_tie", "character", "dash_navy", chain(
+        S("sphere", [0.105], (-0.105, 0.26, 0.575), scale=(1.05, 0.34, 0.62), seg=20),
+        S("sphere", [0.105], (0.105, 0.26, 0.575), scale=(1.05, 0.34, 0.62), seg=20),
+        S("sphere", [0.048], (0, 0.275, 0.575), scale=(0.85, 0.6, 0.9), seg=16),
+    ), note="大台领结：两翼+中央结（挂到躯干组）"),
+    asset("npc_steward_tray", "character", "cream", chain(
+        S("cylinder", [0.30, 0.035], (0, 0.40, 0.28), seg=40),
+        S("torus", [0.298, 0.022], (0, 0.40, 0.305), seg=40),
+        S("cylinder", [0.055, 0.11], (-0.13, 0.40, 0.352), seg=20),
+        S("cylinder", [0.055, 0.11], (0.08, 0.40, 0.352), seg=20),
+        S("cylinder", [0.075, 0.06], (0.20, 0.40, 0.328), seg=20),
+    ), note="大台托盘：圆托盘+托沿+两只茶杯+小碗（挂到躯干组，随身体一起动）"),
+    asset("npc_shoulder_radio", "character", "dash_navy", chain(
+        S("round_box", [0.11, 0.075, 0.17, 0.025], (-0.26, 0.12, 0.54), seg=16),
+        S("cylinder", [0.014, 0.16], (-0.26, 0.10, 0.70), seg=12),
+        S("round_box", [0.075, 0.025, 0.045, 0.01], (-0.26, 0.163, 0.555), seg=12),
+    ), note="肩挂对讲机：机身+天线+扬声器（二副/三副/舵工/ETO 等岗位共用）"),
 ]
 
 # v0.9 environment detail & realistic equipment placement (all Sculta geometry).

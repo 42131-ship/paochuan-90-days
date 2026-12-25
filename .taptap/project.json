@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "environment": "https://developer.taptap.cn",
+  "profile": "default",
+  "developer_id": "489018",
+  "app_id": "1206272",
+  "package_type": "h5",
+  "runtime": "h5",
+  "checked_at": "2026-12-25T01:23:59Z"
+}

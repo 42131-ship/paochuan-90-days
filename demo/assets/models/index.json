@@ -9,13 +9,13 @@
       "color": "skin",
       "file": "char_head_skin.obj",
       "dims": [
-        0.8674,
-        0.805,
-        0.741
+        0.9214,
+        0.8454,
+        0.7708
       ],
-      "vertices": 783,
-      "triangles": 1562,
-      "bytes": 67421
+      "vertices": 851,
+      "triangles": 1698,
+      "bytes": 73281
     },
     {
       "id": "char_head_hair",
@@ -23,13 +23,13 @@
       "color": "hair",
       "file": "char_head_hair.obj",
       "dims": [
-        0.8262,
-        0.7533,
-        0.5211
+        0.8755,
+        0.8075,
+        0.5497
       ],
       "vertices": 694,
       "triangles": 1384,
-      "bytes": 59740
+      "bytes": 59756
     },
     {
       "id": "char_head_eye_white",
@@ -37,13 +37,13 @@
       "color": "eye_white",
       "file": "char_head_eye_white.obj",
       "dims": [
-        0.4953,
-        0.0882,
-        0.2562
+        0.4918,
+        0.0816,
+        0.2407
       ],
       "vertices": 532,
       "triangles": 1056,
-      "bytes": 43346
+      "bytes": 43407
     },
     {
       "id": "char_head_eye_ink",
@@ -51,13 +51,13 @@
       "color": "ink",
       "file": "char_head_eye_ink.obj",
       "dims": [
-        0.4327,
-        0.0827,
-        0.4227
+        0.4797,
+        0.0946,
+        0.445
       ],
-      "vertices": 562,
-      "triangles": 1104,
-      "bytes": 46313
+      "vertices": 854,
+      "triangles": 1688,
+      "bytes": 73067
     },
     {
       "id": "char_head_eye_glint",
@@ -65,13 +65,13 @@
       "color": "eye_white",
       "file": "char_head_eye_glint.obj",
       "dims": [
-        0.326,
-        0.0209,
-        0.038
+        0.3724,
+        0.027,
+        0.091
       ],
-      "vertices": 124,
-      "triangles": 240,
-      "bytes": 8178
+      "vertices": 208,
+      "triangles": 400,
+      "bytes": 15289
     },
     {
       "id": "char_head_blush",
@@ -79,13 +79,13 @@
       "color": "blush",
       "file": "char_head_blush.obj",
       "dims": [
-        0.7495,
-        0.0425,
-        0.1054
+        0.7816,
+        0.044,
+        0.1091
       ],
       "vertices": 364,
       "triangles": 720,
-      "bytes": 29274
+      "bytes": 29250
     },
     {
       "id": "char_cap",
@@ -93,13 +93,13 @@
       "color": "cream",
       "file": "char_cap.obj",
       "dims": [
-        0.735,
-        0.864,
-        0.404
+        0.7738,
+        0.9097,
+        0.4407
       ],
-      "vertices": 862,
-      "triangles": 1720,
-      "bytes": 73497
+      "vertices": 873,
+      "triangles": 1742,
+      "bytes": 74211
     },
     {
       "id": "char_cap_band",
@@ -107,13 +107,13 @@
       "color": "shirt",
       "file": "char_cap_band.obj",
       "dims": [
-        0.734,
-        0.767,
-        0.107
+        0.768,
+        0.801,
+        0.113
       ],
-      "vertices": 626,
-      "triangles": 1252,
-      "bytes": 52673
+      "vertices": 625,
+      "triangles": 1250,
+      "bytes": 52325
     },
     {
       "id": "char_neck",
@@ -177,13 +177,13 @@
       "color": "accent",
       "file": "char_torso_detail.obj",
       "dims": [
-        0.23,
-        0.054,
-        0.2208
+        0.248,
+        0.068,
+        0.2314
       ],
       "vertices": 494,
       "triangles": 976,
-      "bytes": 39989
+      "bytes": 39908
     },
     {
       "id": "char_collar",
@@ -191,13 +191,13 @@
       "color": "accent",
       "file": "char_collar.obj",
       "dims": [
-        0.486,
-        0.486,
-        0.076
+        0.494,
+        0.494,
+        0.084
       ],
       "vertices": 512,
       "triangles": 1024,
-      "bytes": 43678
+      "bytes": 43581
     },
     {
       "id": "char_upperarm",
@@ -205,13 +205,13 @@
       "color": "shirt",
       "file": "char_upperarm.obj",
       "dims": [
-        0.2688,
-        0.256,
-        0.3732
+        0.2856,
+        0.272,
+        0.3804
       ],
-      "vertices": 261,
-      "triangles": 518,
-      "bytes": 22493
+      "vertices": 263,
+      "triangles": 522,
+      "bytes": 22598
     },
     {
       "id": "char_forearm",
@@ -219,13 +219,13 @@
       "color": "skin",
       "file": "char_forearm.obj",
       "dims": [
-        0.2346,
-        0.23,
-        0.4878
+        0.24,
+        0.24,
+        0.4981
       ],
-      "vertices": 478,
-      "triangles": 952,
-      "bytes": 41156
+      "vertices": 470,
+      "triangles": 936,
+      "bytes": 41115
     },
     {
       "id": "char_thigh",
@@ -233,13 +233,13 @@
       "color": "overalls",
       "file": "char_thigh.obj",
       "dims": [
-        0.3,
-        0.3,
-        0.538
+        0.312,
+        0.312,
+        0.55
       ],
       "vertices": 362,
       "triangles": 720,
-      "bytes": 30819
+      "bytes": 30732
     },
     {
       "id": "char_shin",
@@ -247,13 +247,13 @@
       "color": "overalls",
       "file": "char_shin.obj",
       "dims": [
-        0.25,
-        0.25,
-        0.478
+        0.26,
+        0.26,
+        0.4884
       ],
-      "vertices": 406,
-      "triangles": 808,
-      "bytes": 35318
+      "vertices": 404,
+      "triangles": 804,
+      "bytes": 35296
     },
     {
       "id": "char_boot",
@@ -262,12 +262,12 @@
       "file": "char_boot.obj",
       "dims": [
         0.215,
-        0.369,
-        0.18
+        0.3709,
+        0.183
       ],
-      "vertices": 167,
-      "triangles": 330,
-      "bytes": 13035
+      "vertices": 371,
+      "triangles": 738,
+      "bytes": 30668
     },
     {
       "id": "char_boot_cuff",
@@ -275,13 +275,13 @@
       "color": "accent",
       "file": "char_boot_cuff.obj",
       "dims": [
-        0.32,
-        0.32,
-        0.056
+        0.336,
+        0.336,
+        0.06
       ],
       "vertices": 288,
       "triangles": 576,
-      "bytes": 24436
+      "bytes": 24519
     },
     {
       "id": "prop_cargo_crate",
@@ -2025,13 +2025,13 @@
       "color": "dash_navy",
       "file": "npc_captain_visor.obj",
       "dims": [
-        0.62,
+        0.64,
         0.332,
         0.1245
       ],
       "vertices": 120,
       "triangles": 236,
-      "bytes": 9218
+      "bytes": 9208
     },
     {
       "id": "npc_captain_braid",
@@ -2039,13 +2039,13 @@
       "color": "accent",
       "file": "npc_captain_braid.obj",
       "dims": [
-        0.768,
-        0.771,
-        0.145
+        0.792,
+        0.7989,
+        0.1493
       ],
-      "vertices": 647,
-      "triangles": 1294,
-      "bytes": 54562
+      "vertices": 676,
+      "triangles": 1352,
+      "bytes": 56922
     },
     {
       "id": "npc_epaulettes",
@@ -2067,13 +2067,13 @@
       "color": "container_yellow",
       "file": "npc_safety_helmet.obj",
       "dims": [
-        0.91,
-        0.91,
-        0.5848
+        0.95,
+        0.95,
+        0.612
       ],
       "vertices": 578,
       "triangles": 1152,
-      "bytes": 49225
+      "bytes": 49206
     },
     {
       "id": "npc_hi_vis_vest",
@@ -2102,6 +2102,104 @@
       "vertices": 128,
       "triangles": 248,
       "bytes": 9291
+    },
+    {
+      "id": "npc_chef_toque",
+      "group": "character",
+      "color": "cream",
+      "file": "npc_chef_toque.obj",
+      "dims": [
+        0.8374,
+        0.8058,
+        0.5214
+      ],
+      "vertices": 530,
+      "triangles": 1056,
+      "bytes": 44907
+    },
+    {
+      "id": "npc_apron",
+      "group": "character",
+      "color": "cream",
+      "file": "npc_apron.obj",
+      "dims": [
+        0.6,
+        0.1,
+        0.63
+      ],
+      "vertices": 674,
+      "triangles": 1344,
+      "bytes": 51187
+    },
+    {
+      "id": "npc_welding_mask",
+      "group": "character",
+      "color": "hull_red",
+      "file": "npc_welding_mask.obj",
+      "dims": [
+        0.954,
+        0.957,
+        0.5
+      ],
+      "vertices": 640,
+      "triangles": 1280,
+      "bytes": 53170
+    },
+    {
+      "id": "npc_welding_lens",
+      "group": "character",
+      "color": "glass_navy",
+      "file": "npc_welding_lens.obj",
+      "dims": [
+        0.47,
+        0.05,
+        0.18
+      ],
+      "vertices": 168,
+      "triangles": 332,
+      "bytes": 12341
+    },
+    {
+      "id": "npc_bow_tie",
+      "group": "character",
+      "color": "dash_navy",
+      "file": "npc_bow_tie.obj",
+      "dims": [
+        0.4305,
+        0.0795,
+        0.1302
+      ],
+      "vertices": 480,
+      "triangles": 956,
+      "bytes": 39664
+    },
+    {
+      "id": "npc_steward_tray",
+      "group": "character",
+      "color": "cream",
+      "file": "npc_steward_tray.obj",
+      "dims": [
+        0.64,
+        0.64,
+        0.1445
+      ],
+      "vertices": 884,
+      "triangles": 1764,
+      "bytes": 73939
+    },
+    {
+      "id": "npc_shoulder_radio",
+      "group": "character",
+      "color": "dash_navy",
+      "file": "npc_shoulder_radio.obj",
+      "dims": [
+        0.11,
+        0.093,
+        0.325
+      ],
+      "vertices": 234,
+      "triangles": 464,
+      "bytes": 17138
     },
     {
       "id": "work_cargo_ribs",

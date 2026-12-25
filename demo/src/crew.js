@@ -13,6 +13,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { CharacterRig } from './character.js';
 import { createModel } from './assets.js';
 import { ROLES } from './game.js';
+import { ROSTER, rankById } from './roster.js';
 import { LIMITS } from './rigMath.js';
 
 export const ROLE_TAGS = Object.freeze({
@@ -24,6 +25,48 @@ export const ROLE_TAGS = Object.freeze({
   captain: '全船总指挥',
 });
 export const CREW_ROLE_IDS = Object.freeze(['captain', 'chiefEngineer', 'chiefMate', 'bosun', 'ratedSeafarer']);
+
+// v1.13: the 13 non-core roster posts get their own 3D actors in a separate
+// layer. The six named core crew (ROLES / CREW_ROLE_IDS) stay untouched in
+// CREW_SLOTS and CREW_SCHEDULE; these actors only stand in the roster gallery
+// lineup (and cadetDeck mirrors the player intern in the deck lineup).
+export const ROSTER_CREW_IDS = Object.freeze(ROSTER.filter((r) => !r.roleId).map((r) => r.id));
+export const ROSTER_CAST_IDS = Object.freeze(['cadetDeck', ...ROSTER_CREW_IDS]);
+export const ROSTER_CREW_NAMES = Object.freeze({
+  secondMate: '二副', thirdMate: '三副', carpenter: '木工', qm: '舵工', welder: '焊工',
+  secondEngineer: '大管', thirdEngineer: '二管', fourthEngineer: '三管', eto: '电机员',
+  oiler: '值班机工', cadetEngine: '实习机工', cook: '大厨', steward: '大台', cadetDeck: '实习水手',
+});
+export const ROSTER_CREW_TAGS = Object.freeze({
+  secondMate: '海图导航', thirdMate: '救生消防', carpenter: '木作测量',
+  qm: '手操舵', welder: '电焊气割', secondEngineer: '主机推进',
+  thirdEngineer: '辅机燃油', fourthEngineer: '泵系防污染',
+  eto: '电气自动化', oiler: '机舱巡检', cadetEngine: '跟班轮岗',
+  cook: '伙食厨房', steward: '生活服务', cadetDeck: '跟班学习',
+});
+
+// Resolve either a core ROLES key or a roster post id into the identity used by
+// name tags and suit palettes. Returns null for unknown ids.
+export function crewIdentity(roleId) {
+  if (ROLES[roleId]) {
+    return {
+      roleId, core: true,
+      name: roleId === 'intern' ? '你' : ROLES[roleId].name,
+      tag: ROLE_TAGS[roleId] || ROLES[roleId].short,
+      color: ROLES[roleId].color,
+      role: ROLES[roleId],
+    };
+  }
+  const rank = rankById(roleId);
+  if (!rank) return null;
+  return {
+    roleId, core: false,
+    name: ROSTER_CREW_NAMES[roleId] || rank.short,
+    tag: ROSTER_CREW_TAGS[roleId] || rank.title,
+    color: rank.color,
+    rank,
+  };
+}
 
 // v1.10 post micro-motions. They are additive offsets on the existing rigid
 // rig (see rigMath.composePose), never a replacement pose and never a wider
@@ -45,18 +88,34 @@ function roleSeed(roleId) {
 }
 
 const PALETTES = {
-  // 你（实习水手/卡带）：橙帽 + 奶白上衣 + 青绿背带裤，区别于阿岚的奶油帽+橙衣。
+  // v1.15 动森式配色：暖可可短靴 + 珊瑚/杏橙/黄油/薄荷/天蓝/葡萄紫，全船合影是一套色。
+  // 你（实习水手/卡带）：杏橙帽 + 香草奶油上衣 + 蜜桃青背带裤，区别于阿岚的奶油帽+橙衣。
   intern: { cream: 'hull_orange', shirt: 'container_cream', overalls: 'trim_teal', accent: 'container_yellow' },
   // 阿岚 keep the original Sculta palette (cream cap, orange band/shirt, teal overalls).
   ratedSeafarer: {},
-  // 船长：白帽(原 cream 帽体) + 深青帽箍/帽檐 + 金色帽徽/肩章 + 奶白衬衫 + 深青长裤。
-  captain: { shirt: 'cream', overalls: 'dash_navy', boots: 'dash_navy', accent: 'accent' },
-  // 老轨：深青衬衫 + 深青长裤 + 橙色安全帽 + 腰侧工具袋。
-  chiefEngineer: { shirt: 'engine_teal', overalls: 'dash_navy', boots: 'dash_navy', accent: 'container_yellow' },
-  // 大副：奶白衬衫 + 深青长裤 + 白色安全帽 + 金色肩章。
-  chiefMate: { shirt: 'cream', overalls: 'dash_navy', boots: 'dash_navy', accent: 'accent' },
-  // 老周：青绿背带裤 + 橙色高可视背心 + 黄色安全帽。
+  // 船长：白帽(原 cream 帽体) + 蓝莓帽箍/帽檐 + 金色帽徽/肩章 + 香草衬衫 + 蓝莓长裤。
+  captain: { shirt: 'cream', overalls: 'dash_navy', boots: 'cocoa', accent: 'accent' },
+  // 老轨：湖水青衬衫 + 蓝莓长裤 + 杏橙安全帽 + 腰侧工具袋。
+  chiefEngineer: { shirt: 'engine_teal', overalls: 'dash_navy', boots: 'cocoa', accent: 'container_yellow' },
+  // 大副：香草衬衫 + 蓝莓长裤 + 白色安全帽 + 金色肩章。
+  chiefMate: { shirt: 'cream', overalls: 'dash_navy', boots: 'cocoa', accent: 'accent' },
+  // 老周：蜜桃青背带裤 + 杏橙高可视背心 + 黄油安全帽。
   bosun: { overalls: 'trim_teal', shirt: 'hull_orange', accent: 'container_yellow' },
+  // v1.13 全船配员 13 岗 + 列队替身：与六名核心同骨架、按部门/职务区分衣色。
+  cadetDeck: { shirt: 'engine_teal', overalls: 'trim_teal', accent: 'container_yellow' },
+  secondMate: { shirt: 'cream', overalls: 'container_blue', boots: 'cocoa', accent: 'accent' },
+  thirdMate: { shirt: 'cream', overalls: 'dash_navy', boots: 'cocoa', accent: 'container_coral' },
+  carpenter: { shirt: 'container_cream', overalls: 'trim_teal', accent: 'wood_warm' },
+  qm: { shirt: 'container_blue', overalls: 'trim_teal', accent: 'container_yellow' },
+  welder: { shirt: 'container_teal', overalls: 'dash_navy', boots: 'cocoa', accent: 'hull_red' },
+  secondEngineer: { shirt: 'engine_teal', overalls: 'dash_navy', boots: 'cocoa', accent: 'accent' },
+  thirdEngineer: { shirt: 'trim_teal', overalls: 'dash_navy', boots: 'cocoa', accent: 'container_yellow' },
+  fourthEngineer: { shirt: 'engine_teal', overalls: 'trim_teal', accent: 'mint' },
+  eto: { shirt: 'container_cream', overalls: 'dash_navy', boots: 'cocoa', accent: 'container_blue' },
+  oiler: { shirt: 'trim_teal', overalls: 'floor_slate', accent: 'container_yellow' },
+  cadetEngine: { shirt: 'engine_teal', overalls: 'trim_teal', accent: 'container_yellow' },
+  cook: { shirt: 'cream', overalls: 'dash_navy', boots: 'cocoa', accent: 'container_coral' },
+  steward: { shirt: 'cream', overalls: 'container_teal', boots: 'cocoa', accent: 'wood_warm' },
 };
 
 export function crewMaterials(baseMaterials, roleId) {
@@ -71,9 +130,11 @@ export function crewMaterials(baseMaterials, roleId) {
 
 export class CrewActor {
   constructor(lib, baseMaterials, roleId) {
-    if (!ROLES[roleId]) throw new Error(`Unknown crew role: ${roleId}`);
+    const identity = crewIdentity(roleId);
+    if (!identity) throw new Error(`Unknown crew role: ${roleId}`);
     this.roleId = roleId;
-    this.role = ROLES[roleId];
+    this.role = identity.role || null;
+    this.identity = identity;
     this.root = new THREE.Group();
     this.root.name = `crew-${roleId}`;
     this.materials = crewMaterials(baseMaterials, roleId);
@@ -85,7 +146,7 @@ export class CrewActor {
     this._addRoleCostume(lib);
     // Head-top anchor for the HTML name/role tag (world units after rig scale).
     this.labelAnchor = new THREE.Object3D();
-    this.labelAnchor.position.set(0, 0, 2.18);
+    this.labelAnchor.position.set(0, 0, roleId === 'cook' ? 2.52 : 2.22);
     this.rig.root.add(this.labelAnchor);
     this.micro = {
       kind: 'none', yaw: 0, pitch: 0,
@@ -104,33 +165,121 @@ export class CrewActor {
   _helmet(lib, colorHex) {
     const base = this.materials.container_yellow || this.materials.accent;
     const mat = base.clone();
-    mat.color.set(colorHex); mat.roughness = 0.38; mat.metalness = 0.06;
+    mat.color.set(colorHex); mat.roughness = 0.5; mat.metalness = 0.02;
     mat.name = `helmet-${this.roleId}`;
     const mesh = new THREE.Mesh(lib.byId.npc_safety_helmet.geometry, mat);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = `helmet-${this.roleId}`;
     return mesh;
   }
 
+  // Sculta model with a per-role tinted material clone (same geometry/colour
+  // group, different job colour — e.g. wood apron vs cream apron).
+  _tint(lib, id, colorHex) {
+    const entry = lib.byId[id];
+    if (!entry) throw new Error(`Unknown model id: ${id}`);
+    const base = this.materials[entry.color] || this.materials.accent;
+    const mat = base.clone();
+    mat.color.set(colorHex);
+    mat.name = `${id}-${this.roleId}`;
+    const mesh = new THREE.Mesh(entry.geometry, mat);
+    mesh.name = id;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
   _addRoleCostume(lib) {
     const head = this.rig.head, torso = this.rig.torso;
     const opt = { castShadow: true, receiveShadow: true };
+    const gear = (id, parent, colorHex) => parent.add(colorHex ? this._tint(lib, id, colorHex) : createModel(lib, id, this.materials, opt));
+    // Keep the base cream cap but drop its contrast band for officer caps.
+    const hideCapBand = () => { if (this.rig.parts.char_cap_band) this.rig.parts.char_cap_band.visible = false; };
     if (this.roleId === 'captain') {
-      if (this.rig.parts.char_cap_band) this.rig.parts.char_cap_band.visible = false;
-      head.add(createModel(lib, 'npc_captain_visor', this.materials, opt));
-      head.add(createModel(lib, 'npc_captain_braid', this.materials, opt));
-      torso.add(createModel(lib, 'npc_epaulettes', this.materials, opt));
+      hideCapBand();
+      gear('npc_captain_visor', head);
+      gear('npc_captain_braid', head);
+      gear('npc_epaulettes', torso);
     } else if (this.roleId === 'chiefMate') {
       this._hideBaseCap();
-      head.add(this._helmet(lib, 0xf4ecd8)); // white safety helmet
-      torso.add(createModel(lib, 'npc_epaulettes', this.materials, opt));
+      head.add(this._helmet(lib, 0xfff6e4)); // white safety helmet
+      gear('npc_epaulettes', torso);
     } else if (this.roleId === 'chiefEngineer') {
       this._hideBaseCap();
-      head.add(this._helmet(lib, 0xf28b3c)); // orange safety helmet
-      torso.add(createModel(lib, 'npc_toolbelt_pouch', this.materials, opt));
+      head.add(this._helmet(lib, 0xf58c52)); // orange safety helmet
+      gear('npc_toolbelt_pouch', torso);
     } else if (this.roleId === 'bosun') {
       this._hideBaseCap();
-      head.add(this._helmet(lib, 0xffd166)); // yellow safety helmet
-      torso.add(createModel(lib, 'npc_hi_vis_vest', this.materials, opt));
+      head.add(this._helmet(lib, 0xffd46b)); // yellow safety helmet
+      gear('npc_hi_vis_vest', torso);
+    } else if (this.roleId === 'secondMate') {
+      // 二副：驾驶台军官帽（帽檐+金帽箍）+ 金肩章 + 肩挂对讲机。
+      hideCapBand();
+      gear('npc_captain_visor', head);
+      gear('npc_captain_braid', head);
+      gear('npc_epaulettes', torso);
+      gear('npc_shoulder_radio', torso, 0x466a86);
+    } else if (this.roleId === 'thirdMate') {
+      // 三副：军官帽檐 + 珊瑚肩章（救生消防标识）+ 对讲机。
+      hideCapBand();
+      gear('npc_captain_visor', head);
+      gear('npc_epaulettes', torso);
+      gear('npc_shoulder_radio', torso, 0x466a86);
+    } else if (this.roleId === 'qm') {
+      // 舵工：奶油帽 + 蓝衬衫 + 肩挂对讲机。
+      gear('npc_shoulder_radio', torso, 0x466a86);
+    } else if (this.roleId === 'carpenter') {
+      // 木工：黄安全帽 + 木色围裙 + 工具袋。
+      this._hideBaseCap();
+      head.add(this._helmet(lib, 0xffd46b));
+      gear('npc_apron', torso, 0xd69a63);
+      gear('npc_toolbelt_pouch', torso);
+    } else if (this.roleId === 'welder') {
+      // 焊工：面罩+薄荷护目镜片 + 皮围裙 + 工具袋。
+      this._hideBaseCap();
+      gear('npc_welding_mask', head, 0x3e5b71);
+      gear('npc_welding_lens', head, 0x9de5d1);
+      gear('npc_apron', torso, 0xe56f53);
+      gear('npc_toolbelt_pouch', torso);
+    } else if (this.roleId === 'secondEngineer') {
+      // 大管：白安全帽 + 肩章 + 工具袋。
+      this._hideBaseCap();
+      head.add(this._helmet(lib, 0xfff6e4));
+      gear('npc_epaulettes', torso);
+      gear('npc_toolbelt_pouch', torso);
+    } else if (this.roleId === 'thirdEngineer') {
+      // 二管：天蓝安全帽 + 工具袋。
+      this._hideBaseCap();
+      head.add(this._helmet(lib, 0x57a5d3));
+      gear('npc_toolbelt_pouch', torso);
+    } else if (this.roleId === 'fourthEngineer') {
+      // 三管：薄荷安全帽 + 工具袋。
+      this._hideBaseCap();
+      head.add(this._helmet(lib, 0x9de5d1));
+      gear('npc_toolbelt_pouch', torso);
+    } else if (this.roleId === 'eto') {
+      // 电机员 ETO：葡萄紫安全帽 + 对讲机 + 紫色工具袋。
+      this._hideBaseCap();
+      head.add(this._helmet(lib, 0x9c8ad6));
+      gear('npc_shoulder_radio', torso, 0x6f5fb0);
+      gear('npc_toolbelt_pouch', torso, 0x9c8ad6);
+    } else if (this.roleId === 'oiler') {
+      // 值班机工：黄安全帽 + 工具袋。
+      this._hideBaseCap();
+      head.add(this._helmet(lib, 0xffd46b));
+      gear('npc_toolbelt_pouch', torso);
+    } else if (this.roleId === 'cadetEngine') {
+      // 实习机工：奶油帽 + 青绿工装 + 工具袋。
+      gear('npc_toolbelt_pouch', torso);
+    } else if (this.roleId === 'cook') {
+      // 大厨：高筒厨师帽 + 奶白围裙。
+      this._hideBaseCap();
+      gear('npc_chef_toque', head);
+      gear('npc_apron', torso, 0xfff6e6);
+    } else if (this.roleId === 'steward') {
+      // 大台：领结 + 青绿围裙 + 托盘。
+      gear('npc_bow_tie', torso);
+      gear('npc_apron', torso, 0x2fa39b);
+      gear('npc_steward_tray', torso);
     }
     // ratedSeafarer (阿岚) keeps Sculta cream cap + orange shirt + teal overalls.
   }

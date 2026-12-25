@@ -139,6 +139,12 @@ export class GameAudio {
     const p = opts.pitch ?? 0;
     switch (name) {
       case 'ui': this._tone({ freq: 520, freqEnd: 680, dur: 0.06, type: 'triangle', gain: 0.04 }); break;
+      // v1.14: soft boot-on-steel-deck footstep (pitch bumps on sprint).
+      case 'step':
+        if (this._throttle('step', 110)) return true;
+        this._noise({ dur: 0.075, gain: 0.05, filter: 'lowpass', freq: 200 + p * 22, freqEnd: 105, q: 0.7, rate: 0.62 });
+        this._tone({ freq: 86 + p * 7, freqEnd: 56, dur: 0.08, type: 'sine', gain: 0.07, lowpass: 420 });
+        break;
       case 'alert': this._tone({ freq: 760, dur: 0.14, type: 'triangle', gain: 0.055 }); this._tone({ freq: 620, dur: 0.2, type: 'triangle', gain: 0.055, when: 0.16 }); break;
       case 'hook':
         this._tone({ freq: 1380, freqEnd: 1040, dur: 0.12, type: 'sine', gain: 0.062 });
