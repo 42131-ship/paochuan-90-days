@@ -11,7 +11,7 @@
 
 ## 现在可玩：P0 H5 Demo
 
-- **下载离线 Android APK（v1.15.0，约 2.8 MB）**：[release/wode-paochuan-tangping-rensheng-v1.15.0.apk](release/wode-paochuan-tangping-rensheng-v1.15.0.apk) · [GitHub 直链下载](https://github.com/42131-ship/paochuan-90-days/raw/main/release/wode-paochuan-tangping-rensheng-v1.15.0.apk)。Android 7.0+ 横屏，离线 WebView 壳（零权限、无网络请求、含全部 326 件 Sculta OBJ 与 3D 工位），安装后桌面图标「我的跑船躺平人生」；壳源码在 `android/`，重打包脚本 `tools/build_android_apk.py`（详见 [HANDOFF §0](docs/HANDOFF.md)）。
+- **下载离线 Android APK（v1.15.0，约 2.8 MB）**：[release/wode-paochuan-tangping-rensheng-v1.15.0.apk](release/wode-paochuan-tangping-rensheng-v1.15.0.apk) · [GitHub 仓库文件页](https://github.com/42131-ship/paochuan-90-days/blob/main/release/wode-paochuan-tangping-rensheng-v1.15.0.apk) · [Raw 直链下载](https://github.com/42131-ship/paochuan-90-days/raw/main/release/wode-paochuan-tangping-rensheng-v1.15.0.apk)。Android 7.0+ 横屏，离线 WebView 壳（零权限、无网络请求、含全部 326 件 Sculta OBJ 与 3D 工位），安装后桌面图标「我的跑船躺平人生」；壳源码在 `android/`，重打包脚本 `tools/build_android_apk.py`（详见 [HANDOFF §0](docs/HANDOFF.md)）。
 - **直接在手机/电脑浏览器玩 H5**：`cd demo && python -m http.server 8765 --bind 127.0.0.1`，横屏打开 `http://127.0.0.1:8765/`（需本地 HTTP 服务，不能 `file://` 直开）。
 
 - **事件不再是 A/B 选择题（v0.3，用户纠偏，最高优先级）**：现场问题触发后只在**右上角**弹出工作警报（现场播报/需要动作/点按开工），不挡中央驾驶台；玩家先判断下一步，再进入工作台用**真实手势**完成——**绑扎**要拖带过三个导环并按住棘轮左右拉紧到 100%；**除锈**要用钢丝刷来回刷掉锈层露钢、**刷漆**要拿漆刷拖过底板让湿亮新漆覆盖；还有转应急舵机手轮 2 圈、日志铜章拖到签名线、按住水壶注水泡面、按住冷水阀冲脸、按住汽笛拉环长鸣。警报期间班次冻结、跳过按钮禁用，**未完成动作/未收工就不回写数值；先回驾驶台可保留进度再继续**。旧「选项给数值」DOM 已移除。
