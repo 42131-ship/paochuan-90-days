@@ -9,13 +9,13 @@
       "color": "skin",
       "file": "char_head_skin.obj",
       "dims": [
-        0.9214,
-        0.8454,
-        0.7708
+        0.7126,
+        0.7179,
+        0.7452
       ],
-      "vertices": 851,
-      "triangles": 1698,
-      "bytes": 73281
+      "vertices": 1382,
+      "triangles": 2760,
+      "bytes": 123223
     },
     {
       "id": "char_head_hair",
@@ -23,13 +23,13 @@
       "color": "hair",
       "file": "char_head_hair.obj",
       "dims": [
-        0.8755,
-        0.8075,
-        0.5497
+        0.697,
+        0.7132,
+        0.4365
       ],
-      "vertices": 694,
-      "triangles": 1384,
-      "bytes": 59756
+      "vertices": 1544,
+      "triangles": 3084,
+      "bytes": 138275
     },
     {
       "id": "char_head_eye_white",
@@ -37,13 +37,13 @@
       "color": "eye_white",
       "file": "char_head_eye_white.obj",
       "dims": [
-        0.4918,
-        0.0816,
-        0.2407
+        0.3163,
+        0.0358,
+        0.1254
       ],
       "vertices": 532,
       "triangles": 1056,
-      "bytes": 43407
+      "bytes": 42906
     },
     {
       "id": "char_head_eye_ink",
@@ -51,13 +51,13 @@
       "color": "ink",
       "file": "char_head_eye_ink.obj",
       "dims": [
-        0.4797,
-        0.0946,
-        0.445
+        0.2874,
+        0.0408,
+        0.2388
       ],
-      "vertices": 854,
-      "triangles": 1688,
-      "bytes": 73067
+      "vertices": 1564,
+      "triangles": 3100,
+      "bytes": 137469
     },
     {
       "id": "char_head_eye_glint",
@@ -65,13 +65,13 @@
       "color": "eye_white",
       "file": "char_head_eye_glint.obj",
       "dims": [
-        0.3724,
-        0.027,
-        0.091
+        0.2373,
+        0.0128,
+        0.047
       ],
-      "vertices": 208,
-      "triangles": 400,
-      "bytes": 15289
+      "vertices": 256,
+      "triangles": 496,
+      "bytes": 21190
     },
     {
       "id": "char_head_blush",
@@ -79,13 +79,13 @@
       "color": "blush",
       "file": "char_head_blush.obj",
       "dims": [
-        0.7816,
-        0.044,
-        0.1091
+        0.441,
+        0.0134,
+        0.0437
       ],
       "vertices": 364,
       "triangles": 720,
-      "bytes": 29250
+      "bytes": 29387
     },
     {
       "id": "char_cap",
@@ -93,13 +93,13 @@
       "color": "cream",
       "file": "char_cap.obj",
       "dims": [
-        0.7738,
-        0.9097,
-        0.4407
+        0.6406,
+        0.7704,
+        0.3522
       ],
-      "vertices": 873,
-      "triangles": 1742,
-      "bytes": 74211
+      "vertices": 1013,
+      "triangles": 2022,
+      "bytes": 88708
     },
     {
       "id": "char_cap_band",
@@ -107,13 +107,13 @@
       "color": "shirt",
       "file": "char_cap_band.obj",
       "dims": [
-        0.768,
-        0.801,
-        0.113
+        0.654,
+        0.661,
+        0.1015
       ],
-      "vertices": 625,
-      "triangles": 1250,
-      "bytes": 52325
+      "vertices": 750,
+      "triangles": 1500,
+      "bytes": 64415
     },
     {
       "id": "char_neck",
@@ -121,13 +121,13 @@
       "color": "skin",
       "file": "char_neck.obj",
       "dims": [
-        0.3,
-        0.3,
-        0.18
+        0.2549,
+        0.2171,
+        0.2149
       ],
-      "vertices": 50,
-      "triangles": 96,
-      "bytes": 3547
+      "vertices": 201,
+      "triangles": 398,
+      "bytes": 16371
     },
     {
       "id": "char_torso",
@@ -163,13 +163,13 @@
       "color": "overalls",
       "file": "char_bib.obj",
       "dims": [
-        0.32,
-        0.08,
-        0.27
+        0.29,
+        0.075,
+        0.25
       ],
       "vertices": 224,
       "triangles": 444,
-      "bytes": 16757
+      "bytes": 17507
     },
     {
       "id": "char_torso_detail",
@@ -177,13 +177,13 @@
       "color": "accent",
       "file": "char_torso_detail.obj",
       "dims": [
-        0.248,
-        0.068,
-        0.2314
+        0.47,
+        0.1075,
+        0.37
       ],
-      "vertices": 494,
-      "triangles": 976,
-      "bytes": 39908
+      "vertices": 630,
+      "triangles": 1252,
+      "bytes": 47636
     },
     {
       "id": "char_collar",
@@ -191,13 +191,13 @@
       "color": "accent",
       "file": "char_collar.obj",
       "dims": [
-        0.494,
-        0.494,
-        0.084
+        0.364,
+        0.3827,
+        0.0675
       ],
-      "vertices": 512,
-      "triangles": 1024,
-      "bytes": 43581
+      "vertices": 800,
+      "triangles": 1600,
+      "bytes": 68892
     },
     {
       "id": "char_upperarm",
@@ -2018,6 +2018,90 @@
       "vertices": 1280,
       "triangles": 2580,
       "bytes": 113226
+    },
+    {
+      "id": "work_lookout_buoy",
+      "group": "work3d",
+      "color": "hull_red",
+      "file": "work_lookout_buoy.obj",
+      "dims": [
+        1.48,
+        1.48,
+        2.4552
+      ],
+      "vertices": 474,
+      "triangles": 944,
+      "bytes": 38966
+    },
+    {
+      "id": "work_lookout_buoy_lamp",
+      "group": "work3d",
+      "color": "lamp_orange",
+      "file": "work_lookout_buoy_lamp.obj",
+      "dims": [
+        0.8666,
+        0.8535,
+        0.54
+      ],
+      "vertices": 254,
+      "triangles": 504,
+      "bytes": 21538
+    },
+    {
+      "id": "work_lookout_tug",
+      "group": "work3d",
+      "color": "dash_navy",
+      "file": "work_lookout_tug.obj",
+      "dims": [
+        5.2,
+        19.8075,
+        7.5
+      ],
+      "vertices": 553,
+      "triangles": 1102,
+      "bytes": 42410
+    },
+    {
+      "id": "work_lookout_tug_light",
+      "group": "work3d",
+      "color": "lamp_orange",
+      "file": "work_lookout_tug_light.obj",
+      "dims": [
+        4.8512,
+        6.7924,
+        3.822
+      ],
+      "vertices": 456,
+      "triangles": 896,
+      "bytes": 36285
+    },
+    {
+      "id": "work_lookout_rail",
+      "group": "work3d",
+      "color": "wood_warm",
+      "file": "work_lookout_rail.obj",
+      "dims": [
+        4.9,
+        0.26,
+        1.4
+      ],
+      "vertices": 994,
+      "triangles": 2008,
+      "bytes": 77661
+    },
+    {
+      "id": "work_lookout_beacon",
+      "group": "work3d",
+      "color": "container_yellow",
+      "file": "work_lookout_beacon.obj",
+      "dims": [
+        1.9,
+        1.9,
+        3.22
+      ],
+      "vertices": 389,
+      "triangles": 774,
+      "bytes": 31475
     },
     {
       "id": "npc_captain_visor",

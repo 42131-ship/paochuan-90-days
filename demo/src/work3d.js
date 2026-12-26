@@ -177,19 +177,19 @@ export class Work3DStation {
     //   maintenance: bosun(带班)
     this.workCrew = [];
     for (const cfg of [
-      { roleId: 'bosun', rootName: 'cargo', station: 'cargo', tag: '水手长 · 带班', x: -3.72, y: 1.16, yaw: Math.PI + 0.20, scale: 0.70, micro: { kind: 'attend', yaw: 0.16, pitch: 0.05, period: 4.0 } },
-      { roleId: 'ratedSeafarer', rootName: 'cargo', station: 'cargo', tag: '值班水手 · 搭手', x: 2.02, y: 1.12, yaw: Math.PI - 0.18, scale: 0.66, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.6 } },
-      { roleId: 'chiefEngineer', rootName: 'steer', station: 'steering', tag: '轮机长 · 授权旁站', x: 3.62, y: 0.05, yaw: Math.PI - 0.32, scale: 0.68, micro: { kind: 'look', yaw: -0.20, pitch: 0.03, period: 4.4 } },
-      { roleId: 'chiefEngineer', rootName: 'sep', station: 'separator', tag: '轮机长 · 授权旁站', x: 3.55, y: 0.10, yaw: Math.PI - 0.32, scale: 0.68, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.8 } },
-      { roleId: 'bosun', rootName: 'maint', station: 'maintenance', tag: '水手长 · 带班', x: 4.62, y: -0.35, yaw: Math.PI - 0.34, scale: 0.68, micro: { kind: 'attend', yaw: -0.14, pitch: 0.05, period: 3.8 } },
+      { roleId: 'bosun', rootName: 'cargo', station: 'cargo', tag: '水手长 · 带班', x: -3.30, y: 1.05, yaw: 0.28, scale: 0.70, micro: { kind: 'attend', yaw: 0.16, pitch: 0.05, period: 4.0 } },
+      { roleId: 'ratedSeafarer', rootName: 'cargo', station: 'cargo', tag: '值班水手 · 搭手', x: 2.05, y: 0.95, yaw: -0.26, scale: 0.66, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.6 } },
+      { roleId: 'chiefEngineer', rootName: 'steer', station: 'steering', tag: '轮机长 · 授权旁站', x: 1.22, y: 0.05, yaw: 0.55, scale: 0.68, micro: { kind: 'look', yaw: -0.20, pitch: 0.03, period: 4.4 } },
+      { roleId: 'chiefEngineer', rootName: 'sep', station: 'separator', tag: '轮机长 · 授权旁站', x: -1.15, y: 0.05, yaw: -0.42, scale: 0.68, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.8 } },
+      { roleId: 'bosun', rootName: 'maint', station: 'maintenance', tag: '水手长 · 带班', x: 2.40, y: -0.10, yaw: 0.45, scale: 0.68, micro: { kind: 'attend', yaw: -0.14, pitch: 0.05, period: 3.8 } },
       // v1.2 handover desk: 阿岚 fills the log, 大副 reviews; both stay clear of the page/stamp hot zone.
-      { roleId: 'ratedSeafarer', rootName: 'hand', station: 'handover', tag: '值班水手 · 填写交接', x: 2.62, y: -0.28, yaw: Math.PI - 0.30, scale: 0.72, micro: { kind: 'attend', yaw: 0.10, pitch: 0.06, period: 4.2 } },
-      { roleId: 'chiefMate', rootName: 'hand', station: 'handover', tag: '甲板部 · 复核', x: -3.05, y: -0.18, yaw: Math.PI + 0.34, scale: 0.72, micro: { kind: 'nod', yaw: 0.12, pitch: 0.02, period: 5.0 } },
+      { roleId: 'ratedSeafarer', rootName: 'hand', station: 'handover', tag: '值班水手 · 填写交接', x: 2.20, y: 0.42, yaw: 0.42, scale: 0.72, micro: { kind: 'attend', yaw: 0.10, pitch: 0.06, period: 4.2 } },
+      { roleId: 'chiefMate', rootName: 'hand', station: 'handover', tag: '甲板部 · 复核', x: -1.15, y: 0.36, yaw: -0.36, scale: 0.72, micro: { kind: 'nod', yaw: 0.12, pitch: 0.02, period: 5.0 } },
       // v1.4 wash bay: night-watch 阿岚 patrols past the basin while the intern washes up.
-      { roleId: 'ratedSeafarer', rootName: 'wash', station: 'wash', tag: '值班水手 · 巡夜', x: 2.46, y: 0.96, yaw: Math.PI - 0.30, scale: 0.66, micro: { kind: 'scan', yaw: 0.22, period: 4.6 } },
+      { roleId: 'ratedSeafarer', rootName: 'wash', station: 'wash', tag: '值班水手 · 巡夜', x: 1.42, y: 0.58, yaw: 0.38, scale: 0.66, micro: { kind: 'scan', yaw: 0.22, period: 4.6 } },
       // v1.5 departure horn wing: captain orders & inspects, chief engineer witnesses.
-      { roleId: 'captain', rootName: 'horn', station: 'horn', tag: '船长 · 下令验收', x: -2.18, y: 0.78, yaw: Math.PI + 0.34, scale: 0.70, micro: { kind: 'nod', yaw: 0.14, pitch: 0.02, period: 5.2 } },
-      { roleId: 'chiefEngineer', rootName: 'horn', station: 'horn', tag: '轮机长 · 见证', x: 2.58, y: 0.84, yaw: Math.PI - 0.32, scale: 0.68, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.6 } },
+      { roleId: 'captain', rootName: 'horn', station: 'horn', tag: '船长 · 下令验收', x: -1.05, y: 0.22, yaw: 0.36, scale: 0.70, micro: { kind: 'nod', yaw: 0.14, pitch: 0.02, period: 5.2 } },
+      { roleId: 'chiefEngineer', rootName: 'horn', station: 'horn', tag: '轮机长 · 见证', x: 1.80, y: 0.34, yaw: -0.42, scale: 0.68, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.6 } },
     ]) {
       const actor = new CrewActor(lib, materials, cfg.roleId);
       actor.root.position.set(cfg.x, cfg.y, 0);
@@ -1105,7 +1105,10 @@ export class Work3DStation {
   _bind() {
     const toLogical = (e) => {
       const r = this.canvas.getBoundingClientRect();
-      return { x: ((e.clientX - r.left) / Math.max(1, r.width)) * W, y: ((e.clientY - r.top) / Math.max(1, r.height)) * H };
+      // v1.17 full-bleed canvas uses CSS object-fit: cover; invert the cover crop.
+      const scale = Math.max(r.width / W, r.height / H) || 1;
+      const offX = (r.width - W * scale) / 2, offY = (r.height - H * scale) / 2;
+      return { x: (e.clientX - r.left - offX) / scale, y: (e.clientY - r.top - offY) / scale };
     };
     this.canvas.addEventListener('pointerdown', (e) => {
       if (!this.open || this.completed || this.pointer.id !== null) return;
@@ -1210,7 +1213,8 @@ export class Work3DStation {
     if (task.action === 'lashing') {
       this.cargoRoot.visible = true; this.maintRoot.visible = false; this.steerRoot.visible = false; this.sepRoot.visible = false;
       this._showCrewFor('cargo', 'shift1');
-      this.camera.fov = 34; this.camera.position.set(1.55, 3.05, 8.9); this.camera.lookAt(-0.05, 1.25, 0.05);
+      // v1.17 第一人称 POV：站在甲板货箱前 1.8m 眼高，低头看导环与棘轮。
+      this.camera.fov = 58; this.camera.position.set(0.25, 1.82, 5.45); this.camera.lookAt(-0.15, 1.05, 0.55);
       this.sun.position.set(-4.2, 8.2, 7.5); this.fill.position.set(6, 3.5, 4);
       this.state = {
         kind: 'lashing', phase: 'route', next: 0,
@@ -1240,7 +1244,8 @@ export class Work3DStation {
       this.cargoRoot.visible = false; this.maintRoot.visible = true; this.steerRoot.visible = false; this.sepRoot.visible = false;
       // v1.1 wider bay framing: panel remains left/centre, bosun 老周 is
       // visible standing on the floor at right beside the tool cart.
-      this.camera.fov = 39; this.camera.position.set(0.55, 2.72, 8.35); this.camera.lookAt(0.62, 2.02, 0.0);
+      // v1.17 POV：贴近护栏底板，抬手就能刷到漆面。
+      this.camera.fov = 62; this.camera.position.set(0.10, 1.72, 4.05); this.camera.lookAt(0.0, 1.92, -0.10);
       this.sun.position.set(-3.8, 7.6, 8.4); this.fill.position.set(5.5, 3.2, 5.8);
       const rustDefs = [
         { x: 185, y: 180, rx: 108, ry: 64 }, { x: 360, y: 318, rx: 122, ry: 68 }, { x: 545, y: 190, rx: 92, ry: 58 },
@@ -1301,7 +1306,8 @@ export class Work3DStation {
     this.cargoRoot.visible = false; this.maintRoot.visible = false;
     this.steerRoot.visible = false; this.sepRoot.visible = false;
     this.handRoot.visible = false; this.mealRoot.visible = true;
-    this.camera.fov = 37; this.camera.position.set(0.45, 3.00, 5.90); this.camera.lookAt(0.45, 1.55, 0.0);
+    // v1.17 POV：站在宿舍小桌前，看得到水壶嘴和泡面杯。
+    this.camera.fov = 58; this.camera.position.set(0.35, 1.58, 2.32); this.camera.lookAt(0.36, 0.98, 0.0);
     this.sun.position.set(-3.8, 7.6, 8.4); this.fill.position.set(5.6, 3.4, 6.0);
     this.mealKettle.position.set(MEAL.kettleHome.x, MEAL.kettleHome.y, MEAL.tableTopZ);
     this.mealKettle.rotation.set(0, 0, 0);
@@ -1323,7 +1329,8 @@ export class Work3DStation {
     this.handRoot.visible = false; this.mealRoot.visible = false;
     this.washRoot.visible = true;
     this._showCrewFor('wash', 'night4');
-    this.camera.fov = 37; this.camera.position.set(0.48, 2.88, 4.05); this.camera.lookAt(0.48, 2.10, 0.0);
+    // v1.17 POV：站在盥洗池前，镜面/水龙头/红色冷水阀都在视野里。
+    this.camera.fov = 62; this.camera.position.set(0.30, 1.62, 1.30); this.camera.lookAt(0.30, 1.54, -1.30);
     this.sun.position.set(-3.6, 7.4, 8.2); this.fill.position.set(5.6, 3.4, 6.0);
     this.washWheel.rotation.set(0, 0, 0);
     this.washWater.position.set(WASH.water.x, WASH.water.y, WASH.water.z);
@@ -1345,7 +1352,8 @@ export class Work3DStation {
     this.handRoot.visible = false; this.mealRoot.visible = false; this.washRoot.visible = false;
     this.hornRoot.visible = true;
     this._showCrewFor('horn', 'port');
-    this.camera.fov = 37; this.camera.position.set(0.35, 2.62, 4.55); this.camera.lookAt(0.35, 1.58, 0.0);
+    // v1.17 POV：站在侧翼汽笛台前，伸手够得到拉环。
+    this.camera.fov = 60; this.camera.position.set(0.30, 1.62, 2.15); this.camera.lookAt(0.30, 1.50, -1.40);
     this.sun.position.set(-3.2, 6.8, 7.6); this.fill.position.set(5.2, 3.6, 5.6);
     this.hornRing.position.set(HORN.ringHome.x, HORN.ringHome.y, HORN.ringHome.z);
     this.hornCord.position.set(HORN.ringHome.x, HORN.cordY, HORN.cordTop);
@@ -1366,7 +1374,8 @@ export class Work3DStation {
     this.steerRoot.visible = false; this.sepRoot.visible = false;
     this.handRoot.visible = true;
     this._showCrewFor('handover', 'handover');
-    this.camera.fov = 37; this.camera.position.set(0.65, 3.12, 7.45); this.camera.lookAt(0.65, 1.98, 0.0);
+    // v1.17 POV：俯身在交接桌前，铜章和签名线都在手边。
+    this.camera.fov = 56; this.camera.position.set(1.02, 2.02, 3.55); this.camera.lookAt(0.86, 1.12, 0.05);
     this.sun.position.set(-3.8, 7.6, 8.4); this.fill.position.set(5.6, 3.4, 6.0);
     this.handStamp.position.set(HAND.home.x, HAND.home.y, HAND.deskTopZ);
     this.handStamp.rotation.set(0, 0, 0);
@@ -1387,16 +1396,16 @@ export class Work3DStation {
     this.cargoRoot.visible = false; this.maintRoot.visible = false;
     this.steerRoot.visible = steering; this.sepRoot.visible = !steering;
     this._showCrewFor(steering ? 'steering' : 'separator', steering ? 'storm' : 'shift3');
-    this.camera.fov = steering ? 36 : 36;
+    this.camera.fov = steering ? 58 : 58;
     if (steering) {
-      this.camera.position.set(0.42, 2.05, 8.05); this.camera.lookAt(0.22, 1.88, 0.0);
+      this.camera.position.set(0.12, 1.72, 2.55); this.camera.lookAt(0.0, 1.78, 0.28);
       this.sun.position.set(-3.8, 7.4, 8.0); this.fill.position.set(5.2, 3.1, 5.6);
       this.steerWheel.position.set(0, -0.30, 1.82);
       this.steerWheel.rotation.set(0, 0, 0);
       this.steerNeedle.rotation.y = -135 * Math.PI / 180;
       this._setLamp(this.steerLamps, false, 0);
     } else {
-      this.camera.position.set(0.46, 2.08, 8.20); this.camera.lookAt(0.25, 1.86, 0.0);
+      this.camera.position.set(0.72, 1.72, 3.05); this.camera.lookAt(0.68, 1.54, 0.28);
       this.sun.position.set(-3.4, 7.2, 8.2); this.fill.position.set(5.0, 3.0, 6.0);
       this.sepWheel.position.set(1.28, -0.28, 1.62);
       this.sepWheel.rotation.set(0, 0, 0);

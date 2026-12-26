@@ -1,11 +1,11 @@
 # 《我的跑船躺平人生》项目交接文档
 
-> 最后更新：2026-12-26（Asia/Shanghai，v1.15 动森式暖绘本画风迭代 + 离线 Android APK v1.15.0 入库 + v1.13~v1.15 全量收束推送与远程验收）  
-> 当前版本：**P0 H5 Demo v1.15 · 《我的跑船躺平人生》**（原名《跑船90天》；仓库 slug/目录仍为 `paochuan-90-days`；离线 Android APK 同版本 v1.15.0）  
+> 最后更新：2026-12-26（Asia/Shanghai，v1.18 美术略拟真 + 数值口径面板 + 实体碰撞与门窗互动 + 19 岗职责板；已全量回归、重打 v1.18.0 APK 并推送）  
+> 当前版本：**P0 H5 Demo v1.18 · 《我的跑船躺平人生》**（`demo/package.json 1.18.0`；`release/wode-paochuan-tangping-rensheng-v1.18.0.apk` 离线 APK 同版本，v1.15.0 保留作历史）  
 > 仓库：<https://github.com/42131-ship/paochuan-90-days>  
 > 最新提交（已推送 `origin/main` 的基线）：交接文档与远程验收回填（以 `git log -1` 为准）→ `811ba5d`（feat: ship v1.15 cozy storybook art and offline Android APK）→ `aae6b02`（上一远程基线）；完整提交号与验证结果见 §10～§11  
 > 本地工作目录：本轮开发库 `D:\C_Migration\Documents\Trae-CN\default\paochuan-90-days`（`C:\Users\Administrator\Documents\Trae-CN\default\paochuan-90-days` 是指向它的目录联接）；历史副本 `D:\Downloads\我的跑船躺平人生`；试玩地址：在 `demo/` 起 `python -m http.server 8765 --bind 127.0.0.1` 后开 <http://127.0.0.1:8765/>
-> 离线 APK 下载：[GitHub 仓库文件页](https://github.com/42131-ship/paochuan-90-days/blob/main/release/wode-paochuan-tangping-rensheng-v1.15.0.apk)（点 Download / Raw）· [Raw 直链](https://github.com/42131-ship/paochuan-90-days/raw/main/release/wode-paochuan-tangping-rensheng-v1.15.0.apk)（约 2.8 MB，Android 7.0+ 横屏，零权限离线；远程文件已通过全新浅克隆与 GitHub API 完整下载校验，SHA-256 `9A3CB01925FE82FF94531C2E4C16517891683A868F86C3D620BAC253AD86ABFE`）
+> 离线 APK 下载：[release/wode-paochuan-tangping-rensheng-v1.18.0.apk](release/wode-paochuan-tangping-rensheng-v1.18.0.apk) · [GitHub 仓库文件页](https://github.com/42131-ship/paochuan-90-days/blob/main/release/wode-paochuan-tangping-rensheng-v1.18.0.apk) · [Raw 直链](https://github.com/42131-ship/paochuan-90-days/raw/main/release/wode-paochuan-tangping-rensheng-v1.18.0.apk)（3,092,418 B ≈ 2.95 MB，Android 7.0+ 横屏，零权限离线，versionCode 118 / versionName 1.18.0，v2+v3 签名；SHA-256 `5fe5c359ffe3ab0d018b410ba72fbd140d82a7d0361622545933652eaa3e156d`；v1.15.0 文件保留在 `release/` 供历史对照）  
 
 ## 接手第一步（GitHub 全新克隆，60 秒跑起来）
 
@@ -34,6 +34,59 @@ node demo/tests/browser-smoke.mjs   # 最后再跑，不要与 actions-smoke 并
 - **当前边界（诚实）**：单机确定性，无联机/服务器推送；v1.13 起 19 岗均有 3D 立绘（6 名值班核心在八拍主场景实时出现；其余 13 岗在角色图鉴部门列队与配员页入口展示，未进入实时作息/无专属交互动作）；联机/无限模式只有 `docs/GAME_MODES.md` 规格、按钮禁用；生存压力只做软失败，不死亡不删档；Android APK 是离线 WebView 壳（无网络/无内购/无更新），**未在真机或模拟器安装实测**（本机 Android SDK 无 emulator/system image，仅做 badging/整包/资源清点/签名校验）；TapTap 线上 H5 主包（968375）与商店图仍是 v1.14 画面。
 - **下一步首选**：① APK 真机验收（把 `release/wode-paochuan-tangping-rensheng-v1.15.0.apk` 装到 Android 7.0+ 手机横屏实测 WebGL/音效/触控/返回键/断点续玩；本机未实测）；② TapTap 同步 v1.15（重新上传 v1.15 H5 包替换 968375、重拍商店截图/banner/宣传图；之后需用户明确授权 privacy/AI/适龄独立提审、整版提审与发布）；③ 事件池向 100+ 扩并给各船期种子加权专属人物事件；④ 让 13 岗以「非值班补充/靠港/用餐」等低冲突方式进入实时主场景并补专属微动作（需同步测试与热区）；⑤ 联机/云存档与 10 人列队 draw call 优化。
 - **交付卫生**：接手前 `git status` 应为 clean 且 `main` 与 `origin/main` 同点；若显示 ahead 再 `git push origin main`。本机 `D:\Downloads\我的跑船躺平人生` 只是同一仓库的历史工作副本，不是唯一来源。
+
+## 0. v1.18 增量导读（最新，覆盖下文 v1.17 及更早旧值）
+
+- **用户指令**：「继续渲染和检查现有所有建模资产和模型人物，现在还是太低龄像是早教动画一样，略微拟真一点，把数值同步成会影响什么和不会影响什么，还有检查实体碰撞和门窗互动以及还有很多职责岗位未补充的，本轮做不完的写到交接文档然后全量回归提交到GitHub仓库同步最新APK」。
+- **① 美术略拟真 + 全资产检查**：
+  - `tools/build_sculta_assets.py` 的 CHAR 重建（`--only char_head_ char_cap char_neck char_collar char_torso_detail char_bib`）：头半径 0.41→0.345（头身比约 2.4→2.7 头）、下颌/颧骨转折、耳廓、鼻梁鼻尖、细颈 0.108；杏仁眼白 + 深褐虹膜 + 小双高光 + 上眼睑/弧形眉/小微笑、淡腮红；侧分四束软刘海 + 贴脸鬓角；帽筒 0.298/软顶 0.308/短帽檐；工装加双肩背带、反光腰带、胸袋、拉链门襟与翻领；全部 `solid_check_passed=true`；`RIG`/`LIMITS` 零改动、`rig.test` 仍 55,542。
+  - `demo/src/materials.js` 色板整体去饱和压暗（奶油墙/蜂蜜木/青绿/珊瑚/橙/皮色等约 30 个色道），`demo/src/stage.js` 曝光 1.12→1.02、hemi 2.0→1.35、sun 2.6→2.15、fill 1.0→0.55、roomLamp 16→11；不是换写实贴图，只是让低多边形手办更自然不塑料。
+  - 全资产校验：**332 OBJ / 318,670 三角面 / 12,424,210 B**；332/332 闭合流形（逐边计数=2）、332/332 材质 key 命中 `PALETTE`；分组：character 37 / ship 19 / engine 13 / bridge 15 / corridor 17 / cabin 24 / work3d 156 / port 51。画廊 ship/engine/bridge/corridor/cabin/character/core+deck/engine/catering 视图与 844×390 物资盘点页重新截图复检，无 console error（`.work/shots/gal-v118-*.png`、`char-close-v118.png`、`prep-v2-basic.png`）。
+- **② 数值同步（会影响什么 / 不会影响什么）**：
+  - `demo/src/game.js` 新增 `STAT_RULES`（疲劳/晕船/心理：初始值、警告阈值、结算临界、`affects` / `notAffects` / `relief`）与纯函数 `statWarnings()` / `statCriticalReason()`；`GameSession.warnings` 与 `_pressureReason()` 改为读同一份规则，`game.test` 交叉校验 60/80/85、55/80/90、≤40/≤20/≤8 以及提前下船触发。
+  - UI：HUD `#btnStatGuide`（ⓘ 数值影响）与三枚状态胶囊可点击，打开 `#statGuide` 三卡面板（当前值/初始值、警告阈值、结算临界、✅会影响 / 🚫不会影响 / 缓解措施）+ 脚注（考核分 assessment ≥1 通过、每分奖金 +¥180、基础 ¥7,280；节目效果 ≥12 解锁梗王；被动只结算后生效；隐藏值不在 HUD 展示）。
+  - 口径摘要：三项状态只影响 HUD 警告、任务结算后的提前下船（软重来）、事件卡筛选（≥60 疲劳向 / ≥55 晕船向 / ≤40-45 心理向）、结算峰值与成就「没破防」；**不影响** 8 项动作手势判定/质量评级、考核分与工资、节目效果、物资预算/负重，也不会即时死亡。
+- **③ 实体碰撞与门窗互动**：
+  - 新增纯模块 `demo/src/nav.js`：`ROOM_NAV`（cabin/corridor/bridge 的可行走区域、家具 AABB：床/书桌/圆凳、驾驶台操纵台、门窗热点与半径）、`PLAYER_RADIUS=0.18`、`NPC_RADIUS=0.34`、`fpBasis/localPoint/navBlocked/nearestHotspot/moveWithCollision`、`PEEK_TEXT`、`DOOR_TEXT`。
+  - `main.js`：第一人称移动改为按轴分离的滑动碰撞（家具/墙/仪表台/现场可见 NPC 阻挡，斜向可沿边滑行）；宿舍开场也可在房间内走动、环视、走到门边或窗前；切换房间时回到入口偏移 0。`Stage` 新增 `firstPersonLocalPoint()` 并将 `fpPose` 上限放宽到舱室尺度（x ±3.2 / fwd -3.6..4.4）。
+  - HUD 新增 `#btnInteract`（[E]/点按，仅在热点半径内出现）与 `#peekCaption`（窗外说明 5 秒自动收起）：宿舍门 `cabinDoor` → `leaveCabin()` 推门去驾驶台；宿舍舷窗 `cabinWindow`、走廊舷窗 `corridorPorthole`、驾驶台前窗 `bridgeWindow` → 窗外文案；驾驶台后门、走廊左/右门 → 现场提示文案（不切场景）。
+  - `demo/tests/nav.test.mjs` 新增（67 断言）：包含各房间出生点合法、家具/仪表台/NPC 阻挡、仪表台前停步、沿障碍滑动、BFS 可达性（每个热点都从出生点无穿模走到）、出生点即出现宿舍门提示等；`browser-smoke` 增加 4 条实机输入验证（宿舍门提示、触摸前进被操纵台挡停并出现前窗提示、点击看窗外说明、旋转后控制仍可交互）。
+- **④ 岗位职责补全**：职责板数据源从 6 个核心角色改为 `roster.js` 的 `ROSTER` 全 **19 岗**（甲板 10 / 轮机 7 / 事务 2），新增 `#roleBoardTabs`（全部 19 / 甲板部 10 / 轮机部 7 / 事务部 2）与 `#roleBoardCount`；每张卡展示职级、英文名、证书、配员、上级、职责（≥2 条）与权限边界，核心岗标「值班核心」；`renderRoleBoard/setRoleBoardDept` 导出；`actions-smoke` 断言更新为 19 卡 + 页签 19→7→2→19。
+- **⑤ 全量回归**：`node demo/tests/game.test.mjs` 通过；`node demo/tests/nav.test.mjs` **67**；`node demo/tests/rig.test.mjs` **55,542**；`node demo/tests/actions-smoke.mjs` **49/49**（`.work/actions-v118.log`）；`node demo/tests/browser-smoke.mjs` **49/49**（`.work/browser-v118b.log`，首轮因新增触点释放与旧 `touchCancel` 冲突中断，调整顺序后全过）。
+- **⑥ APK 与推送**：JDK17 使用 `.work/jdk/jdk17.0.21_1`（Amazon Corretto 17.0.21.1，`.work/` 不入库）；`tools/build_android_apk.py` 产出 `release/wode-paochuan-tangping-rensheng-v1.18.0.apk`（3,092,418 B，versionCode 118 / versionName 1.18.0，package `cn.starxin.paochuantangping`，v2+v3 签名，校验含 332 OBJ / `nav.js` / `statGuide` / `roleBoardTabs` / `btnInteract`）。当前提交与推送见文末/`git log -1`（`origin/main` 同步）。
+- **本轮未完成 / 明确边界（下一手继续）**：
+  1. **真机未复测**：测试期间 `adb devices` 为空（设备 `EITSAEUCC6KN6PXS` 断开），v1.16~v1.18 的新画面与新 APK 均未装真机；待在 adb 恢复后 `adb install -r release/wode-paochuan-tangping-rensheng-v1.18.0.apk` 并验证宿舍→驾驶台、碰撞/门窗、数值面板、19 岗板、瞭望与性能。
+  2. **门只做到“提示/宿舍推门”**：驾驶台后门、走廊左右门仅有现场提示文案，不切场景、无门扇开合动画；走廊↔驾驶台↔宿舍仍按班次/入口切换，不是全船连续空间；驾驶台前窗在前操纵台处远眺（交互半径 2.15m），不是走过去趴窗。
+  3. **碰撞为 2D 近似**：圆（玩家 0.18m）对 AABB/圆，无高度、多层甲板、楼梯、斜坡与物理推挤；家具不可翻找/移动；NPC 只挡当前可见者（0.34m 半径），无避让寻路；离泊侧翼 `ship` 仍为小范围固定位（±0.16/±0.10）。
+  4. **美术仍非写实资产**：仍是 Sculta 纯几何 + 单色 PBR 材质，无贴图/法线/软蒙皮/骨骼动画；本轮只做了头脸、比例、工装细节、色板与灯光的「略拟真」，船体/港区/机舱/集装箱等旧资产未逐件重雕；人物仍无嘴部开合、眼神跟随、手指动作。
+  5. **岗位玩法未全覆盖**：19 岗已有职责卡/配员册/图鉴立绘/事件卡，但只有实习水手可玩的 8 个工位（绑扎、舵机、交接章、泡面、分离器、洗脸、刷漆、鸣笛）在甲板/走廊/驾驶台/宿舍；机舱无可进入第一人称房间，ETO/木工/焊工/三副/三管/大厨/大台/值班机工/实习机工等没有专属 3D 工位与操作玩法。
+  6. **数值规则边界**：三项状态不影响动作质量/工资/考核是刻意保持裸装基线（`42/38/72 → 56/47/94、¥7,280`），如后续要加“状态影响表现”需同时改 `STAT_RULES` 与断言；隐藏值 hull/temp/alert/rating 仍不在 HUD 展开；事件筛选只在现有 10 张带阈值事件卡上生效。
+  7. **性能/测试环境**：无真机帧率与触控延迟数据；SwiftShader 无头回归较慢（`actions-smoke` 约 10 分钟、`browser-smoke` 约 4 分钟），真机 GPU 预计显著更快但未量测；未重拍 docs/assets/demo 的 JPG 实拍集（新截图在 `.work/shots/`）。
+- **下一手建议顺序**：A. 真机安装 v1.18.0 验收 + 帧率/触控实测；B. 门窗场景连通（门扇动画/走廊↔驾驶台/宿舍门开合）；C. 机舱第一人称房间 + 1~2 个轮机岗工位（老轨/值班机工）补全；D. 角色细分动作（口型/眼神/手势）与旧资产逐件拟真；E. 状态影响动作表现（若产品确认，需同步 `STAT_RULES` 与全部基线测试）。
+
+## 0. v1.17 增量导读（最新，覆盖下文 v1.16 及更早旧值）
+
+- **用户指令**：「玩法也得迭代，一切都是建立在第一人称视角操作任何操作，而不是像现在宛若 galgame 一样的互动！！」→ v1.17 全面改为第一人称操作范式。
+- **只保留第一人称**：`CAMERA_MODES` 仅 `first`；移除 third/fixed/photo 分支与 `#hud.photo` 使用；`#btnCamera`/菜单按钮改为「第一人称视角归中」（清 `state.look`）。
+- **主场景第一人称可动**：`Stage` 新增 `fpView/fpPose/setFirstPersonPose`；`applyScene` 对 `bridge/cabin/corridor/ship/cabin-first` 全部传 `{firstPerson:true}`，玩家用 `#btnForward` 摇杆/`WASD` 在当前舱室走动（`state.player.x/y` = 横向/前向米偏移，按房间限位），用 `#lookPad`/右手拖动环视（yaw ±0.62 / pitch -0.22..0.26），行走带步伐晃动、脚步声与轻震动。第一人称不再显示玩家 3D 替身/名牌。
+- **离泊场景**：`VIEWS.ship` 改为驾驶台右舷侧翼世界坐标眼高 `[15.8,27.4,46.2]` 望向船首/港区（第一人称）；图鉴「整船」页在 `Stage.setView` 无 `firstPerson` 时仍用原远景沙盘并保留环绕。
+- **八工位全屏 POV**：`Work3DStation` 相机改为眼高贴脸 POV（绑扎/舵机/分离器/保养/交接/泡面/盥洗/汽笛），`#workstation` 去掉奶油卡片与右侧 232px 解说面板——3D 画布 `object-fit:cover` 铺满全屏，新增中心准星 `.ws-reticle`、左上任务胶囊、底部窄动作条（进度+一句提示+38px 收工按钮）；长职责/步骤/coach 文本仍在 DOM 但 `clip-path` 视觉隐藏；`toLogical` 与 `updateWorkCrewLabels`、测试 `map`/`mapPoint` 全部按 cover 裁切逆映射；八工位旁站 NPC 全部移到两侧并面向设备（背对玩家）。
+- **测试**：`game.test` 通过、`rig.test` 55,542、`actions-smoke` **47/47**（`.work/actions-v117.log`）、`browser-smoke` **46/46**（`.work/browser-v117b.log`，含环视/摇杆移动/视角归中/全屏 POV 断言）；`.work/fp-check.mjs` 844×390 真实触摸绑扎 100% 通过；截图 `.work/shots/pov-01..08-*.png`、`fp-cabin-844.png`、`fp-lash-844.png`、`lookout-complete.png`。
+- **边界/未做**：`release/` APK 仍是 v1.15.0（本机无 JDK17，未重打）；实机未连；4 个工位场景外的跨房间走廊仍按班次切换，不连续走全船；部分房间为固定站位 + 小范围移动（眼高机器人机位），非完整物理碰撞；仍保留 HUD 警报卡作为无线电指令入口（点击后进入全屏第一人称操作）。
+
+## 0. v1.16 增量导读（最新，覆盖下文 v1.15 及更早旧值）
+
+- **用户反馈与目标**：①参考《鳌太线》菜单/行前采购做「上船前物资盘点」但不照抄风格；②角色太像“唐氏儿”，要动森式 Q 版可爱；③操作台不是实时、瞭望没有第一人称 3D 动作；④进游戏应该第一人称在船员休息室（自己的房间），不是几个 NPC 盯着。
+- **物资盘点（`#prepare` / `events.js`）**：暖绘本版双栏——左 3D 人物预览（`prepPreviewCanvas`，`CharacterRig` + `OUTFIT_PRESETS` 杏橙/莓果/薄荷/晴空四套换色、拖动/↺↻转视角、预算余额/负重 3.50kg 双仪表、6 条船期种子）；右分类页签 全部/补给/装备/应急 + 2 列物资卡（12 件，含 ¥、重量、效果、+/− 计数）+ 分页（每页 6）+ `一键基础物资`（姜茶 35+晕船贴 30+耳塞 30+雨衣 35+手套 20=¥150）+ 清空 + 确认出发。新增 `raincoat/work_gloves/instant_noodles/hot_water_bottle/sea_band`；被动修正只在完成动作后结算（raincoat 绑扎/保养晕船 -2、gloves 绑扎/保养/排污疲劳 -2、sea_band 每次结算晕船 -1），裸装基线与 `game.test` 基线不变。
+- **角色重雕（`tools/build_sculta_assets.py:CHAR`）**：`char_head_skin/hair/eye_white/eye_ink/eye_glint/blush/cap/cap_band` 经 Sculta 重建：眼距 ±0.115、眼白收窄、竖椭圆大黑瞳 + 双高光、小圆鼻头、三束软刘海 + 鬓角、圆点软眉 + 小微笑、小腮红、圆顶帽略收；`RIG`/`LIMITS`/靴底/躯干半宽不变，`rig.test` 55,542。
+- **第一人称宿舍开局**：`startRun` 新局 `state.cabinIntro=true` → `Stage` 新视角 `cabin-first`（宿舍内眼高 1.55m、轻微呼吸/船摇、无 NPC/无名牌、`beatElapsed` 暂停）；HUD `#cabinIntro` 卡片 + `#btnLeaveCabin`（注意：卡片禁止 transform 入场动画，Chromium 触摸命中会用旧坐标导致点空）；点按后 `leaveCabin()` 进入 `bridge` 并开始计时/警报。`resumeRun` 读档不播宿舍开场；练习任务跳过。两类 smoke 测试补了“新局宿舍 + 推门”断言。
+- **NPC 不盯镜头**：`CREW_SLOTS` 驾驶台/走廊 yaw 改为面向仪表/海窗/侧前方（如老轨 1.18、大副 0.28、船长 -0.42、老周 0.38、阿岚 -0.32），头顶名牌/存在规则不变。
+- **实时驾驶台**：`Stage` 在右控制台挂 `bridge-live-radar`（PlaneGeometry + 512×256 CanvasTexture，9fps 重绘）：雷达扫描扇面/回波点/本船标记 + 航向/航速/水深/横摇实时读数；4 只仪表指针在目标值上叠加海况连续摆动；`updatePlay` 传入 `seaLabel`。
+- **第一人称 3D 瞭望（`demo/src/lookout.js`）**：HUD `#btnLookout`（🔭）打开全屏 `#lookout`：独立 Three 场景（风暴天空/海面/雨线/前景栏杆），拖动 ±0.70/±0.24 环视，准星 ±0.16 NDC 锁定左舷红色浮标 / 右前方拖轮 / 防波堤黄色灯标，逐个「报告目标」，3/3 显示“瞭望完成”；打开时暂停值班计时，关闭/ESC 回驾驶台。新增 6 件 Sculta 资产 `work_lookout_buoy/buoy_lamp/tug/tug_light/beacon/rail`（全部 inspect 闭合）。
+- **HUD 广播条**：缩窄为 `right:calc(230px+safe)` / `width:min(29vw,240px)`，避让 5 个右上按钮（🔭📋🔊🎥☰）。
+- **资产规模**：**332 OBJ / 315,900 三角面 / 12,300,457 B（约 12.0 MB）**：character 37 / ship 19 / engine 13 / bridge 15 / corridor 17 / cabin 24 / work3d **156** / port 51。
+- **自检**：`node demo/tests/game.test.mjs` 通过；`rig.test` **55,542**；`actions-smoke` **47/47**；`browser-smoke` **46/46**（含新增宿舍两断言）；`.work/shot-flow.mjs` 走通 物资盘点/宿舍/实时驾驶台/瞭望 3 目标并保存 `.work/shots/*.png`，无 console error。**未重打 APK**（本机无 JDK17，`.work/jdk` 不在仓库）；`release/` 仍是 v1.15.0。
+- **调研/参考**：本轮 UI 版式按用户提供的《鳌太线》菜单与行前采购截图做结构参考（左侧人物预览/余额/负重、右侧分类+2 列物品卡+数量步进+分页+一键基础物资+确认出发），配色/圆角/字体全部沿用本项目暖绘本风；角色比例参照用户「动物森友会」可爱向反馈，以收窄眼距/大黑瞳双高光/软刘海/小鼻头修正。未引入任何开源代码或外链资源。
 
 ## 0. v1.15 增量导读（最新，覆盖下文 v1.14 及更早旧值）
 

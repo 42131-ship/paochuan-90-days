@@ -48,7 +48,14 @@ async function realClick(selector) {
   await sleep(90);
 }
 let rectCanvas = null;
-const map = (x, y) => ({ x: rectCanvas.left + x / 960 * rectCanvas.width, y: rectCanvas.top + y / 540 * rectCanvas.height });
+// v1.17 full-bleed POV canvas uses CSS object-fit: cover; map logical 960x540 → screen with cover crop.
+const map = (x, y) => {
+  const sc = Math.max(rectCanvas.width / 960, rectCanvas.height / 540) || 1;
+  return {
+    x: rectCanvas.left + (rectCanvas.width - 960 * sc) / 2 + x * sc,
+    y: rectCanvas.top + (rectCanvas.height - 540 * sc) / 2 + y * sc,
+  };
+};
 async function touch(type, pts) { await send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i + 1, radiusX: 6, radiusY: 6, force: 1 })) }); }
 const results = [];
 const check = (name, cond, extra = '') => { results.push({ name, pass: !!cond, extra }); console.log(cond ? 'PASS' : 'FAIL', name, extra); };
@@ -147,6 +154,12 @@ try {
   await waitFor("window.__poachuan && window.__poachuan.state.mode === 'title'", 25000);
   await realClick('#btnStart');
   await sleep(200);
+  // v1.16: a fresh voyage wakes up in the first-person crew cabin; push the door before the watch starts.
+  const cabinStart = await evalJS("window.__poachuan.state.mode === 'play' && window.__poachuan.state.cabinIntro === true && window.__poachuan.state.stage.view === 'cabin-first' && !document.getElementById('cabinIntro').classList.contains('hidden') && window.__poachuan.state.session.beatElapsed === 0");
+  check('fresh run opens first-person inside own crew cabin, shift timer paused until leaving', cabinStart);
+  await realClick('#btnLeaveCabin');
+  await waitFor("window.__poachuan.state.cabinIntro === false && window.__poachuan.state.stage.view === 'bridge'", 3000);
+  await sleep(150);
   // ---- v0.6: WebAudio unlocks on the first real gesture and drives all 8 work actions ----
   await waitFor("window.__poachuan.state.audio && window.__poachuan.state.audio.isRunning && window.__poachuan.state.audio.ambientActive", 3500);
   const so = await evalJS("(()=>{const a=window.__poachuan.state.audio;return {supported:a.supported,unlocked:a.unlocked,running:a.isRunning,ambient:a.ambientActive,total:a.totalVoices,aria:document.getElementById('btnSound').getAttribute('aria-pressed'),text:document.getElementById('btnSound').textContent,ui:a.sfxCounts.ui||0};})()");
@@ -158,10 +171,19 @@ try {
   const unm = await evalJS("(()=>{const a=window.__poachuan.state.audio;return {muted:a.muted,gain:a.master.gain.value,aria:document.getElementById('btnSound').getAttribute('aria-pressed'),text:document.getElementById('btnSound').textContent,ambient:a.ambientActive,stored:localStorage.getItem('pc90-muted-v1')};})()");
   check('second tap unmutes, restores master gain/ambient and clears persisted flag', !unm.muted && unm.gain > 0.5 && unm.aria === 'false' && unm.text === '🔊' && unm.ambient === true && unm.stored === '0', JSON.stringify(unm));
   await realClick('#btnRoles'); await sleep(260);
-  const board = await evalJS("(()=>{const b=document.getElementById('roleBoard');const sh=b.querySelector('.role-board-shell');const cards=[...document.querySelectorAll('#roleBoardGrid .role-card')];return {visible:!b.classList.contains('hidden'),cards:cards.length,roles:cards.map(c=>c.dataset.role),names:cards.map(c=>c.querySelector('h3').innerText.replace(/\\s+/g,' ')),scrollH:sh.scrollHeight,clientH:sh.clientHeight,footer:!!b.querySelector('.role-board-foot'),now:document.getElementById('roleBoardNow').textContent};})()");
+  const board = await evalJS("(()=>{const b=document.getElementById('roleBoard');const sh=b.querySelector('.role-board-shell');const cards=[...document.querySelectorAll('#roleBoardGrid .role-card')];return {visible:!b.classList.contains('hidden'),cards:cards.length,roles:cards.map(c=>c.dataset.role),names:cards.map(c=>c.querySelector('h3').innerText.replace(/\\s+/g,' ')),scrollH:sh.scrollHeight,clientH:sh.clientHeight,overflow:getComputedStyle(sh).overflowY,tabs:!!b.querySelector('#roleBoardTabs'),footer:!!b.querySelector('.role-board-foot'),now:document.getElementById('roleBoardNow').textContent,duties:cards.every(c=>c.querySelectorAll('.role-block ul li').length>=2 && c.querySelector('.role-block.authority p')?.textContent.length>8)};})()");
+  const rosterIds = await evalJS("window.__poachuan.ROSTER.map(r=>r.id)");
+  check('HUD duty board lists all 19 roster posts with duties/authority, live roster line, and scrolls in landscape', board.visible && board.cards === 19 && JSON.stringify(board.roles) === JSON.stringify(rosterIds) && board.names.every(Boolean) && board.duties && board.tabs && board.overflow === 'auto' && board.scrollH >= board.clientH - 1 && board.footer && board.now.includes('值守') && board.now.includes('老轨 机舱值班') && board.now.includes('老周 甲板 · 带班绑扎') && board.now.includes('阿岚 甲板 · 搭手作业'), JSON.stringify({ cards: board.cards, scroll: [board.scrollH, board.clientH], overflow: board.overflow }));
+  await realClick('#roleBoardTabs [data-rbdept="engine"]'); await sleep(140);
+  const bEngine = await evalJS("({cards:document.querySelectorAll('#roleBoardGrid .role-card').length,depts:[...document.querySelectorAll('#roleBoardGrid .role-card')].map(c=>c.dataset.dept),count:document.getElementById('roleBoardCount').textContent})");
+  await realClick('#roleBoardTabs [data-rbdept="catering"]'); await sleep(140);
+  const bCatering = await evalJS("({cards:document.querySelectorAll('#roleBoardGrid .role-card').length,depts:[...document.querySelectorAll('#roleBoardGrid .role-card')].map(c=>c.dataset.dept)})");
+  await realClick('#roleBoardTabs [data-rbdept="all"]'); await sleep(140);
+  const bAll = await evalJS("document.querySelectorAll('#roleBoardGrid .role-card').length");
+  check('duty board department tabs filter 19 -> engine 7 -> catering 2 -> all 19', bEngine.cards === 7 && bEngine.depts.every(d=>d==='engine') && /7 \/ 19/.test(bEngine.count) && bCatering.cards === 2 && bCatering.depts.every(d=>d==='catering') && bAll === 19, JSON.stringify({ bEngine: bEngine.cards, bCatering: bCatering.cards, bAll }));
   await realClick('#btnRoleClose'); await sleep(160);
   const boardClosed = await evalJS("document.getElementById('roleBoard').classList.contains('hidden')");
-  check('HUD crew duty board opens with six named role cards (duties + authority) + live work/rest roster, fits landscape without scrolling, closes cleanly', board.visible && board.cards === 6 && JSON.stringify(board.roles) === JSON.stringify(['intern','chiefEngineer','chiefMate','bosun','ratedSeafarer','captain']) && board.names.every(Boolean) && board.scrollH <= board.clientH + 1 && board.footer && boardClosed && board.now.includes('值守') && board.now.includes('老轨 机舱值班') && board.now.includes('老周 甲板 · 带班绑扎') && board.now.includes('阿岚 甲板 · 搭手作业'), JSON.stringify(board));
+  check('duty board closes cleanly', boardClosed);
   await waitFor("window.__poachuan.state.stage.crewBeat === 'shift1' && document.querySelectorAll('.crew-tag:not(.hidden)').length === 2", 4000);
   const bridgeCrew = await evalJS("(()=>{const p=window.__poachuan;const st=p.state.stage;const tags=[...document.querySelectorAll('.crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent,x:e.style.left,y:e.style.top}));const npc=st.npcs;return {tags,npcCount:npc.size,visible:[...npc.values()].filter(a=>a.root.visible).map(a=>a.roleId),allRigged:[...npc.values()].every(a=>a.rig&&a.rig.parts.char_head_skin&&a.rig.root.visible),caps:{captainVisor:!!npc.get('captain').rig.head.getObjectByName('npc_captain_visor'),engineerHelmet:!!npc.get('chiefEngineer').rig.head.getObjectByName('helmet-chiefEngineer'),bosunVest:!!npc.get('bosun').rig.torso.getObjectByName('npc_hi_vis_vest')}};})()");
   const bridgeTag = (r, n, t) => bridgeCrew.tags.some((x) => x.role === r && x.name === n && x.tag === t && parseFloat(x.x) > 0 && parseFloat(x.y) > 0);
@@ -280,6 +302,8 @@ try {
   check('8-beat work/rest roster matches actual main-scene NPC presence (bridge/corridor/cabin/ship), resting crew absent', presenceBad.length === 0, JSON.stringify(presenceBad));
   // Replay hygiene: "再跑一条船期" must hand back a fresh, unfinished lashing task.
   await realClick('#btnRunAgain');
+  await sleep(160);
+  await realClick('#btnLeaveCabin');
   await waitFor("window.__poachuan.state.mode === 'play' && window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 10000);
   await realClick('#btnOpenTask');
   await sleep(220);

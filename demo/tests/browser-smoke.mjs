@@ -1,8 +1,8 @@
 // Landscape-first UI + input lifecycle smoke test (Edge/Chromium + CDP).
 // Start `python -m http.server 8765 --bind 127.0.0.1` inside demo/ first.
 // Covers: landscape layouts, rotate gate, gallery, on-site alert cue, hands-on
-// lashing with real touch, close-and-resume, third-person hold + rotation,
-// photo mode, pause freeze. Full eight-action run is in actions-smoke.mjs.
+// lashing with real touch, close-and-resume, first-person look + stick move,
+// camera re-centre, pause freeze. Full eight-action run is in actions-smoke.mjs.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -87,7 +87,14 @@ const check = (name, cond, extra = '') => { results.push({ name, pass: !!cond, e
 const inViewport = (b, w, h, pad = 0) => !!b && b.left >= -pad && b.top >= -pad && b.right <= w + pad && b.bottom <= h + pad;
 const W = 844, H = 390;
 let canvasRect = null;
-const mapPoint = (lx, ly) => ({ x: canvasRect.left + lx / 960 * canvasRect.width, y: canvasRect.top + ly / 540 * canvasRect.height });
+// v1.17 POV canvas is full-bleed with object-fit: cover; map logical 960×540 → screen.
+const mapPoint = (lx, ly) => {
+  const sc = Math.max(canvasRect.width / 960, canvasRect.height / 540) || 1;
+  return {
+    x: canvasRect.left + (canvasRect.width - 960 * sc) / 2 + lx * sc,
+    y: canvasRect.top + (canvasRect.height - 540 * sc) / 2 + ly * sc,
+  };
+};
 async function refreshCanvasRect() { canvasRect = await rect('#action3dCanvas'); }
 try {
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
@@ -143,6 +150,12 @@ try {
   await realClick('#btnStart');
   await sleep(200);
   check('start button enters run', await evalJS("window.__poachuan.state.mode === 'play' && window.__poachuan.state.session.beat.id === 'shift1'"));
+  check('fresh run starts in first-person inside own crew cabin before any alert', await evalJS("window.__poachuan.state.cabinIntro === true && window.__poachuan.state.stage.view === 'cabin-first' && !document.getElementById('cabinIntro').classList.contains('hidden') && document.getElementById('alertRail').classList.contains('hidden') && window.__poachuan.state.session.beatElapsed === 0"));
+  const cabinPrompt = await evalJS("(()=>{const b=document.getElementById('btnInteract');return {hidden:b.classList.contains('hidden'),id:b.dataset.interact,kind:b.dataset.kind,text:document.getElementById('interactText').textContent,room:window.__poachuan.state.roomKey};})()");
+  check('cabin spawn shows nearby door prompt from the room collision/nav data', !cabinPrompt.hidden && cabinPrompt.id === 'cabinDoor' && cabinPrompt.kind === 'door' && /推门/.test(cabinPrompt.text) && cabinPrompt.room === 'cabin', JSON.stringify(cabinPrompt));
+  await realClick('#btnLeaveCabin');
+  await sleep(160);
+  check('pushing the cabin door enters the bridge first-person and starts the shift', await evalJS("window.__poachuan.state.cabinIntro === false && window.__poachuan.state.stage.view === 'bridge' && document.getElementById('cabinIntro').classList.contains('hidden')"));
   const alertShown = await waitFor("window.__poachuan.state.session.taskActive && !document.getElementById('alertRail').classList.contains('hidden')", 8000);
   check('incident triggers a right-side work alert, not a modal question', alertShown && await evalJS("document.querySelectorAll('.option-btn').length === 0 && document.getElementById('evOptions') === null"));
   const alertLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {rail:r('#alertRail'),title:document.getElementById('alertTitle').textContent,need:document.getElementById('alertNeed').textContent,line:document.getElementById('alertLine').textContent,skipDisabled:document.getElementById('btnSkip').disabled,skipText:document.getElementById('btnSkip').textContent,status:r('.status-row'),broadcast:r('.broadcast')}; })()`);
@@ -155,8 +168,8 @@ try {
   const wsOpen = await waitFor("window.__poachuan.state.workOpen && !document.getElementById('workstation').classList.contains('hidden')", 4000);
   check('tapping alert opens Sculta 3D hands-on workstation (lashing)', wsOpen && await evalJS("window.__poachuan.state.workEngine === window.__poachuan.state.work3d && window.__poachuan.state.work3d.state.kind === 'lashing'"));
   await sleep(300); await refreshCanvasRect();
-  const wsLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {shell:r('.ws-shell'),stage:r('.ws-stage'),canvas:r('#action3dCanvas'),coach:r('.ws-coach'),steps:document.querySelectorAll('#wsSteps li').length,close:r('#btnWsClose'),doneHidden:document.getElementById('btnTaskDone').classList.contains('hidden'),title:document.getElementById('wsTitle').textContent}; })()`);
-  check('workstation fits landscape: 16:9 action canvas left, coach right, 2 real steps', inViewport(wsLayout.shell, W, H) && inViewport(wsLayout.canvas, W, H) && inViewport(wsLayout.coach, W, H) && wsLayout.canvas.width > wsLayout.canvas.height && wsLayout.canvas.right <= wsLayout.coach.left + 1 && wsLayout.steps === 2 && wsLayout.doneHidden === true, JSON.stringify({ canvas: [Math.round(wsLayout.canvas.width), Math.round(wsLayout.canvas.height)], coachW: Math.round(wsLayout.coach.width) }));
+  const wsLayout = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; const c=getComputedStyle(document.querySelector('#action3dCanvas')); return {shell:r('.ws-shell'),stage:r('.ws-stage'),canvas:r('#action3dCanvas'),coach:r('.ws-coach'),reticle:r('.ws-reticle'),fit:c.objectFit,steps:document.querySelectorAll('#wsSteps li').length,close:r('#btnWsClose'),doneHidden:document.getElementById('btnTaskDone').classList.contains('hidden'),title:document.getElementById('wsTitle').textContent}; })()`);
+  check('first-person POV workstation fills screen: canvas covers viewport (object-fit cover), reticle centred, compact bottom bar, 2 steps kept in DOM', inViewport(wsLayout.shell, W, H) && wsLayout.canvas.width >= W - 2 && wsLayout.canvas.height >= H - 2 && wsLayout.fit === 'cover' && wsLayout.stage.width >= W - 2 && Math.abs((wsLayout.reticle.left + wsLayout.reticle.width / 2) - W / 2) < 2 && Math.abs((wsLayout.reticle.top + wsLayout.reticle.height / 2) - H / 2) < 2 && inViewport(wsLayout.coach, W, H) && wsLayout.coach.bottom <= H + 1 && wsLayout.coach.height < H * 0.45 && wsLayout.steps === 2 && wsLayout.doneHidden === true, JSON.stringify({ canvas: [Math.round(wsLayout.canvas.width), Math.round(wsLayout.canvas.height)], fit: wsLayout.fit, coachH: Math.round(wsLayout.coach.height) }));
 
   // Nothing is rewarded before an actual gesture happens.
   const before = await evalJS("({actions:window.__poachuan.state.session.actions.length,assessment:window.__poachuan.state.session.assessment,taskActive:window.__poachuan.state.session.taskActive})");
@@ -205,37 +218,62 @@ try {
   const collected = await evalJS("(() => {const s=window.__poachuan.state.session; return {actions:s.actions.length,assessment:s.assessment,fatigue:s.stats.fatigue,seasick:s.stats.seasick,sanity:s.stats.sanity,taskActive:s.taskActive,taskResolved:s.taskResolved,alertHidden:document.getElementById('alertRail').classList.contains('hidden'),skipDisabled:document.getElementById('btnSkip').disabled,skipText:document.getElementById('btnSkip').textContent.trim(),broadcast:s.broadcast,toast:!document.getElementById('outcomeToast').classList.contains('hidden')};})()");
   check('collecting writes real action result to stats/assessment/broadcast and unlocks next shift', collected.actions === 1 && collected.assessment === 1 && collected.fatigue === 51 && collected.seasick === 42 && collected.sanity === 73 && collected.taskActive === false && collected.taskResolved === true && collected.alertHidden === true && collected.skipDisabled === false && /下一班/.test(collected.skipText) && collected.broadcast.includes('绑带吃上劲'), JSON.stringify({ stats: [collected.fatigue, collected.seasick, collected.sanity], assessment: collected.assessment, skip: collected.skipText }));
 
-  // ---------- third-person hold + rotation still work ----------
-  await evalJS("document.getElementById('btnCamera').click(); document.getElementById('btnCamera').click();");
-  await sleep(450);
-  const thirdCrew = await evalJS("(()=>{const t=[...document.querySelectorAll('.crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent}));return {tags:t,playerVisible:window.__poachuan.state.stage.rig.root.visible,cameraMode:window.__poachuan.state.cameraMode};})()");
-  check('third-person avatar is YOU with overhead name + role tag; shift1 bridge shows only on-watch captain + chief mate (no off-bridge engineer)', thirdCrew.cameraMode === 'third' && thirdCrew.playerVisible && thirdCrew.tags.some((x) => x.role === 'intern' && x.name === '你' && x.tag === '实习水手') && thirdCrew.tags.some((x) => x.role === 'chiefMate') && thirdCrew.tags.some((x) => x.role === 'captain') && !thirdCrew.tags.some((x) => x.role === 'chiefEngineer'), JSON.stringify(thirdCrew));
-  const third = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {controls:r('#thirdControls'),fwd:r('#btnForward'),skip:r('#btnSkip'),mode:window.__poachuan.state.cameraMode}; })()`);
-  check('third-person controls remain 58px bottom-left after action flow', third.mode === 'third' && third.fwd.width >= 56 && third.fwd.height >= 56 && third.controls.left <= 20 && third.controls.right < third.skip.left && inViewport(third.controls, W, H));
+  // ---------- v1.17 first-person only: look + move + camera reset (no third/photo modes) ----------
+  await evalJS("document.getElementById('btnCamera').click()");
+  await sleep(180);
+  const fpCrew = await evalJS("(()=>{const st=window.__poachuan.state.stage;const t=[...document.querySelectorAll('.crew-tag:not(.hidden)')].map(e=>({role:e.dataset.role,name:e.querySelector('.crew-name')?.textContent,tag:e.querySelector('.crew-role')?.textContent}));return {tags:t,playerRigVisible:st.rig.root.visible,cameraMode:window.__poachuan.state.cameraMode,fpView:st.fpView,fpYaw:st.fpPose.yaw};})()");
+  check('first-person only: no player avatar, cameraMode stays first, on-watch mate + captain visible on bridge, reset centres look', fpCrew.cameraMode === 'first' && fpCrew.fpView === true && fpCrew.playerRigVisible === false && fpCrew.tags.some((x) => x.role === 'chiefMate') && fpCrew.tags.some((x) => x.role === 'captain') && !fpCrew.tags.some((x) => x.role === 'intern') && Math.abs(fpCrew.fpYaw) < 0.02, JSON.stringify(fpCrew));
+  const fpCtl = await evalJS(`(() => { const r=(s)=>{const b=document.querySelector(s).getBoundingClientRect();return {left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};}; return {controls:r('#thirdControls'),fwd:r('#btnForward'),skip:r('#btnSkip'),lookHidden:document.getElementById('lookPad').classList.contains('hidden'),label:document.querySelector('.walk-label')?.innerText||''}; })()`);
+  check('first-person controls: 58px stick bottom-left, look pad active, controls clear of skip button', fpCtl.fwd.width >= 56 && fpCtl.fwd.height >= 56 && fpCtl.controls.left <= 20 && fpCtl.controls.right < fpCtl.skip.left && fpCtl.lookHidden === false && /第一人称/.test(fpCtl.label) && inViewport(fpCtl.controls, W, H));
+  // Drag on the transparent look pad → first-person yaw/pitch change and camera pose follows.
+  await touch('touchStart', [{ x: W * 0.62, y: H * 0.42 }]);
+  await sleep(60);
+  await touch('touchMove', [{ x: W * 0.62 - 46, y: H * 0.42 - 14 }]);
+  await sleep(60);
+  await touch('touchEnd', []);
+  await sleep(260);
+  const looked = await evalJS("({tYaw:window.__poachuan.state.look.tYaw,tPitch:window.__poachuan.state.look.tPitch,yaw:window.__poachuan.state.stage.fpPose.yaw,pitch:window.__poachuan.state.stage.fpPose.pitch})");
+  check('real touch drag on look pad turns the first-person camera (yaw/pitch clamped)', looked.tYaw > 0.10 && looked.tPitch > 0.02 && Math.abs(looked.yaw - looked.tYaw) < 0.08 && Math.abs(looked.pitch - looked.tPitch) < 0.08 && looked.tYaw <= 0.62 + 1e-6 && looked.tPitch <= 0.26 + 1e-6, JSON.stringify(looked));
   const y0 = await evalJS("window.__poachuan.state.player.y");
-  const fx = third.fwd.left + third.fwd.width / 2, fy = third.fwd.top + third.fwd.height / 2;
+  const fx = fpCtl.fwd.left + fpCtl.fwd.width / 2, fy = fpCtl.fwd.top + fpCtl.fwd.height / 2;
   await touch('touchStart', [{ x: fx, y: fy }]);
   await sleep(150);
-  await touch('touchMove', [{ x: fx - 18, y: fy - 14 }]);
-  const advanced = await waitFor(`window.__poachuan.state.player.y > ${y0 + 0.10}`, 6000);
-  const held = await evalJS("({down:document.getElementById('btnForward').classList.contains('down'),y:window.__poachuan.state.player.y})");
-  check('touch hold survives thumb slide (pointer capture) and moves in bounds', advanced && held.down && held.y > y0 + 0.10 && held.y <= 0.82 + 1e-6, `${y0.toFixed(2)} -> ${held.y.toFixed(2)}`);
+  await touch('touchMove', [{ x: fx - 12, y: fy - 16 }]);
+  const advanced = await waitFor(`window.__poachuan.state.player.y > ${y0 + 0.08}`, 6000);
+  const held = await evalJS("({down:document.getElementById('btnForward').classList.contains('down'),x:window.__poachuan.state.player.x,y:window.__poachuan.state.player.y,fwd:window.__poachuan.state.stage.fpPose.fwd})");
+  check('touch hold on stick moves the first-person camera inside room bounds (no third-person body)', advanced && held.down && held.y > y0 + 0.08 && held.y <= 0.40 + 1e-6 && Math.abs(held.fwd - held.y) < 0.05 && Math.abs(held.x) <= 0.52 + 1e-6, `${y0.toFixed(2)} -> ${held.y.toFixed(2)}`);
   await setViewport(390, 844, 1.5);
   await waitFor("document.getElementById('rotateGate').offsetParent !== null", 2500);
   const rot = await evalJS("({gate:!document.getElementById('rotateGate').classList.contains('hidden'),down:document.getElementById('btnForward').classList.contains('down'),t:window.__poachuan.state.session.beatElapsed})");
   await sleep(420);
   const rotT = await evalJS("window.__poachuan.state.session.beatElapsed");
-  check('mid-hold rotation releases thumb and freezes shift behind rotate gate', rot.gate && rot.down === false && rot.t === rotT, JSON.stringify({ down: rot.down, frozen: rot.t === rotT }));
+  check('mid-hold rotation releases stick and freezes shift behind rotate gate', rot.gate && rot.down === false && rot.t === rotT, JSON.stringify({ down: rot.down, frozen: rot.t === rotT }));
   await touch('touchCancel', []);
   await setViewport(W, H, 1.5);
   await waitFor("document.getElementById('rotateGate').offsetParent === null && window.__poachuan.state.layoutLandscape", 2500);
-  check('landscape return keeps third-person controls interactive', await evalJS("window.__poachuan.state.cameraMode === 'third' && !document.getElementById('thirdControls').classList.contains('hidden') && document.getElementById('rotateGate').classList.contains('hidden')"));
+  check('landscape return keeps first-person controls interactive', await evalJS("window.__poachuan.state.cameraMode === 'first' && !document.getElementById('thirdControls').classList.contains('hidden') && document.getElementById('rotateGate').classList.contains('hidden')"));
+  // Camera button now only re-centres the first-person view; there is no third/photo mode.
+  await touch('touchStart', [{ x: W * 0.62, y: H * 0.42 }]); await sleep(40);
+  await touch('touchMove', [{ x: W * 0.62 - 40, y: H * 0.42 }]); await sleep(40); await touch('touchEnd', []);
+  await sleep(180);
+  const beforeReset = await evalJS("({tYaw:window.__poachuan.state.look.tYaw,photo:document.getElementById('hud').classList.contains('photo')})");
   await evalJS("document.getElementById('btnCamera').click()");
   await sleep(180);
-  check('photo mode hides HUD chrome', await evalJS("document.getElementById('hud').classList.contains('photo') && window.__poachuan.state.cameraMode === 'photo'"));
-  await evalJS("document.getElementById('btnCamera').click()");
-  await sleep(160);
-  check('cycle camera back to first', await evalJS("window.__poachuan.state.cameraMode === 'first'"));
+  const afterReset = await evalJS("({tYaw:window.__poachuan.state.look.tYaw,mode:window.__poachuan.state.cameraMode,photo:document.getElementById('hud').classList.contains('photo'),toast:document.getElementById('outcomeToast').textContent})");
+  check('camera button re-centres first-person view only (never photo/third), HUD stays visible', beforeReset.tYaw > 0.08 && afterReset.tYaw === 0 && afterReset.mode === 'first' && afterReset.photo === false && /第一人称视角已归中/.test(afterReset.toast), JSON.stringify({ beforeReset, afterReset }));
+  // v1.18 real-solid collision + bridge window interaction: approach the console, hold forward, stop at its edge.
+  await evalJS("(()=>{const s=window.__poachuan.state;s.player.x=0;s.player.y=3.24;s.player.vx=0;s.player.vy=0;})()");
+  await sleep(140);
+  await touch('touchStart', [{ x: fx, y: fy }]);
+  await sleep(60);
+  await touch('touchMove', [{ x: fx, y: fy - 18 }]);
+  await waitFor("window.__poachuan.state.player.y > 3.255", 5000);
+  await sleep(500);
+  await touch('touchEnd', []); await sleep(160);
+  const navCheck = await evalJS("(()=>{const p=window.__poachuan;const lp=p.state.stage.firstPersonLocalPoint();const b=document.getElementById('btnInteract');return {lp,offY:p.state.player.y,interact:p.state.interact?.id||null,btnHidden:b.classList.contains('hidden'),text:document.getElementById('interactText').textContent};})()");
+  check('bridge console collision stops forward walk and nearby window prompt appears', navCheck.offY <= 3.27 + 1e-3 && navCheck.lp.y <= 1.12 + 1e-3 && navCheck.lp.y > 0.5 && navCheck.interact === 'bridgeWindow' && !navCheck.btnHidden && /前窗/.test(navCheck.text), JSON.stringify(navCheck));
+  const peekRes = await evalJS("(()=>{document.getElementById('btnInteract').click();const c=document.getElementById('peekCaption');return {id:window.__poachuan.state.peek?.id||null,hidden:c.classList.contains('hidden'),text:c.textContent};})()");
+  check('bridge window interaction shows outside caption without pausing the shift', peekRes.id === 'bridgeWindow' && peekRes.hidden === false && /驾驶台前窗/.test(peekRes.text), JSON.stringify(peekRes));
 
   // ---------- pause menu freeze ----------
   await realClick('#btnMenu');

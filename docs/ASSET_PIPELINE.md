@@ -59,3 +59,15 @@
 | **合计** | **326** | **305,222 三角面 · 11,848,680 B（约 11,571 KiB / 11.30 MiB）OBJ**；其中 character 30,484（v1.13 新增 7 件岗位装备 7,280）、ship 47,744、port 77,062、bridge 11,218、corridor 8,292、cabin 12,688、work3d 107,860 三角面 |
 
 构建脚本结束时会重新打印资产数、三角面总数、包体大小；`index.json` 是运行时唯一资产清单。
+
+## v1.16 增补（2026-12-26）
+
+- 角色头脸重雕：`char_head_skin/hair/eye_white/eye_ink/eye_glint/blush/cap/cap_band`（`--only char_head_ char_cap`），`RIG`/`LIMITS`/靴底包络不变。
+- 瞭望与目标 6 件（`work3d` 组）：`work_lookout_buoy`、`work_lookout_buoy_lamp`、`work_lookout_tug`、`work_lookout_tug_light`、`work_lookout_beacon`、`work_lookout_rail`（`--only work_lookout_`）。
+- 全库 **332 OBJ / 315,900 三角面 / 12,300,457 B**：character 37 / ship 19 / engine 13 / bridge 15 / corridor 17 / cabin 24 / work3d 156 / port 51。运行期新增的 `bridge-live-radar` 雷达屏、`lookoutCanvas` 场景与角色预览 CanvasTexture 属运行时材质/独立 Three 场景，不计入 OBJ。
+
+## v1.18 增补（2026-12-26）
+
+- 角色重雕（Sculta `--only char_head_ char_cap char_neck char_collar char_torso_detail char_bib`）：`char_head_skin` 0.713×0.718×0.745 m（2760 tris）、`char_head_hair` 0.697×0.713×0.437（3084）、`char_head_eye_white/eye_ink/eye_glint/blush`、`char_cap` 0.641×0.770×0.352（2022）、`char_cap_band`、`char_neck`（0.255×0.217×0.215）、`char_collar`、`char_torso_detail`（0.47×0.108×0.37）、`char_bib`（0.29×0.075×0.25）；全部 `solid_check_passed=true`，`RIG`/`LIMITS`/手部-货箱-脚底包络未改。
+- 全库校验：**332 OBJ / 318,670 三角面 / 12,424,210 B**；332/332 闭合流形（逐边计数均 2），332/332 材质 key 命中 `materials.js` PALETTE；分组不变：character 37 / ship 19 / engine 13 / bridge 15 / corridor 17 / cabin 24 / work3d 156 / port 51。
+- 新增国家/代码资产：无。碰撞/门窗/数值为纯逻辑（`nav.js`、`game.js`、`main.js`），不产生 OBJ。

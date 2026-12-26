@@ -2,22 +2,27 @@ import * as THREE from '../vendor/three.module.min.js';
 import { loadAssetLibrary } from './assets.js';
 import { createMaterials } from './materials.js';
 import { Stage } from './stage.js';
-import { GameSession, TASKS, VOYAGE_META, ROLES, CREW_SCHEDULE, PRACTICE_TASKS } from './game.js';
+import { GameSession, TASKS, VOYAGE_META, ROLES, CREW_SCHEDULE, PRACTICE_TASKS, STAT_RULES, INITIAL_STATS } from './game.js';
 import {
-  LOADOUT_BUDGET, LOADOUT_ITEMS, VOYAGE_SEEDS, seedForVoyage, ACHIEVEMENTS,
+  LOADOUT_BUDGET, LOADOUT_CAPACITY, LOADOUT_CATEGORIES, LOADOUT_ITEMS, VOYAGE_SEEDS, seedForVoyage, ACHIEVEMENTS,
   normalizeLoadout, loadoutItem, getSeaState,
 } from './events.js';
 import { RIG, LIMITS } from './rigMath.js';
 import { ActionStation } from './actions.js';
 import { Work3DStation } from './work3d.js';
+import { Lookout3D } from './lookout.js';
+import { ROOM_NAV, PLAYER_RADIUS, PEEK_TEXT, DOOR_TEXT, fpBasis, localPoint, navBlocked, nearestHotspot } from './nav.js';
 import { GameAudio } from './audioscape.js';
-import { CREW_ROLE_IDS, ROSTER_CAST_IDS, crewIdentity } from './crew.js';
+import { CREW_ROLE_IDS, ROSTER_CAST_IDS, crewIdentity, crewMaterials, OUTFIT_PRESETS, applyOutfitToRig } from './crew.js';
+import { CharacterRig } from './character.js';
 import { DEPARTMENTS, ROSTER, rosterByDept, rankById, crewNameForRank, cardsForRank, rosterStats } from './roster.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const TAU = Math.PI * 2;
-const ROLE_ORDER = ['intern', 'chiefEngineer', 'chiefMate', 'bosun', 'ratedSeafarer', 'captain'];
+// v1.18 岗位职责板数据来自 roster.js 全船 19 岗（ROSTER，甲板10/轮机7/事务2）。
+const ROSTER_BY_ID = Object.fromEntries(ROSTER.map((r) => [r.id, r]));
+const ROLE_BOARD_DEPTS = ['all', 'deck', 'engine', 'catering'];
 
 function dutyChainHTML(task, compact = false) {
   const role = (id) => ROLES[id] || null;
@@ -35,16 +40,84 @@ function dutyChainHTML(task, compact = false) {
   return `<span class="duty-kind">岗位职责 · ${task.department || ''}</span><span class="duty-chips">${flow.map((f) => `<b><i>${f[0]}</i>${f[1]}</b>`).join('')}</span>`;
 }
 
-function initRoleBoard() {
-  const grid = $('roleBoardGrid'); if (!grid) return;
-  grid.innerHTML = ROLE_ORDER.map((id) => {
-    const r = ROLES[id]; const sup = r.supervisor ? ROLES[r.supervisor] : null;
-    return `<article class="role-card" data-role="${id}" style="--role-color:${r.color}">`
-      + `<div class="role-card-top"><span class="role-badge">${r.badge}</span><h3>${r.name}<small>${r.title}</small></h3></div>`
-      + `<div class="role-dept">${r.department}${sup ? ` · 上级：${sup.name}（${sup.short}）` : ' · 直接向船东/公司负责'}</div>`
-      + `<div class="role-block"><b>职责</b><ul>${r.duties.map((d) => `<li>${d}</li>`).join('')}</ul></div>`
-      + `<div class="role-block authority"><b>权限边界</b><p>${r.authority}</p></div></article>`;
+// ---------------------------------------------------------------------------
+// v1.18 数值规则说明：读 STAT_RULES（game.js 单一事实源），显示每项状态
+// 会影响什么 / 不会影响什么 / 如何缓解；数值随当前会话实时刷新。
+// ---------------------------------------------------------------------------
+const STAT_COLOR = { fatigue: '#d9773f', seasick: '#2e938c', sanity: '#cf6a6a' };
+
+function renderStatGuide(focusKey = '') {
+  const grid = $('statGuideGrid'); if (!grid) return;
+  const s = state.session?.stats || INITIAL_STATS;
+  grid.innerHTML = Object.values(STAT_RULES).map((r) => {
+    const v = Math.round(Number(s?.[r.key] ?? r.start));
+    const warnTxt = r.warn.map(([th, label]) => `${r.dir === 'below' ? '≤' : '≥'}${th} ${label}`).join(' · ');
+    const critTxt = `${r.critical.op === '>=' ? '≥' : '≤'}${r.critical.value} ${r.critical.label}`;
+    return `<article class="sg-card${focusKey === r.key ? ' focus' : ''}" data-sg="${r.key}" style="--sg-color:${STAT_COLOR[r.key] || '#b8602f'}">`
+      + `<div class="sg-card-top"><span class="sg-ico">${r.icon}</span><div>`
+      + `<h3>${r.label}<b data-sg-val="${r.key}">${v}</b></h3>`
+      + `<small>初始 ${r.start} · 当前 0–100</small></div></div>`
+      + `<p class="sg-thresholds">警告：${warnTxt}<br>结算临界：<b>${critTxt}</b></p>`
+      + `<div class="sg-section affects"><b>✅ 会影响</b><ul>${r.affects.map((x) => `<li>${x}</li>`).join('')}</ul></div>`
+      + `<div class="sg-section not"><b>🚫 不会影响</b><ul>${r.notAffects.map((x) => `<li>${x}</li>`).join('')}</ul></div>`
+      + `<p class="sg-relief"><b>缓解</b>：${r.relief}</p>`
+      + `</article>`;
   }).join('');
+  const foot = $('statGuideFoot');
+  if (foot) foot.innerHTML = '<b>其它计数</b>：考核分 assessment ≥1 才通过，基础工资 ¥7,280，每 1 分奖金 +¥180；节目效果 meme ≥12 解锁成就「梗王」；物资被动的减益/加成只在对应动作<b>结算后</b>生效，不改变裸装基线（42/38/72 → 56/47/94、¥7,280）。隐藏值（船体/温度/警报）不在 HUD 显示。';
+}
+
+function openStatGuide(key = '') {
+  if (state.mode !== 'play' && state.mode !== 'title') return;
+  if (state.mode === 'play') { closeSheet(); closeRoleBoard(); closeBag(); closeHowto(); closeModes(); closeProfile(); }
+  renderStatGuide(key);
+  $('statGuide')?.classList.remove('hidden');
+  state.audio?.sfx('ui');
+}
+
+function closeStatGuide() {
+  $('statGuide')?.classList.add('hidden');
+}
+
+let roleBoardDept = 'all';
+
+function roleCardHTML(r) {
+  const dept = DEPARTMENTS.find((d) => d.id === r.dept);
+  const sup = r.supervisor ? ROSTER_BY_ID[r.supervisor] : null;
+  const coreRole = r.roleId ? ROLES[r.roleId] : null;
+  const meta = [dept?.name || r.dept, r.level, r.cert, r.berth, r.manning].filter(Boolean);
+  return `<article class="role-card" data-role="${r.id}" data-dept="${r.dept}" style="--role-color:${r.color}">`
+    + `<div class="role-card-top"><span class="role-badge">${r.level}</span><h3>${r.title}<small>${r.en}</small></h3>${coreRole ? '<span class="role-core-tag">值班核心</span>' : ''}</div>`
+    + `<div class="role-dept">${meta.map((x, i) => (i === 0 ? `<b>${x}</b>` : x)).join(' · ')}</div>`
+    + `<div class="role-dept role-sup">上级：${sup ? sup.title : '船东/公司'}${r.optional ? ` · ${r.note || '部分船型配置'}` : ''}</div>`
+    + `<div class="role-block"><b>职责</b><ul>${r.duties.map((d) => `<li>${d}</li>`).join('')}</ul></div>`
+    + `<div class="role-block authority"><b>权限边界</b><p>${r.authority}</p></div></article>`;
+}
+
+// v1.18 岗位职责板：全船 19 岗（ROSTER）+ 部门筛选（甲板 10 / 轮机 7 / 事务 2）。
+function renderRoleBoard(dept = roleBoardDept) {
+  roleBoardDept = ROLE_BOARD_DEPTS.includes(dept) ? dept : 'all';
+  const grid = $('roleBoardGrid'); if (!grid) return;
+  const list = roleBoardDept === 'all' ? ROSTER : rosterByDept(roleBoardDept);
+  grid.dataset.dept = roleBoardDept;
+  grid.innerHTML = list.map(roleCardHTML).join('');
+  $('roleBoardTabs')?.querySelectorAll('[data-rbdept]').forEach((b) => {
+    const on = b.dataset.rbdept === roleBoardDept;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const count = $('roleBoardCount');
+  if (count) count.textContent = `显示 ${list.length} / ${ROSTER.length} 岗`;
+}
+
+function setRoleBoardDept(dept) {
+  if (!ROLE_BOARD_DEPTS.includes(dept)) return;
+  renderRoleBoard(dept);
+  state.audio?.sfx('ui');
+}
+
+function initRoleBoard() {
+  renderRoleBoard('all');
 }
 
 function initCrewLabels() {
@@ -124,8 +197,10 @@ function updateWorkCrewLabels() {
     el.classList.remove('hidden');
     el.style.opacity = (d.fade ?? 1).toFixed(2);
     const roleEl = el.querySelector('.crew-role'); if (roleEl) roleEl.textContent = d.tag;
-    el.style.left = `${(cr.left - lr.left + d.nx * cr.width).toFixed(1)}px`;
-    el.style.top = `${(cr.top - lr.top + d.ny * cr.height).toFixed(1)}px`;
+    // v1.17 全屏 POV 画布用 object-fit: cover 居中裁切，名牌按 cover 缩放/裁切落点。
+    const sc = Math.max(cr.width / 960, cr.height / 540) || 1;
+    el.style.left = `${(cr.left - lr.left + cr.width / 2 + (d.nx - 0.5) * 2 * 480 * sc).toFixed(1)}px`;
+    el.style.top = `${(cr.top - lr.top + cr.height / 2 + (d.ny - 0.5) * 2 * 270 * sc).toFixed(1)}px`;
   }
   for (const [roleId, el] of state._workCrewTags || []) if (!seen.has(roleId)) el.classList.add('hidden');
 }
@@ -138,9 +213,9 @@ function updateCrewLabels() {
   // Screen-space crew tags belong to the live 3D view: hide them behind any
   // full-screen overlay (settlement, menu, duty board, help), otherwise the
   // z-index:7 tag layer floats on top of the settlement card's buttons.
-  const overlayOpen = ['menuSheet', 'roleBoard', 'howto', 'modeSelect', 'settlement']
+  const overlayOpen = ['menuSheet', 'roleBoard', 'howto', 'modeSelect', 'settlement', 'statGuide']
     .some((id) => !$(id).classList.contains('hidden'));
-  const hide = state.mode !== 'play' || state.workOpen || overlayOpen || state.cameraMode === 'photo' || !state.stage?.getCrewLabelData;
+  const hide = state.mode !== 'play' || state.workOpen || overlayOpen || state.lookoutOpen || state.cameraMode === 'photo' || !state.stage?.getCrewLabelData;
   layer.classList.toggle('hidden', hide);
   if (hide) return;
   const rect = layer.getBoundingClientRect();
@@ -162,7 +237,7 @@ function updateCrewLabels() {
 // sprint + analog stick magnitude); look is a clamped camera orbit offset.
 function newPlayerState() {
   return {
-    x: 0, y: -0.12, yaw: 0, targetYaw: 0, vx: 0, vy: 0, speed: 0,
+    x: 0, y: 0, yaw: 0, targetYaw: 0, vx: 0, vy: 0, speed: 0,
     bobPhase: 0, stepDist: 0, stepAlt: 1,
     joy: { x: 0, y: 0, mag: 0, id: null, active: false },
     keys: { up: false, down: false, left: false, right: false, sprint: false },
@@ -203,6 +278,14 @@ const state = {
   work3d: null,
   workEngine: null,
   workOpen: false,
+  cabinIntro: false,
+  fpBounds: { x: 0.52, fwd: 0.40 },
+  roomKey: null,
+  roomNav: null,
+  interact: null,
+  peek: null,
+  lookout: null,
+  lookoutOpen: false,
   actionDone: false,
   alertTaskId: null,
   _coachKey: '',
@@ -216,16 +299,14 @@ const state = {
   portraitGateDismissed: false,
   layoutLandscape: true,
   eventKey: '',
-  prep: { loadout: [], seed: null },
+  prep: { loadout: [], seed: null, outfit: 'apricot', cat: 'all', page: 0 },
   bagKey: '',
   profileTab: 'log',
 };
 
+// v1.17 全程只用第一人称：没有第三人称/截图/固定机位切换。
 const CAMERA_MODES = [
-  { id: 'first', label: '第一人称 · 低晃动' },
-  { id: 'fixed', label: '固定舱内 · 不晃' },
-  { id: 'third', label: '第三人称 · 可走动' },
-  { id: 'photo', label: '截图模式 · 隐藏 HUD' },
+  { id: 'first', label: '第一人称 · 眼高视角' },
 ];
 const SCENE_LABELS = { bridge: '驾驶台', corridor: '走廊', cabin: '宿舍', ship: '整船 · 离泊港区' };
 const GALLERY_VIEWS = { ship: 'ship', engine: 'engine', bridge: 'bridge-photo', corridor: 'corridor', cabin: 'cabin', character: 'stage' };
@@ -376,6 +457,11 @@ function openTitle() {
   state.mode = 'title';
   state.session = null;
   state.workOpen = false;
+  state.roomKey = null; state.roomNav = null; state.interact = null; state.peek = null;
+  clearTimeout(state._peekTimer);
+  $('btnInteract')?.classList.add('hidden');
+  $('peekCaption')?.classList.add('hidden');
+  if (state.lookoutOpen) { state.lookoutOpen = false; state.lookout?.close(); $('lookout')?.classList.add('hidden'); }
   state.actionDone = false;
   state.alertTaskId = null;
   state.actions?.reset();
@@ -411,7 +497,9 @@ function openTitle() {
 }
 
 function startRun(opts = {}) {
-  const prep = opts.prepare === false ? { loadout: [], seed: null } : readPrep();
+  const savedPrep = readPrep();
+  const prep = opts.prepare === false ? { ...savedPrep, loadout: [], seed: null } : savedPrep;
+  const outfit = OUTFIT_PRESETS[opts.outfit] ? opts.outfit : (savedPrep.outfit || 'apricot');
   const dayOffset = opts.dayOffset ?? completedRuns();
   const seed = opts.seed ?? prep.seed ?? seedForVoyage(dayOffset);
   const loadout = opts.loadout ?? prep.loadout;
@@ -420,9 +508,16 @@ function startRun(opts = {}) {
   });
   state.mode = 'play';
   state.cameraMode = 'first';
+  // v1.16 第一人称开局：新船期先在自己的船员宿舍醒来，推门后才开始值班节拍；读档续玩直接回到原节拍。
+  state.cabinIntro = !opts.resumed && !opts.practiceTask;
   state.lastBeat = -1;
   state.lastScene = null;
+  state.roomKey = null; state.roomNav = null; state.interact = null; state.peek = null;
+  clearTimeout(state._peekTimer);
+  $('btnInteract')?.classList.add('hidden');
+  $('peekCaption')?.classList.add('hidden');
   state.workOpen = false;
+  if (state.lookoutOpen) { state.lookoutOpen = false; state.lookout?.close(); $('lookout')?.classList.add('hidden'); }
   state.actionDone = false;
   state.alertTaskId = null;
   state._coachKey = '';
@@ -435,6 +530,7 @@ function startRun(opts = {}) {
   state.look = newLookState();
   state.eventKey = '';
   state.bagKey = '';
+  if (state.stage?.rig) applyOutfitToRig(state.stage.rig, state.materials, outfit);
   releaseAllInputs();
   try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* optional lock */ }
   closeSheet();
@@ -474,7 +570,7 @@ const RUNS_KEY = 'paochuan90.runs.v1';
 const SAVE_KEY = 'paochuan90.save.v1';
 const PREP_KEY = 'paochuan90.prep.v1';
 const PROFILE_KEY = 'paochuan90.profile.v1';
-const TITLE_VERSION = 'P0 v1.15';
+const TITLE_VERSION = 'P0 v1.18';
 
 function completedRuns() {
   try {
@@ -483,19 +579,21 @@ function completedRuns() {
   } catch { return 0; }
 }
 
-// v1.11 preparation memory: last chosen loadout (budget-clamped) + seed chip.
+// v1.11/v1.16 preparation memory: last chosen loadout (budget-clamped) + seed chip + outfit.
 function readPrep() {
   try {
     const raw = localStorage.getItem(PREP_KEY);
-    if (!raw) return { loadout: [], seed: null };
+    if (!raw) return { loadout: [], seed: null, outfit: 'apricot' };
     const p = JSON.parse(raw);
     const seed = typeof p?.seed === 'string' && VOYAGE_SEEDS.some((s) => s.id === p.seed) ? p.seed : null;
-    return { loadout: normalizeLoadout(p?.loadout), seed };
-  } catch { return { loadout: [], seed: null }; }
+    const outfit = typeof p?.outfit === 'string' && OUTFIT_PRESETS[p.outfit] ? p.outfit : 'apricot';
+    return { loadout: normalizeLoadout(p?.loadout), seed, outfit };
+  } catch { return { loadout: [], seed: null, outfit: 'apricot' }; }
 }
 
 function writePrep(prep) {
-  try { localStorage.setItem(PREP_KEY, JSON.stringify({ loadout: normalizeLoadout(prep.loadout), seed: prep.seed || null })); } catch { /* ignore */ }
+  const outfit = OUTFIT_PRESETS[prep?.outfit] ? prep.outfit : 'apricot';
+  try { localStorage.setItem(PREP_KEY, JSON.stringify({ loadout: normalizeLoadout(prep.loadout), seed: prep.seed || null, outfit })); } catch { /* ignore */ }
 }
 
 // v1.11 local sea log: unlocked achievements + best voyage records. Pure local
@@ -566,7 +664,7 @@ function refreshRunCount() {
   const prepBtn = $('btnPrepare');
   if (prepBtn) {
     const prep = readPrep();
-    prepBtn.textContent = prep.loadout.length ? `🎒 上船准备 · ${prep.loadout.length} 件` : '🎒 上船准备';
+    prepBtn.textContent = prep.loadout.length ? `🎒 上船盘点 · ${prep.loadout.length} 件` : '🎒 上船盘点';
   }
   const metaBtn = $('btnMeta');
   if (metaBtn) {
@@ -622,43 +720,193 @@ function resumeRun() {
 }
 
 // ---------------------------------------------------------------------------
+// v1.18 第一人称实体碰撞与门窗互动（数据/纯函数见 nav.js）
+// ---------------------------------------------------------------------------
+function currentFpBasis() { return fpBasis(state.stage?.viewDef); }
+
+function visibleNpcCircles() {
+  const out = [];
+  const npcs = state.stage?.npcs;
+  if (npcs) for (const actor of npcs.values()) {
+    if (!actor.root?.visible) continue;
+    out.push({ x: actor.root.position.x, y: actor.root.position.y, r: 0.34, name: 'npc' });
+  }
+  return out;
+}
+
+function roomLocalNow() {
+  const basis = currentFpBasis(); const p = state.player;
+  if (!basis || !p) return null;
+  return localPoint(basis, p.x, p.y);
+}
+
+function offsetBlocked(ox, of) {
+  const nav = state.roomNav; const basis = currentFpBasis();
+  if (!nav || !basis) return null;
+  const lp = localPoint(basis, ox, of);
+  return navBlocked(nav, lp.x, lp.y, visibleNpcCircles());
+}
+
+function hideInteract() {
+  state.interact = null;
+  $('btnInteract')?.classList.add('hidden');
+}
+
+function updateInteract() {
+  const btn = $('btnInteract'), txt = $('interactText');
+  const overlayOpen = ['menuSheet', 'roleBoard', 'howto', 'modeSelect', 'bagSheet', 'statGuide', 'settlement']
+    .some((id) => !$(id)?.classList.contains('hidden'));
+  const blocked = state.mode !== 'play' || state.workOpen || state.lookoutOpen || overlayOpen;
+  let best = null;
+  if (!blocked && state.roomNav) {
+    const lp = roomLocalNow();
+    if (lp) best = nearestHotspot(state.roomNav, lp.x, lp.y);
+  }
+  state.interact = best || null;
+  if (!btn) return;
+  btn.classList.toggle('hidden', !best);
+  if (best) {
+    if (txt) txt.textContent = best.label;
+    btn.dataset.interact = best.id;
+    btn.dataset.kind = best.kind;
+  }
+}
+
+function zoomToInteract() {
+  state.look = newLookState();
+}
+
+function triggerInteract() {
+  const h = state.interact;
+  if (!h || state.mode !== 'play' || state.workOpen || state.lookoutOpen || !state.session || state.session.finished) return false;
+  const overlayOpen = ['menuSheet', 'roleBoard', 'howto', 'modeSelect', 'bagSheet', 'statGuide', 'settlement']
+    .some((id) => !$(id)?.classList.contains('hidden'));
+  if (overlayOpen) return false;
+  state.interactUsed = (state.interactUsed || 0) + 1;
+  if (h.kind === 'window') {
+    const text = PEEK_TEXT[h.id] || '窗外只有风暴夜的雨幕。';
+    state.peek = { id: h.id, text, at: Date.now() };
+    const cap = $('peekCaption');
+    if (cap) { cap.textContent = text; cap.classList.remove('hidden'); }
+    clearTimeout(state._peekTimer);
+    state._peekTimer = setTimeout(() => { $('peekCaption')?.classList.add('hidden'); if (state.peek?.id === h.id) state.peek = null; }, 5000);
+    state.audio?.sfx('hook');
+    return true;
+  }
+  if (h.kind === 'door') {
+    if (h.id === 'cabinDoor' && state.cabinIntro) return leaveCabin();
+    showToast(`<b>${h.label.replace(/^🚪\s*/, '')}</b><br>${DOOR_TEXT[h.id] || '门是锁着的。'}`, 2300);
+    state.audio?.sfx('ui');
+    return true;
+  }
+  return false;
+}
+
+// v1.16 第一人称宿舍开场：点舱门按钮（或开镜前）离开房间 -> 进入当前班次场景。
+function leaveCabin() {
+  if (!state.cabinIntro || state.mode !== 'play' || !state.session || state.workOpen) return false;
+  state.cabinIntro = false;
+  state.lastBeat = -1;
+  state.lastScene = null;
+  applyScene();
+  updateHud();
+  state.audio?.sfx('ui');
+  showToast('<b>推开舱门 · 去驾驶台接班</b><br>第一人称值班开始，留意右上角现场警报。', 2200);
+  writeSave();
+  return true;
+}
+
+// v1.16 第一人称 3D 瞭望：拖动环视风暴海面，准星锁定并逐个报告三个目标。
+function openLookout() {
+  if (state.mode !== 'play' || !state.session || state.workOpen || state.lookoutOpen) return;
+  if (state.cabinIntro) { showToast('<b>先推开舱门去驾驶台</b><br>在宿舍里可没法瞭望海面。', 1900); return; }
+  closeSheet(); closeRoleBoard(); closeProfile(); closeBag(); closeModes(); closeHowto();
+  const canvas = $('lookoutCanvas'); if (!canvas) return;
+  if (!state.lookout) {
+    state.lookout = new Lookout3D(canvas, state.lib, state.materials);
+  }
+  state.lookoutOpen = true;
+  $('lookout').classList.remove('hidden');
+  state.lookout.open();
+  releaseAllInputs();
+  state.audio?.sfx('ui');
+}
+
+function closeLookout() {
+  if (!state.lookoutOpen) return;
+  state.lookoutOpen = false;
+  state.lookout?.close();
+  $('lookout')?.classList.add('hidden');
+  releaseAllInputs();
+  updateHud();
+  state.audio?.sfx('ui');
+}
+
+function reportLookout() {
+  const lk = state.lookout;
+  if (!lk || !state.lookoutOpen) return false;
+  const wasDone = lk.completed;
+  const ok = lk.report();
+  if (!ok) return false;
+  if (lk.completed && !wasDone) {
+    state.audio?.sfx('success');
+    showToast('<b>瞭望完成 · 三处目标已报告船长</b><br>海面暂无异常，可以回驾驶台继续值班。', 2600);
+  } else {
+    state.audio?.sfx('hook');
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Scene and HUD sync
 // ---------------------------------------------------------------------------
+function fpBoundsFor(scene, cabinIntro) {
+  const key = cabinIntro ? 'cabin' : scene;
+  // v1.18 舱内可行走区由 nav.js 的真实家具/墙体/人物碰撞约束；这里只留 Stage 的物理上限。
+  if (ROOM_NAV[key]) return { x: 3.2, fwd: 4.4 };
+  if (scene === 'ship') return { x: 0.16, fwd: 0.10 };
+  return { x: 0.52, fwd: 0.40 };
+}
+
 function applyScene() {
   const session = state.session;
   if (state.mode !== 'play' || !session) return;
   const scene = session.scene;
-  const isBridge = scene === 'bridge';
-  const isThird = isBridge && state.cameraMode === 'third';
-  let view;
-  if (isBridge) {
-    view = { first: 'bridge', fixed: 'bridge-fixed', third: 'bridge-third', photo: 'bridge-photo' }[state.cameraMode] || 'bridge';
-  } else {
-    view = scene;
+  const cabinIntro = !!state.cabinIntro;
+  const view = cabinIntro ? 'cabin-first' : scene;
+  state.stage.setView(view, { firstPerson: true });
+  state.look = newLookState();
+  const roomKey = ROOM_NAV[cabinIntro ? 'cabin' : scene] ? (cabinIntro ? 'cabin' : scene) : null;
+  if (state.player && state.roomKey !== roomKey) {
+    // 换房间从入口重新站位，避免把上一个房间的偏移带进新房间的碰撞体里。
+    state.player.x = 0; state.player.y = 0;
   }
-  if (isThird) {
-    state.stage.setView('bridge-third', { charY: state.player.y, rigMode: 'idle' });
-    state.stage.setCharacterY(state.player.y, state.player.yaw, state.player.x);
-    state.stage.setLookOffset(state.look.tYaw, state.look.tPitch);
-    $('lookPad')?.classList.remove('hidden');
-  } else {
-    state.stage.setView(view, view === 'ship' ? { pan: SHIP_PAN.play } : undefined);
-    $('lookPad')?.classList.add('hidden');
-    state.look = newLookState();
+  state.roomKey = roomKey;
+  state.roomNav = roomKey ? ROOM_NAV[roomKey] : null;
+  state.fpBounds = fpBoundsFor(scene, cabinIntro);
+  const b = state.fpBounds;
+  if (state.player) {
+    state.player.x = clamp(state.player.x, -b.x, b.x);
+    state.player.y = clamp(state.player.y, -b.fwd, b.fwd);
+    state.player.vx = 0; state.player.vy = 0; state.player.speed = 0;
   }
-  $('hudScene').textContent = SCENE_LABELS[scene] || '驾驶台';
-  $('thirdControls').classList.toggle('hidden', !isThird);
-  $('hud').classList.toggle('photo', state.cameraMode === 'photo' && isBridge);
-  state.lastScene = scene;
-  $('controlHint').textContent = isThird
-    ? '左摇杆移动 · 右手拖动环顾 · 按住加速 / Shift 快走'
+  state.stage.setFirstPersonPose({ x: state.player?.x || 0, fwd: state.player?.y || 0, yaw: 0, pitch: 0, speed: 0, bob: 0 });
+  $('lookPad')?.classList.remove('hidden');
+  $('thirdControls').classList.remove('hidden');
+  $('hudScene').textContent = cabinIntro ? '宿舍 · 你的房间' : (SCENE_LABELS[scene] || '驾驶台');
+  $('hud').classList.remove('photo');
+  $('cabinIntro')?.classList.toggle('hidden', !cabinIntro);
+  state.lastScene = cabinIntro ? 'cabin-first' : scene;
+  $('controlHint').textContent = cabinIntro
+    ? '第一人称 · 拖动环视自己的宿舍 · 推门去驾驶台接班'
     : scene === 'ship'
-      ? '船外镜头 · 3D 离泊港区：岸桥、堆场、灯塔与拖轮'
+      ? '第一人称 · 驾驶台侧翼离泊位 · 摇杆移动 · 拖动环视码头'
       : scene === 'cabin'
-        ? '宿舍 · 豆芽盆、泡面与家人照片都在这里'
+        ? '第一人称 · 宿舍 · 摇杆走动 · 拖动环视'
         : scene === 'corridor'
-          ? '走廊 · 对讲机三档距离将由舱室拓扑决定'
-          : '留意右上角警报 · 亲手处理现场';
+          ? '第一人称 · 走廊 · 摇杆走近设备 · 拖动环视'
+          : '第一人称 · 驾驶台 · 摇杆靠近设备 · 拖动环视';
+  updateInteract();
 }
 
 function updateHud() {
@@ -701,7 +949,7 @@ function updateHud() {
 function syncEventCard(session) {
   const card = $('eventCard'); if (!card) return;
   const ev = session.event;
-  const hide = state.mode !== 'play' || !ev || session.finished || state.workOpen || state.cameraMode === 'photo';
+  const hide = state.mode !== 'play' || !ev || session.finished || state.workOpen || state.cameraMode === 'photo' || state.cabinIntro;
   card.classList.toggle('hidden', hide);
   if (hide) return;
   const key = `${session.beatIndex}|${ev.seq}|${ev.id}|${ev.reacted ? 1 : 0}`;
@@ -840,7 +1088,7 @@ function openWorkstation() {
   $('actionCanvas').classList.toggle('hidden', use3d);
   $('action3dCanvas').classList.toggle('hidden', !use3d);
   $('wsDoneBanner').classList.add('hidden');
-  document.querySelector('.ws-eyebrow').innerHTML = `<span class="eyebrow-dot"></span> ${use3d ? 'Sculta 3D 岗位工位 · 亲手完成' : task.workType === 'personal' ? '个人状态调整 · 亲手完成' : '岗位工位 · 亲手完成'}`;
+  document.querySelector('.ws-eyebrow').innerHTML = `<span class="eyebrow-dot"></span> ${use3d ? '第一人称视角 · 亲手操作' : task.workType === 'personal' ? '个人状态调整 · 亲手操作' : '岗位操作 · 亲手完成'}`;
   renderCoachShell(task);
   $('workstation').classList.remove('hidden');
   if (engine.completed) {
@@ -934,6 +1182,7 @@ function finishTask() {
   const outcome = session.resolveTask(engine.quality);
   if (!outcome) return;
   state.workOpen = false;
+  if (state.lookoutOpen) { state.lookoutOpen = false; state.lookout?.close(); $('lookout')?.classList.add('hidden'); }
   state.actionDone = false;
   state._coachKey = '';
   engine.reset();
@@ -979,16 +1228,10 @@ function skipBeat() {
 // ---------------------------------------------------------------------------
 function cycleCamera() {
   if (state.mode !== 'play' || state.workOpen) return;
-  releaseAllInputs();
-  const idx = CAMERA_MODES.findIndex((m) => m.id === state.cameraMode);
-  const next = CAMERA_MODES[(idx + 1) % CAMERA_MODES.length];
-  state.cameraMode = next.id;
-  applyScene();
-  if (state.session && state.session.scene !== 'bridge') {
-    showToast(`<b>镜头已选：${next.label}</b><br>下一次回到驾驶台时生效，当前空间保留专属镜头。`, 2600);
-  } else {
-    showToast(`<b>镜头：${next.label}</b>`, 1900);
-  }
+  state.look = newLookState();
+  if (state.player) { state.player.vx = 0; state.player.vy = 0; }
+  state.audio?.sfx('ui');
+  showToast('<b>第一人称视角已归中</b><br>本作全程第一人称：右手拖动环视，左摇杆在舱内走动。', 1800);
 }
 
 function openSheet() {
@@ -1024,38 +1267,149 @@ function openModes() {
 function closeModes() { $('modeSelect').classList.add('hidden'); }
 
 // ---------------------------------------------------------------------------
-// v1.11: 上船准备 (budget loadout + voyage seed), 随身补给, 航海档案/练习
+// v1.11/v1.16: 上船前物资盘点 (budget + weight loadout + voyage seed + outfit preview)
 // ---------------------------------------------------------------------------
+const PREP_PAGE_SIZE = 6;
+let prepPreview = null;
+
 function currentPrepSeed() {
   return state.prep.seed || seedForVoyage(completedRuns());
+}
+
+function ensurePrepPreview() {
+  if (prepPreview) return prepPreview;
+  const canvas = $('prepPreviewCanvas');
+  if (!canvas || !state.lib || !state.materials) return null;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene();
+  const hemi = new THREE.HemisphereLight(0xfff6e8, 0xf0c493, 2.25);
+  scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xfff0d6, 2.45);
+  key.position.set(2.0, 3.2, 2.7);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffd7b6, 1.05);
+  fill.position.set(-2.1, 1.5, 1.5);
+  scene.add(fill);
+  const up = new THREE.Group();
+  up.rotation.x = -Math.PI / 2;
+  scene.add(up);
+  const rig = new CharacterRig(state.lib, crewMaterials(state.materials, 'intern'));
+  rig.root.visible = true;
+  rig.setMode('idle');
+  rig.root.rotation.z = Math.PI - 0.26;
+  up.add(rig.root);
+  const camera = new THREE.PerspectiveCamera(25, 1.56, 0.05, 30);
+  camera.position.set(0, 1.05, 5.05);
+  camera.lookAt(0, 0.96, 0);
+  applyOutfitToRig(rig, state.materials, state.prep.outfit);
+  prepPreview = { renderer, scene, rig, camera, yaw: Math.PI - 0.26, baseYaw: Math.PI - 0.26, dragging: false, dragId: null, lastX: 0, clock: 0, w: 0, h: 0 };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!prepPreview) return;
+    prepPreview.dragging = true; prepPreview.dragId = e.pointerId; prepPreview.lastX = e.clientX;
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* optional */ }
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!prepPreview || !prepPreview.dragging || e.pointerId !== prepPreview.dragId) return;
+    const dx = e.clientX - prepPreview.lastX; prepPreview.lastX = e.clientX;
+    prepPreview.yaw += dx * 0.012;
+  });
+  const endDrag = (e) => {
+    if (!prepPreview || e.pointerId !== prepPreview.dragId) return;
+    prepPreview.dragging = false; prepPreview.dragId = null;
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  return prepPreview;
+}
+
+function renderPrepPreview(dt = 0) {
+  const p = prepPreview; if (!p) return;
+  const w = p.renderer.domElement.clientWidth, h = p.renderer.domElement.clientHeight;
+  if (w > 2 && h > 2 && (w !== p.w || h !== p.h)) {
+    p.w = w; p.h = h;
+    p.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    p.renderer.setSize(w, h, false);
+    p.camera.aspect = w / h; p.camera.updateProjectionMatrix();
+  }
+  p.clock += dt;
+  p.rig.update(dt, 'idle');
+  p.rig.root.rotation.z = p.yaw;
+  p.renderer.render(p.scene, p.camera);
+}
+
+function rotatePrepPreview(delta) {
+  if (!prepPreview) return;
+  prepPreview.yaw += delta;
+}
+
+function setPrepOutfit(outfitId) {
+  if (!OUTFIT_PRESETS[outfitId]) return;
+  state.prep.outfit = outfitId;
+  if (prepPreview) applyOutfitToRig(prepPreview.rig, state.materials, outfitId);
+  if (state.stage?.rig) applyOutfitToRig(state.stage.rig, state.materials, outfitId);
+  writePrep({ loadout: state.prep.loadout, seed: state.prep.seed, outfit: outfitId });
+  renderPrepare();
+  state.audio?.sfx('ui');
 }
 
 function renderPrepare() {
   const prep = state.prep;
   const spent = prep.loadout.reduce((a, id) => a + (loadoutItem(id)?.cost || 0), 0);
   const left = LOADOUT_BUDGET - spent;
-  $('prepSpent').textContent = String(spent);
-  $('prepLeft').textContent = String(left);
+  const weight = prep.loadout.reduce((a, id) => a + (loadoutItem(id)?.weight || 0), 0);
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+  set('prepSpent', spent); set('prepLeft', left); set('prepWeight', weight.toFixed(2)); set('prepCount', prep.loadout.length);
+  const setBar = (id, ratio) => { const el = $(id); if (el) el.style.width = `${Math.max(0, Math.min(100, ratio * 100)).toFixed(1)}%`; };
+  setBar('prepBudgetBar', left / LOADOUT_BUDGET); setBar('prepWeightBar', weight / LOADOUT_CAPACITY);
   const sea = getSeaState(currentPrepSeed());
-  $('prepSeedNow').textContent = `${sea.id} · ${sea.label}${prep.seed ? '' : '（自动轮换）'}`;
-  $('prepSeeds').innerHTML = VOYAGE_SEEDS.map((s) => `<button type="button" data-seed="${s.id}" class="${s.id === currentPrepSeed() ? 'active' : ''}" title="${s.note}">${s.id} ${s.label}</button>`).join('');
-  $('prepGrid').innerHTML = LOADOUT_ITEMS.map((it) => {
+  const seedNow = $('prepSeedNow'); if (seedNow) seedNow.textContent = `${sea.id} · ${sea.label}${prep.seed ? '' : '（自动轮换）'}`;
+  const seedName = $('prepSeedName'); if (seedName) seedName.textContent = sea.label;
+  const seeds = $('prepSeeds');
+  if (seeds) seeds.innerHTML = VOYAGE_SEEDS.map((s) => `<button type="button" data-seed="${s.id}" class="${s.id === currentPrepSeed() ? 'active' : ''}" title="${s.note}">${s.id} ${s.label}</button>`).join('');
+  const outfits = $('prepOutfits');
+  if (outfits) outfits.innerHTML = Object.entries(OUTFIT_PRESETS).map(([id, o]) => `<button type="button" data-outfit="${id}" class="${id === prep.outfit ? 'active' : ''}" style="background:${o.color}" title="${o.label}" aria-label="${o.label}"></button>`).join('');
+  const cats = $('prepCats');
+  if (cats) for (const b of cats.querySelectorAll('[data-prepcat]')) b.classList.toggle('active', b.dataset.prepcat === prep.cat);
+  const filtered = prep.cat === 'all' ? LOADOUT_ITEMS : LOADOUT_ITEMS.filter((i) => i.category === prep.cat);
+  const pages = Math.max(1, Math.ceil(filtered.length / PREP_PAGE_SIZE));
+  const page = Math.min(Math.max(0, prep.page), pages - 1);
+  prep.page = page;
+  const slice = filtered.slice(page * PREP_PAGE_SIZE, page * PREP_PAGE_SIZE + PREP_PAGE_SIZE);
+  const catLabel = Object.fromEntries(LOADOUT_CATEGORIES.map((c) => [c.id, c.label]));
+  const grid = $('prepGrid');
+  if (grid) grid.innerHTML = slice.map((it) => {
     const on = prep.loadout.includes(it.id);
     const afford = spent + it.cost <= LOADOUT_BUDGET || on;
     const cls = on ? 'on' : afford ? '' : 'off';
-    return `<button type="button" class="prep-item ${cls}" data-prep="${it.id}" ${(!on && !afford) ? 'disabled' : ''}>`
-      + `<span class="pi-top"><span class="pi-ico">${it.icon}</span><span class="pi-name">${it.name}</span><span class="pi-cost">¥${it.cost}</span></span>`
-      + `<span class="pi-tag">${it.kind === 'use' ? `消耗 · ${it.uses} 次` : '被动 · 上船生效'}</span>`
-      + `<span class="pi-desc">${it.desc}</span></button>`;
+    const kindText = it.kind === 'use' ? `消耗 · ${it.uses} 次` : '被动 · 上船生效';
+    return `<article class="prep-item-card ${cls}" data-prep="${it.id}" role="button" tabindex="0" ${(!on && !afford) ? 'aria-disabled="true"' : ''} title="${it.quip}">`
+      + `<span class="pi-ico">${it.icon}</span>`
+      + `<div class="pi-main"><div class="pi-name-row"><span class="pi-name">${it.name}</span><span class="pi-cost">¥${it.cost}</span></div>`
+      + `<div class="pi-sub"><span class="pi-cat">${catLabel[it.category] || '物资'}</span><span>${it.weight.toFixed(2)} kg</span><span>${kindText}</span></div>`
+      + `<div class="pi-desc">${it.desc}</div></div>`
+      + `<div class="prep-qty"><button type="button" data-prep-minus="${it.id}" aria-label="减少 ${it.name}">−</button><b>${on ? 1 : 0}</b><button type="button" data-prep-plus="${it.id}" aria-label="增加 ${it.name}" ${(!on && !afford) ? 'disabled' : ''}>+</button></div>`
+      + `</article>`;
   }).join('');
+  set('prepPage', `${page + 1} / ${pages}`);
+  const prev = $('prepPrev'), next = $('prepNext');
+  if (prev) prev.disabled = page <= 0;
+  if (next) next.disabled = page >= pages - 1;
 }
 
 function openPrepare() {
   if (state.mode !== 'title' && state.mode !== 'play') return;
   closeSheet(); closeHowto(); closeModes(); closeRoleBoard(); closeProfile(); closeBag();
-  state.prep = readPrep();
-  renderPrepare();
+  const saved = readPrep();
+  state.prep = { loadout: saved.loadout, seed: saved.seed, outfit: saved.outfit || 'apricot', cat: 'all', page: 0 };
   $('prepare').classList.remove('hidden');
+  ensurePrepPreview();
+  renderPrepare();
+  renderPrepPreview(0);
   releaseAllInputs();
   state.audio?.sfx('ui');
 }
@@ -1081,6 +1435,27 @@ function togglePrepItem(id) {
   state.audio?.sfx('ui');
 }
 
+function setPrepCat(cat) {
+  if (!LOADOUT_CATEGORIES.some((c) => c.id === cat)) return;
+  state.prep.cat = cat; state.prep.page = 0;
+  renderPrepare();
+  state.audio?.sfx('ui');
+}
+
+function stepPrepPage(delta) {
+  state.prep.page = Math.max(0, state.prep.page + (delta < 0 ? -1 : 1));
+  renderPrepare();
+}
+
+function applyPrepBasic() {
+  const ids = normalizeLoadout(LOADOUT_ITEMS.filter((i) => i.basic).map((i) => i.id));
+  state.prep.loadout = ids;
+  state.prep.cat = 'all'; state.prep.page = 0;
+  $('prepTip').textContent = '基础套装已装好：姜茶 + 晕船贴 + 耳塞 + 雨衣 + 手套，¥150 刚好花完。';
+  renderPrepare();
+  state.audio?.sfx('ui');
+}
+
 function selectPrepSeed(id) {
   if (!VOYAGE_SEEDS.some((s) => s.id === id)) return;
   state.prep.seed = state.prep.seed === id ? null : id;
@@ -1092,14 +1467,17 @@ function clearPrepLoadout() {
   state.prep.loadout = [];
   $('prepTip').textContent = '空手上船最省预算，能拿「省到就是赚到」。';
   renderPrepare();
+  state.audio?.sfx('ui');
 }
 
 function startFromPrepare() {
   const loadout = normalizeLoadout(state.prep.loadout);
   const seed = state.prep.seed || null;
-  writePrep({ loadout, seed });
+  const outfit = OUTFIT_PRESETS[state.prep.outfit] ? state.prep.outfit : 'apricot';
+  writePrep({ loadout, seed, outfit });
+  if (state.stage?.rig) applyOutfitToRig(state.stage.rig, state.materials, outfit);
   closePrepare();
-  startRun({ prepare: false, loadout, seed: seed ?? seedForVoyage(completedRuns()) });
+  startRun({ prepare: false, loadout, seed: seed ?? seedForVoyage(completedRuns()), outfit });
 }
 
 function openBag() {
@@ -1118,7 +1496,7 @@ function renderBagSheet() {
   const list = $('bagList'); if (!list) return;
   const items = s.loadoutItems || [];
   if (!items.length) {
-    list.innerHTML = '<div class="rec-empty">这趟是轻装上阵，没带装备。下次可在标题页「上船准备」里用 ¥150 预算配装。</div>';
+    list.innerHTML = '<div class="rec-empty">这趟是轻装上阵，没带装备。下次可在标题页「上船盘点」里用 ¥150 预算配装。</div>';
     return;
   }
   // Consumables first so the usable buttons are always in view on short phones.
@@ -1241,6 +1619,7 @@ function startPractice(taskId) {
 function openRoleBoard() {
   if (state.workOpen || state.mode !== 'play') return;
   closeSheet(); closeBag(); closeProfile();
+  renderRoleBoard('all');
   updateRoleBoardNow();
   $('roleBoard').classList.remove('hidden');
   releaseAllInputs();
@@ -1693,7 +2072,7 @@ function initJoystick() {
     knob.classList.toggle('down', p.joy.y > 0.02);
   };
   const down = (e) => {
-    if (state.mode !== 'play' || state.cameraMode !== 'third' || state.workOpen) return;
+    if (state.mode !== 'play' || state.workOpen || state.lookoutOpen) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (state.player.joy.id !== null) return;
     e.preventDefault();
@@ -1714,7 +2093,7 @@ function initLookPad() {
   const pad = $('lookPad'); if (!pad) return;
   pad.addEventListener('pointerdown', (e) => {
     const l = state.look;
-    if (state.mode !== 'play' || state.cameraMode !== 'third' || state.workOpen || l.id !== null) return;
+    if (state.mode !== 'play' || state.workOpen || state.lookoutOpen || l.id !== null) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     l.id = e.pointerId; l.active = true; l.lastX = e.clientX; l.lastY = e.clientY;
@@ -1753,6 +2132,10 @@ function releaseAllInputs() {
 
 function bindUI() {
   $('btnStart').addEventListener('click', () => { if (readSave()) resumeRun(); else startRun(); });
+  $('btnLeaveCabin')?.addEventListener('click', leaveCabin);
+  $('btnLookout')?.addEventListener('click', openLookout);
+  $('btnLookoutClose')?.addEventListener('click', closeLookout);
+  $('btnLookoutReport')?.addEventListener('click', reportLookout);
   $('btnNewRun').addEventListener('click', () => { clearSave(); startRun(); });
   // v1.11: optional preparation / sea log / bag / event reaction. Opt-in only:
   // #btnStart keeps its original one-tap landing behaviour.
@@ -1768,9 +2151,19 @@ function bindUI() {
   });
   $('btnPrepStart')?.addEventListener('click', startFromPrepare);
   $('btnPrepClear')?.addEventListener('click', clearPrepLoadout);
+  $('btnPrepBasic')?.addEventListener('click', applyPrepBasic);
+  $('prepPrev')?.addEventListener('click', () => stepPrepPage(-1));
+  $('prepNext')?.addEventListener('click', () => stepPrepPage(1));
+  $('prepCats')?.addEventListener('click', (e) => {
+    const cat = e.target.closest('[data-prepcat]'); if (cat) setPrepCat(cat.dataset.prepcat);
+  });
   $('prepare')?.addEventListener('click', (e) => {
     if (e.target.closest('[data-close-prep]')) { closePrepare(); return; }
     const seed = e.target.closest('[data-seed]'); if (seed) { selectPrepSeed(seed.dataset.seed); return; }
+    const outfit = e.target.closest('[data-outfit]'); if (outfit) { setPrepOutfit(outfit.dataset.outfit); return; }
+    const turn = e.target.closest('[data-prep-turn]'); if (turn) { rotatePrepPreview(Number(turn.dataset.prepTurn) * 0.55); return; }
+    const plus = e.target.closest('[data-prep-plus]'); if (plus) { if (!state.prep.loadout.includes(plus.dataset.prepPlus)) togglePrepItem(plus.dataset.prepPlus); return; }
+    const minus = e.target.closest('[data-prep-minus]'); if (minus) { if (state.prep.loadout.includes(minus.dataset.prepMinus)) togglePrepItem(minus.dataset.prepMinus); return; }
     const item = e.target.closest('[data-prep]'); if (item) togglePrepItem(item.dataset.prep);
   });
   $('btnProfileClose')?.addEventListener('click', closeProfile);
@@ -1806,6 +2199,19 @@ function bindUI() {
   $('btnRoles').addEventListener('click', openRoleBoard);
   $('btnMenuRoles').addEventListener('click', openRoleBoard);
   $('btnRoleClose').addEventListener('click', closeRoleBoard);
+  $('roleBoardTabs')?.addEventListener('click', (e) => { const b = e.target.closest('[data-rbdept]'); if (b) setRoleBoardDept(b.dataset.rbdept); });
+  $('btnInteract')?.addEventListener('click', triggerInteract);
+  $('btnStatGuide')?.addEventListener('click', () => openStatGuide());
+  $('btnStatGuideClose')?.addEventListener('click', closeStatGuide);
+  $('statGuide')?.addEventListener('click', (e) => {
+    if (e.target === $('statGuide')) { closeStatGuide(); return; }
+    const card = e.target.closest('[data-sg]');
+    if (card) { renderStatGuide(card.dataset.sg); }
+  });
+  $('statusRow')?.addEventListener('click', (e) => {
+    const pill = e.target.closest('[data-stat]');
+    if (pill) openStatGuide(pill.dataset.stat);
+  });
   $('roleBoard').addEventListener('click', (e) => { if (e.target === $('roleBoard')) closeRoleBoard(); });
   $('btnMenuGallery').addEventListener('click', () => openGallery('play'));
   $('btnCycleCameraSheet').addEventListener('click', () => { closeSheet(); cycleCamera(); });
@@ -1853,7 +2259,7 @@ function bindUI() {
   initLookPad();
   hold($('btnSprint'), 'sprint');
   window.addEventListener('keydown', (e) => {
-    if (state.mode === 'play' && state.cameraMode === 'third' && !state.workOpen) {
+    if (state.mode === 'play' && !state.workOpen && !state.lookoutOpen && $('statGuide')?.classList.contains('hidden')) {
       const k = state.player.keys;
       if (e.code === 'ArrowUp' || e.code === 'KeyW') { k.up = true; e.preventDefault(); }
       if (e.code === 'ArrowDown' || e.code === 'KeyS') { k.down = true; e.preventDefault(); }
@@ -1861,7 +2267,8 @@ function bindUI() {
       if (e.code === 'ArrowRight' || e.code === 'KeyD') { k.right = true; e.preventDefault(); }
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { k.sprint = true; e.preventDefault(); }
     }
-    if (e.code === 'KeyC' && state.mode === 'play') cycleCamera();
+    if (e.code === 'KeyC' && state.mode === 'play' && !state.lookoutOpen) cycleCamera();
+    if (e.code === 'KeyE' && state.mode === 'play' && !state.workOpen && !state.lookoutOpen && $('statGuide')?.classList.contains('hidden')) triggerInteract();
     if (e.code === 'KeyH' && !state.workOpen) {
       if ($('howto').classList.contains('hidden')) openHowto(); else closeHowto();
     }
@@ -1869,6 +2276,8 @@ function bindUI() {
       if ($('modeSelect').classList.contains('hidden')) openModes(); else closeModes();
     }
     if (e.code === 'Escape') {
+      if (!$('statGuide')?.classList.contains('hidden')) { closeStatGuide(); return; }
+      if (state.lookoutOpen) { closeLookout(); return; }
       if (!$('profile').classList.contains('hidden')) { closeProfile(); return; }
       if (!$('prepare').classList.contains('hidden')) { closePrepare(); return; }
       if (!$('bagSheet').classList.contains('hidden')) { closeBag(); return; }
@@ -1909,23 +2318,29 @@ function updatePlay(dt) {
   const session = state.session;
   if (!session) return;
   if (session.finished) {
+    hideInteract();
     updateHud();
     return;
   }
-  const sheetOpen = !$('menuSheet').classList.contains('hidden') || !$('roleBoard').classList.contains('hidden') || !$('howto').classList.contains('hidden') || !$('modeSelect').classList.contains('hidden') || !$('bagSheet')?.classList.contains('hidden');
+  const sheetOpen = !$('menuSheet').classList.contains('hidden') || !$('roleBoard').classList.contains('hidden') || !$('howto').classList.contains('hidden') || !$('modeSelect').classList.contains('hidden') || !$('bagSheet')?.classList.contains('hidden') || !$('statGuide')?.classList.contains('hidden');
   if (sheetOpen) {
+    hideInteract();
     state._liveParams = { pointerMoving: false, alert: session.hidden.alert, stageRigMode: undefined };
     return;
   }
+  const l = state.look;
+  const lookK = 1 - Math.exp(-Math.min(dt, 0.05) * 13);
+  l.yaw += (l.tYaw - l.yaw) * lookK;
+  l.pitch += (l.tPitch - l.pitch) * lookK;
   const p = state.player;
-  const isThird = session.scene === 'bridge' && state.cameraMode === 'third';
+
+  // v1.18 第一人称位移 + 实体碰撞：左摇杆/WASD 在房间内走动（横向 x / 前向 y 米），
+  // 按轴滑动碰撞（家具/仪表台/墙/现场同事），宿舍开场也能走到门边/窗前互动；
+  // 动作仍要走到设备前进入全屏第一人称工位亲手完成，没有第三人称替身。
   let moving = false;
   let sprinting = false;
-  if (isThird) {
-    // v1.14: free walk is allowed while the work alert is pending — the player
-    // still has to enter the workstation and finish the hands-on gesture.
+  {
     const k = p.keys;
-    // Analog stick magnitude + digital keyboard axes (keyboard wins if held).
     let ix = p.joy.x, iy = p.joy.y;
     const kx = (k.right ? 1 : 0) - (k.left ? 1 : 0);
     const ky = (k.up ? 1 : 0) - (k.down ? 1 : 0);
@@ -1933,29 +2348,38 @@ function updatePlay(dt) {
     let mag = Math.min(1, Math.hypot(ix, iy));
     if (mag < 0.02) { ix = 0; iy = 0; mag = 0; }
     sprinting = !!(k.sprint || hasPointerKey('sprint')) && mag > 0.05;
-    const maxSpeed = sprinting ? 1.72 : 1.08;
+    const maxSpeed = sprinting ? 1.02 : 0.70;
     const targetSpeed = maxSpeed * mag;
     const tvx = mag > 0 ? (ix / mag) * targetSpeed : 0;
     const tvy = mag > 0 ? (iy / mag) * targetSpeed : 0;
-    // Velocity smoothing: responsive start, short glide on release.
     const a = 1 - Math.exp(-dt * (mag > 0 ? 9.5 : 12.5));
     p.vx += (tvx - p.vx) * a;
     p.vy += (tvy - p.vy) * a;
     if (mag === 0 && Math.hypot(p.vx, p.vy) < 0.025) { p.vx = 0; p.vy = 0; }
+    const b = state.fpBounds || { x: 3.2, fwd: 4.4 };
     const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-    if (nx < -0.55 || nx > 0.55) p.vx = 0;
-    if (ny < -0.12 || ny > 0.82) p.vy = 0;
-    p.x = clamp(nx, -0.55, 0.55);
-    p.y = clamp(ny, -0.12, 0.82);
+    if (state.roomNav) {
+      // 分轴滑动：撞到家具/墙/人时只停下被挡轴，仍可沿边移动（速度归零避免抖）。
+      if (Math.abs(p.vx) > 1e-5) {
+        const tx = clamp(nx, -b.x, b.x);
+        if (!offsetBlocked(tx, p.y)) p.x = tx; else p.vx = 0;
+      }
+      if (Math.abs(p.vy) > 1e-5) {
+        const ty = clamp(ny, -b.fwd, b.fwd);
+        if (!offsetBlocked(p.x, ty)) p.y = ty; else p.vy = 0;
+      }
+    } else {
+      if (nx < -b.x || nx > b.x) p.vx = 0;
+      if (ny < -b.fwd || ny > b.fwd) p.vy = 0;
+      p.x = clamp(nx, -b.x, b.x);
+      p.y = clamp(ny, -b.fwd, b.fwd);
+    }
     p.speed = Math.hypot(p.vx, p.vy);
-    if (mag > 0.05) p.targetYaw = Math.atan2(-ix, iy);
-    const diff = shortestAngle(p.targetYaw - p.yaw);
-    p.yaw += diff * Math.min(1, dt * 14);
-    moving = p.speed > 0.12;
+    moving = p.speed > 0.10;
     if (moving) {
       p.bobPhase += p.speed * dt * 5.2;
       p.stepDist += p.speed * dt;
-      const stride = sprinting ? 0.82 : 0.62;
+      const stride = sprinting ? 0.72 : 0.55;
       if (p.stepDist >= stride) {
         p.stepDist -= stride;
         p.stepAlt = -p.stepAlt;
@@ -1965,12 +2389,18 @@ function updatePlay(dt) {
     } else {
       p.stepDist = Math.min(p.stepDist, 0.4);
     }
-    state.stage.setLookOffset(state.look.tYaw, state.look.tPitch);
-  } else {
-    const k = p.keys;
-    k.up = false; k.down = false; k.left = false; k.right = false; k.sprint = false;
-    p.vx = 0; p.vy = 0; p.speed = 0;
   }
+  state.stage.setFirstPersonPose({ x: p.x, fwd: p.y, yaw: l.yaw, pitch: l.pitch, speed: p.speed, bob: p.bobPhase });
+
+  if (state.cabinIntro) {
+    // 第一人称宿舍开场：可在自己的房间里走动、环视、推门、看舷窗外；值班节拍暂停。
+    updateInteract();
+    state._liveParams = { pointerMoving: moving, alert: session.hidden.alert, seaLabel: session.seaState?.label || '', stageRigMode: undefined };
+    syncAlert();
+    updateHud();
+    return;
+  }
+
   if (session.beatIndex !== state.lastBeat) {
     state.lastBeat = session.beatIndex;
     applyScene();
@@ -1982,17 +2412,18 @@ function updatePlay(dt) {
     state.lastBeat = session.beatIndex;
     applyScene();
   }
+  updateInteract();
   syncAlert();
   updateHud();
   state._liveParams = {
     pointerMoving: moving,
     alert: session.hidden.alert,
+    seaLabel: session.seaState?.label || '',
     stageRigMode: undefined,
-    camBob: isThird ? Math.min(1.5, p.speed / 1.08) : 0,
+    camBob: 0,
     camPhase: p.bobPhase,
     sprinting,
   };
-  if (isThird) state.stage.setCharacterY(p.y, p.yaw, p.x);
   // Dial targets follow live state values instead of decorative random noise.
   state.stage.setDialTargets([
     -0.72 + (session.stats.seasick / 100) * 0.5,
@@ -2054,6 +2485,12 @@ function frame(nowMs) {
     return;
   }
   try {
+    if (state.mode === 'play' && state.lookoutOpen && state.lookout) {
+      state.lookout.update(dt, now);
+      updateCrewLabels();
+      requestAnimationFrame(frame);
+      return;
+    }
     if (state.mode === 'play') {
       if (state.workOpen) {
         if (state.workEngine) {
@@ -2067,10 +2504,11 @@ function frame(nowMs) {
     }
     else if (state.mode === 'gallery') updateGallery(dt);
     if (state.mode === 'play' && state.session && state.stage) state.stage.setCrewBeat(state.session.beat.id);
-    const params = state.mode === 'play' ? { ...(state._liveParams || {}), pointerMoving: (state.session && state.session.scene === 'bridge' && state.cameraMode === 'third' && state._liveParams?.pointerMoving) } : { ...(state._liveParams || {}) };
+    const params = state.mode === 'play' ? { ...(state._liveParams || {}), pointerMoving: !!(state._liveParams?.pointerMoving) } : { ...(state._liveParams || {}) };
     // The workstation covers the 3D view in this P0 slice; keep the frozen
     // Three frame behind it instead of burning GPU on an invisible render.
     if (state.stage && !state.workOpen) state.stage.update(dt, now, params);
+    if (prepPreview && !$('prepare').classList.contains('hidden')) renderPrepPreview(dt);
     updateCrewLabels();
     updateGalleryCrewLabels();
     updateWorkCrewLabels();
@@ -2085,15 +2523,19 @@ function frame(nowMs) {
 // Expose a small deterministic surface for browser smoke tests and the team.
 window.__poachuan = {
   state, startRun, resumeRun, openTitle, openGallery, setGalleryTab, setGalleryCrew, openRosterGallery, setGalleryRig, skipBeat,
-  cycleCamera, drawLogCard, releaseAllInputs, enterLandscapeFullscreen,
+  leaveCabin, openLookout, closeLookout, reportLookout, cycleCamera, drawLogCard, releaseAllInputs, enterLandscapeFullscreen,
   openWorkstation, closeWorkstationToBridge, finishTask, openSheet, closeSheet,
   openHowto, closeHowto, openModes, closeModes, saveCheckpoint, clearSave, readSave,
   TASKS, RIG, LIMITS,
   // v1.11: prep / event / bag / profile surface for tests and tooling.
+  openStatGuide, closeStatGuide, renderStatGuide, STAT_RULES,
+  triggerInteract, updateInteract, ROOM_NAV, PLAYER_RADIUS,
+  renderRoleBoard, setRoleBoardDept,
   openPrepare, closePrepare, togglePrepItem, selectPrepSeed, clearPrepLoadout, startFromPrepare,
+  setPrepCat, stepPrepPage, applyPrepBasic, setPrepOutfit, rotatePrepPreview, renderPrepare,
   openBag, closeBag, useBagItem, reactEvent,
   openProfile, closeProfile, setProfileTab, renderRoster, startPractice, readProfile, readPrep, recordRun,
-  LOADOUT_BUDGET, LOADOUT_ITEMS, VOYAGE_SEEDS, ACHIEVEMENTS, PRACTICE_TASKS,
+  LOADOUT_BUDGET, LOADOUT_CAPACITY, LOADOUT_CATEGORIES, OUTFIT_PRESETS, LOADOUT_ITEMS, VOYAGE_SEEDS, ACHIEVEMENTS, PRACTICE_TASKS,
   ROSTER, DEPARTMENTS, rosterByDept, rankById, crewNameForRank, cardsForRank, rosterStats,
 };
 

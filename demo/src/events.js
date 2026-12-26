@@ -5,45 +5,93 @@
 // hands-on job: physical work still decides assessment and wages.
 
 export const LOADOUT_BUDGET = 150;
+export const LOADOUT_CAPACITY = 3.5; // kg: 随身背包上限（盘点界面实时显示）
+export const LOADOUT_CATEGORIES = Object.freeze([
+  { id: 'all', label: '全部' },
+  { id: 'supply', label: '补给' },
+  { id: 'gear', label: '装备' },
+  { id: 'emergency', label: '应急' },
+]);
 
+// v1.16 物资盘点：每件物品带 价格 / 重量 / 分类 / 效果描述，界面按参考图 2 的
+// 左人物右清单布局呈现。基础套装恰好 ¥150（一键基础物资）。
 export const LOADOUT_ITEMS = Object.freeze([
   {
     id: 'grip_shoes', name: '防滑工作鞋', icon: '🥾', cost: 60, kind: 'passive', tag: '甲板 · 被动',
+    category: 'gear', weight: 0.85, basic: false,
     desc: '绑扎 / 保养后额外少掉 3 点疲劳；甲板湿滑，先保命再耍帅。',
     quip: '鞋底咬住甲板了，这回不是脚滑，是心动。',
   },
   {
     id: 'sea_patch', name: '晕船贴', icon: '🩹', cost: 30, kind: 'use', uses: 2, effect: { seasick: -14 },
+    category: 'emergency', weight: 0.03, basic: true,
     desc: '用一次：晕船 -14，共 2 次。贴耳后，别贴脑门。',
     quip: '贴上之后，胃终于不替你开会了。',
   },
   {
     id: 'ginger_tea', name: '保温杯姜茶', icon: '🍵', cost: 35, kind: 'use', uses: 2,
     effect: { fatigue: -10, seasick: -5, sanity: 2 },
+    category: 'supply', weight: 0.42, basic: true,
     desc: '用一次：疲劳 -10 · 晕船 -5 · 心理 +2，共 2 次。',
     quip: '吨吨吨，一口热的下肚，班味都淡了。',
   },
   {
     id: 'energy_bar', name: '能量棒', icon: '🍫', cost: 30, kind: 'use', uses: 1,
     effect: { fatigue: -14 },
+    category: 'supply', weight: 0.12, basic: false,
     desc: '用一次：疲劳 -14，共 1 次。嚼起来像纸板，但有用。',
     quip: '味道像纸板，作用像外挂。',
   },
   {
     id: 'family_voice', name: '家人语音条', icon: '📻', cost: 25, kind: 'use', uses: 1,
     effect: { sanity: 16, fatigue: -2 },
+    category: 'emergency', weight: 0.10, basic: false,
     desc: '用一次：心理 +16 · 疲劳 -2，共 1 次。信号一格也能听清“注意安全”。',
     quip: '“注意安全”四个字，比咖啡管用。',
   },
   {
     id: 'earplugs', name: '降噪耳塞', icon: '🎧', cost: 30, kind: 'passive', tag: '心理 · 被动',
+    category: 'gear', weight: 0.05, basic: true,
     desc: '心理不会跌破 55；机舱低频像念经，戴上等于静音。',
     quip: '世界安静了，只剩下你和报表。',
   },
   {
     id: 'lucky_sock', name: '显眼包红袜', icon: '🧦', cost: 10, kind: 'passive', tag: '节目效果 · 被动',
+    category: 'emergency', weight: 0.08, basic: false,
     desc: '开局节目效果 +2，船员群聊多看你两眼。',
     quip: '脚踝一露，全船都认识你了。',
+  },
+  {
+    id: 'raincoat', name: '防水雨衣', icon: '🧥', cost: 35, kind: 'passive', tag: '甲板 · 被动',
+    category: 'gear', weight: 0.45, basic: true,
+    desc: '绑扎 / 除锈刷漆结算时晕船额外少 2 点；雨里站得干爽，脾气不炸。',
+    quip: '雨点砸在帽檐上，你像一只快乐的黄色橡皮鸭。',
+  },
+  {
+    id: 'work_gloves', name: '防滑手套', icon: '🧤', cost: 20, kind: 'passive', tag: '手部 · 被动',
+    category: 'gear', weight: 0.15, basic: true,
+    desc: '绑扎 / 除锈刷漆 / 排污后疲劳额外少 2 点；手稳，活也细。',
+    quip: '手套一戴，铁锈都滑得抓不住你。',
+  },
+  {
+    id: 'instant_noodles', name: '加餐泡面', icon: '🍜', cost: 15, kind: 'use', uses: 1,
+    effect: { fatigue: -6, sanity: 3 },
+    category: 'supply', weight: 0.10, basic: false,
+    desc: '用一次：疲劳 -6 · 心理 +3，共 1 次。夜班前垫一口，比干扛强。',
+    quip: '热水一冲，整条走廊都闻到了你的倔强。',
+  },
+  {
+    id: 'hot_water_bottle', name: '暖水袋', icon: '♨️', cost: 20, kind: 'use', uses: 1,
+    effect: { seasick: -6, fatigue: -4 },
+    category: 'supply', weight: 0.62, basic: false,
+    desc: '用一次：晕船 -6 · 疲劳 -4，共 1 次。捂在胃上，晃也没那么难受。',
+    quip: '暖乎乎一团贴在肚子上，海浪都温柔了半度。',
+  },
+  {
+    id: 'sea_band', name: '腕式晕船环', icon: '⭕', cost: 40, kind: 'passive', tag: '平衡 · 被动',
+    category: 'emergency', weight: 0.06, basic: false,
+    desc: '每次动作结算后晕船额外少 1 点（不低于 0）；按内关穴的物理止吐。',
+    quip: '腕上一圈，晃成秋千也能稳住表情。',
   },
 ]);
 

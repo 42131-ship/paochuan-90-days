@@ -14,6 +14,92 @@ import {
 export const PRACTICE_TASKS = Object.freeze(['lash_cargo', 'emergency_steer', 'meal_pour', 'port_horn']);
 
 export const INITIAL_STATS = Object.freeze({ fatigue: 42, seasick: 38, sanity: 72 });
+
+// v1.18 「数值同步」单一事实源：面板文案、HUD 警告与提前下船阈值都读这里，
+// game.test 会交叉校验三者一致。affects/notAffects 描述的是当前代码的真实行为，
+// 不含猜测；修订规则时必须同时改这里与引用它的判定函数。
+export const STAT_RULES = Object.freeze({
+  fatigue: Object.freeze({
+    key: 'fatigue', label: '疲劳', icon: '⚡', start: INITIAL_STATS.fatigue, dir: 'above',
+    warn: Object.freeze([[60, '眼皮打架'], [80, '快站不住了']]),
+    critical: Object.freeze({ op: '>=', value: 85, label: '提前下船（软重来）' }),
+    affects: Object.freeze([
+      'HUD 警告标签：≥60「眼皮打架」、≥80「快站不住了」',
+      '任务结算后若 ≥85：触发「提前下船（软重来）」，本趟航次提前结束',
+      '事件卡筛选：≥55/≥60/≥65 会触发「眼皮打架」「眼皮投降」「手抖成筛子」等疲劳向卡片',
+      '计入结算「疲劳峰值」，影响结算页的状态回顾',
+    ]),
+    notAffects: Object.freeze([
+      '不影响 8 项操作的手势判定，也不影响「到位 / 勉强」质量评级',
+      '不影响考核分 assessment，也不影响工资（基础 ¥7,280 + 每分 ¥180）',
+      '不影响节目效果 meme、物资预算 ¥150 与负重 3.50 kg',
+      '不会直接扣除隐藏船体/温度，也不是即时死亡',
+    ]),
+    relief: '消耗品：姜茶 -10、能量棒 -14、加餐泡面 -6、暖水袋 -4（每次）；被动：防滑鞋（绑扎/刷漆结算额外 -3）、防滑手套（绑扎/刷漆/分离器结算额外 -2）',
+  }),
+  seasick: Object.freeze({
+    key: 'seasick', label: '晕船', icon: '🌊', start: INITIAL_STATS.seasick, dir: 'above',
+    warn: Object.freeze([[55, '胃里翻江倒海'], [80, '晕船到顶了']]),
+    critical: Object.freeze({ op: '>=', value: 90, label: '提前下船（软重来）' }),
+    affects: Object.freeze([
+      'HUD 警告标签：≥55「胃里翻江倒海」、≥80「晕船到顶了」',
+      '任务结算后若 ≥90：触发「提前下船（软重来）」，本趟航次提前结束',
+      '事件卡筛选：≥55 会触发「胃里开会」「手操舵」等晕船向卡片',
+      '计入结算「晕船峰值」，影响结算页的状态回顾',
+    ]),
+    notAffects: Object.freeze([
+      '不影响 8 项操作的手势判定与「到位 / 勉强」质量评级',
+      '不影响考核分 assessment、工资与节目效果 meme',
+      '不影响物资预算 ¥150 与负重 3.50 kg',
+      '不会直接扣除隐藏船体/温度，也不是即时死亡',
+    ]),
+    relief: '消耗品：晕船贴 -14（2 次）、姜茶 -5（2 次）、暖水袋 -6；被动：防水雨衣（绑扎/刷漆结算额外 -2）、腕式晕船环（每次动作结算额外 -1）',
+  }),
+  sanity: Object.freeze({
+    key: 'sanity', label: '心理', icon: '💛', start: INITIAL_STATS.sanity, dir: 'below',
+    warn: Object.freeze([[40, '心里发空'], [20, '快破防了']]),
+    critical: Object.freeze({ op: '<=', value: 8, label: '提前下船（软重来）' }),
+    affects: Object.freeze([
+      'HUD 警告标签：≤40「心里发空」、≤20「快破防了」',
+      '任务结算后若 ≤8：触发「提前下船（软重来）」，本趟航次提前结束',
+      '事件卡筛选：≤40/≤45 会触发「破防前兆」「三管袖口」等心理向卡片',
+      '计入结算「心理最低值」，并影响成就「没破防」（结算最低值 ≥35）',
+      '降噪耳塞：带有负面心理扣减的结算不会让心理低于 55',
+    ]),
+    notAffects: Object.freeze([
+      '不影响 8 项操作的手势判定与「到位 / 勉强」质量评级',
+      '不影响考核分 assessment、工资与节目效果 meme',
+      '不影响物资预算 ¥150 与负重 3.50 kg',
+      '不会直接扣除隐藏船体/温度，也不是即时死亡',
+    ]),
+    relief: '消耗品：家人语音条 +16、姜茶 +2（2 次）、加餐泡面 +3；被动：降噪耳塞（负面扣减后不低于 55）',
+  }),
+});
+
+// v1.18 纯函数：按 STAT_RULES 计算 HUD 警告（每项状态只取最严重的一档）。
+export function statWarnings(stats) {
+  const out = [];
+  for (const rule of Object.values(STAT_RULES)) {
+    const v = Number(stats?.[rule.key]) || 0;
+    for (let i = rule.warn.length - 1; i >= 0; i--) {
+      const [threshold, label] = rule.warn[i];
+      const hit = rule.dir === 'below' ? v <= threshold : v >= threshold;
+      if (hit) { out.push({ code: rule.key, level: i + 1, label, threshold }); break; }
+    }
+  }
+  return out;
+}
+
+// v1.18 纯函数：结算后的提前下船原因（临界阈值）。
+export function statCriticalReason(stats) {
+  for (const rule of Object.values(STAT_RULES)) {
+    const v = Number(stats?.[rule.key]) || 0;
+    const c = rule.critical;
+    const hit = c.op === '>=' ? v >= c.value : v <= c.value;
+    if (hit) return rule.key;
+  }
+  return null;
+}
 export const VOYAGE_META = Object.freeze({
   seed: 'WX-0412',
   shipName: '躺平号',
@@ -386,14 +472,8 @@ export class GameSession {
   // HUD pressure chips: thresholds are warnings only. Hitting a critical
   // threshold after a job triggers a soft early end (never a hard death).
   get warnings() {
-    const out = []; const s = this.stats;
-    if (s.fatigue >= 80) out.push({ code: 'fatigue', level: 2, label: '快站不住了' });
-    else if (s.fatigue >= 60) out.push({ code: 'fatigue', level: 1, label: '眼皮打架' });
-    if (s.seasick >= 80) out.push({ code: 'seasick', level: 2, label: '晕船到顶了' });
-    else if (s.seasick >= 55) out.push({ code: 'seasick', level: 1, label: '胃里翻江倒海' });
-    if (s.sanity <= 20) out.push({ code: 'sanity', level: 2, label: '快破防了' });
-    else if (s.sanity <= 40) out.push({ code: 'sanity', level: 1, label: '心里发空' });
-    return out;
+    // v1.18 阈值统一读 STAT_RULES，避免文案与判定漂移。
+    return statWarnings(this.stats);
   }
 
   _refreshPeaks() {
@@ -461,10 +541,7 @@ export class GameSession {
 
   _pressureReason() {
     if (this.practiceTask || this.finished) return null;
-    if (this.stats.fatigue >= 85) return 'fatigue';
-    if (this.stats.seasick >= 90) return 'seasick';
-    if (this.stats.sanity <= 8) return 'sanity';
-    return null;
+    return statCriticalReason(this.stats);
   }
 
   _startBeat(index) {
@@ -518,6 +595,14 @@ export class GameSession {
     if (this.passive.grip_shoes && (task.id === 'lash_cargo' || task.id === 'rust_paint')) {
       e.fatigue = Math.max(0, (e.fatigue || 0) - 3);
     }
+    // v1.16 物资盘点新增被动：都以「额外少扣一点」结算，不改变裸装基线。
+    if (this.passive.work_gloves && ['lash_cargo', 'rust_paint', 'separator_valve'].includes(task.id)) {
+      e.fatigue = Math.max(0, (e.fatigue || 0) - 2);
+    }
+    if (this.passive.raincoat && (task.id === 'lash_cargo' || task.id === 'rust_paint')) {
+      e.seasick = Math.max(0, (e.seasick || 0) - 2);
+    }
+    if (this.passive.sea_band) e.seasick = Math.max(0, (e.seasick || 0) - 1);
     this._applyStatEffects(e);
     this.assessment += e.assessment || 0;
     if (e.hidden) {

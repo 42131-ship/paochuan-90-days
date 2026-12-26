@@ -52,12 +52,12 @@
             <span class="title-chip">全部模型 · Sculta Rattle</span>
           </div>
           <div class="title-row">
-            <button id="btnPrepare" class="btn btn-cream" type="button">🎒 上船准备</button>
+            <button id="btnPrepare" class="btn btn-cream" type="button">🎒 上船盘点</button>
             <button id="btnMeta" class="btn btn-cream" type="button">🏅 航海档案</button>
           </div>
           <div class="title-meta">
             <span>手机横屏 H5 · 可离线部署 · <button id="btnHowto" class="link-btn" type="button">怎么玩</button></span>
-            <span>P0 v1.15 · 虚构航次 · 请勿模仿危险操作</span>
+            <span>P0 v1.18 · 虚构航次 · 请勿模仿危险操作</span>
           </div>
         </div>
       </section>
@@ -70,32 +70,36 @@
           <header class="hud-top">
             <div class="voyage-chip"><span class="live-dot"></span><span id="hudTime">04:00–08:00 班</span></div>
             <div class="hud-actions">
+              <button id="btnLookout" class="icon-btn" type="button" aria-label="第一人称瞭望" title="第一人称 3D 瞭望">🔭</button>
               <button id="btnRoles" class="icon-btn" type="button" aria-label="查看岗位职责板" title="岗位职责板">📋</button>
               <button id="btnSound" class="icon-btn" type="button" aria-label="关闭音效" aria-pressed="false" title="音效已开启">🔊</button>
-              <button id="btnCamera" class="icon-btn" type="button" aria-label="切换镜头">🎥</button>
+              <button id="btnCamera" class="icon-btn" type="button" aria-label="第一人称视角归中" title="第一人称视角归中">🎯</button>
               <button id="btnMenu" class="icon-btn" type="button" aria-label="打开菜单">☰</button>
             </div>
           </header>
           <div class="hud-sub">
             <span id="hudContract">航次 23/90 天 · 合同倒计时 67 天</span>
-            <span class="scene-tag" id="hudScene">驾驶台</span>
+            <span class="hud-sub-right">
+              <span class="scene-tag" id="hudScene">驾驶台</span>
+              <button id="btnStatGuide" class="stat-guide-btn" type="button" aria-label="数值规则：会影响什么与不会影响什么" title="数值规则：会影响什么 / 不会影响什么">ⓘ 数值影响</button>
+            </span>
           </div>
-          <div class="status-row" aria-label="常驻状态">
-            <div class="status-pill fatigue" data-stat="fatigue">
+          <div id="statusRow" class="status-row" aria-label="常驻状态">
+            <div class="status-pill fatigue" data-stat="fatigue" role="button" tabindex="0" title="疲劳：点按查看会影响什么 / 不会影响什么">
               <span class="stat-ico">⚡</span>
               <div class="stat-main">
                 <div class="stat-line"><span>疲劳</span><b id="statFatigue">42</b></div>
                 <div class="stat-bar"><i id="barFatigue"></i></div>
               </div>
             </div>
-            <div class="status-pill seasick" data-stat="seasick">
+            <div class="status-pill seasick" data-stat="seasick" role="button" tabindex="0" title="晕船：点按查看会影响什么 / 不会影响什么">
               <span class="stat-ico">🌊</span>
               <div class="stat-main">
                 <div class="stat-line"><span>晕船</span><b id="statSeasick">38</b></div>
                 <div class="stat-bar"><i id="barSeasick"></i></div>
               </div>
             </div>
-            <div class="status-pill sanity" data-stat="sanity">
+            <div class="status-pill sanity" data-stat="sanity" role="button" tabindex="0" title="心理：点按查看会影响什么 / 不会影响什么">
               <span class="stat-ico">💛</span>
               <div class="stat-main">
                 <div class="stat-line"><span>心理</span><b id="statSanity">72</b></div>
@@ -143,7 +147,7 @@
             <span class="joy-tick joy-right" aria-hidden="true">▶</span>
             <button id="btnForward" class="joy-knob" type="button" aria-label="移动摇杆：向上推前进，左右平移，向下后退">●</button>
           </div>
-          <div class="walk-label">左推摇杆走动<small>轻推慢走 · 推满小跑 · 右手拖动环顾</small></div>
+          <div class="walk-label">第一人称移动<small>左摇杆/WASD 走动 · 右手拖动环视 · 按住加速</small></div>
           <button id="btnSprint" class="sprint-btn" type="button" aria-label="按住加速快走">加速</button>
         </div>
 
@@ -152,7 +156,20 @@
           <button id="btnBag" class="btn btn-bag hidden" type="button" aria-label="打开随身补给">🎒 <span id="bagCount">0</span></button>
           <button id="btnSkip" class="btn btn-skip" type="button">值班中… <span>⏩</span></button>
         </div>
-      </section>
+
+        <!-- v1.16 第一人称宿舍开场：进入游戏先在自己的房间醒来，推门后值班才真正开始 -->
+        <div id="cabinIntro" class="cabin-intro hidden" role="region" aria-label="船员宿舍开场">
+          <div class="cabin-card">
+            <span class="cabin-kicker">04:00 · 船员宿舍 · 你的房间</span>
+            <h3>风暴夜值班前，先在自己屋里缓口气</h3>
+            <p>舷窗外正在下雨，桌上泡面和豆芽盆都还在原处。起身，推门去驾驶台接班。</p>
+            <button id="btnLeaveCabin" class="btn btn-primary" type="button">🚪 推开舱门 · 去驾驶台值班</button>
+          </div>
+        </div>
+      
+        <!-- v1.18 实体碰撞与门窗互动：就近出现互动提示，E 键或点按触发 -->
+        <button id="btnInteract" class="interact-prompt hidden" type="button" aria-label="互动"><span id="interactText"></span><kbd>E</kbd></button>
+        <div id="peekCaption" class="peek-caption hidden" role="status" aria-live="polite"></div></section>
 
       <!-- On-site work alert: sits at the right edge, never blocks the 3D view.
            The player reads the cue, decides what work is needed, then taps to do it. -->
@@ -167,7 +184,7 @@
           <span id="alertLine" class="alert-line">横摇 12°，2 号箱开始跳了！</span>
           <span id="alertDuty" class="alert-duty"></span>
           <span class="alert-need"><span>需要动作</span><b id="alertNeed">去甲板绑扎加固</b></span>
-          <span class="alert-cta"><span id="alertCtaText">点按开工 · 亲手处理</span><span>▸</span></span>
+          <span class="alert-cta"><span id="alertCtaText">走到设备前 · 亲手操作</span><span>▸</span></span>
         </button>
       </aside>
 
@@ -183,18 +200,19 @@
             </div>
             <div class="ws-head-actions">
               <span id="wsCount" class="ws-count">现场工作 01 / 08</span>
-              <button id="btnWsClose" class="btn btn-cream btn-small ws-close" type="button">← 先回驾驶台</button>
+              <button id="btnWsClose" class="btn btn-cream btn-small ws-close" type="button">← 退后一步</button>
             </div>
           </header>
           <div class="ws-body">
-            <div class="ws-stage">
+            <div class="ws-stage ws-pov">
               <canvas id="actionCanvas" aria-label="真实动作工作区"></canvas>
-              <canvas id="action3dCanvas" class="hidden" aria-label="Sculta 3D 工作台"></canvas>
+              <canvas id="action3dCanvas" class="hidden" aria-label="Sculta 3D 第一人称操作现场"></canvas>
+              <div class="ws-reticle" aria-hidden="true"><i></i></div>
               <div id="workCrewLabels" class="crew-labels work-crew-labels hidden" aria-hidden="true"></div>
               <div id="wsDoneBanner" class="ws-done-banner hidden">✓ 动作到位 · 干净利落</div>
             </div>
             <aside class="ws-coach">
-              <div class="ws-eyebrow"><span class="eyebrow-dot"></span> Sculta 3D 岗位工位 · 亲手完成</div>
+              <div class="ws-eyebrow"><span class="eyebrow-dot"></span> 第一人称视角 · 亲手操作</div>
               <h3 id="wsCoachHeading">动作要领</h3>
               <p id="wsCoachText"></p>
               <div id="wsDutyChain" class="ws-duty-chain"></div>
@@ -239,7 +257,7 @@
           <h3>暂停一下，海又不会跑</h3>
           <div class="sheet-actions">
             <button id="btnFullscreen" class="btn btn-cream" type="button">⛶ 横屏全屏</button>
-            <button id="btnCycleCameraSheet" class="btn btn-cream" type="button">🎥 切换镜头</button>
+            <button id="btnCycleCameraSheet" class="btn btn-cream" type="button">🎯 第一人称视角归中</button>
             <button id="btnRestartRun" class="btn btn-cream" type="button">↻ 重新开始本班次</button>
             <button id="btnMenuGallery" class="btn btn-cream" type="button">🔎 模型与动作验收</button>
             <button id="btnMenuRoles" class="btn btn-cream" type="button">📋 查看岗位职责板</button>
@@ -330,30 +348,91 @@
         </div>
       </section>
 
-      <!-- v1.11 上船准备: ¥150 budget loadout + deterministic voyage seed -->
-      <section id="prepare" class="prepare hidden" role="dialog" aria-modal="true" aria-label="上船准备">
+      <!-- v1.16 第一人称 3D 瞭望：真实海面+雨线+拖拽环视+准星锁定三目标 -->
+      <section id="lookout" class="lookout hidden" role="dialog" aria-modal="true" aria-label="第一人称 3D 瞭望">
+        <canvas id="lookoutCanvas" aria-label="第一人称瞭望海面"></canvas>
+        <div class="lookout-vignette" aria-hidden="true"></div>
+        <div class="lookout-top">
+          <span class="lk-chip">🔭 第一人称 · 驾驶台侧翼瞭望</span>
+          <span class="lk-head">航向 <b id="lookoutHeading">038°</b></span>
+          <span class="lk-count" id="lookoutCount">已报告 0 / 3</span>
+          <button id="btnLookoutClose" class="btn btn-cream btn-small" type="button">✕ 回到驾驶台</button>
+        </div>
+        <div class="lookout-reticle" aria-hidden="true"><i></i></div>
+        <div class="lookout-lock" id="lookoutLock">海面搜索中…拖动环视，把目标移到准星中央</div>
+        <div class="lookout-hint" id="lookoutHint">拖动环视海面 · 准星对准目标后点「报告目标」</div>
+        <div class="lookout-bottom">
+          <ul id="lookoutList" class="lookout-list"></ul>
+          <button id="btnLookoutReport" class="btn btn-primary" type="button" disabled>报告目标</button>
+        </div>
+      </section>
+
+      <!-- v1.16 上船前物资盘点: 左 3D 人物换装预览 + 右分类物资清单 / 预算 / 负重 / 船期 -->
+      <section id="prepare" class="prepare hidden" role="dialog" aria-modal="true" aria-label="上船前物资盘点">
         <div class="prepare-shade" data-close-prep="1"></div>
-        <div class="prepare-card">
+        <div class="prepare-card prep-v2">
           <div class="prepare-head">
-            <div>
-              <div class="prepare-kicker">VOYAGE PREP · 预算 ¥150 · 船期种子 · 单趟装备</div>
-              <h2>上船准备：带什么，跑哪条船期</h2>
+            <div class="prep-title">
+              <div class="prepare-kicker">PRE-BOARDING KIT CHECK · 预算 ¥150 · 背包 3.50 kg · 船期种子</div>
+              <h2>上船前 · 物资盘点</h2>
             </div>
-            <button id="btnPrepClose" class="btn btn-cream btn-small" type="button">✕ 关闭</button>
+            <div class="prep-head-right">
+              <span class="prep-seed-now"><small>船期</small><b id="prepSeedNow">WX-0412 · 雾夜风暴</b></span>
+              <button id="btnPrepClose" class="btn btn-cream btn-small" type="button">✕ 关闭</button>
+            </div>
           </div>
-          <div class="prep-seed-row">
-            <span class="prep-label">船期种子 <b id="prepSeedNow">WX-0412 · 雾夜风暴</b></span>
-            <div id="prepSeeds" class="prep-seeds"></div>
+          <div class="prep-body">
+            <aside class="prep-preview-col">
+              <div class="prep-preview-stage">
+                <canvas id="prepPreviewCanvas" aria-label="实习水手 3D 换装预览"></canvas>
+                <span class="prep-preview-badge">实习水手 · 你</span>
+                <button class="prep-turn" data-prep-turn="-1" type="button" aria-label="向左转视角">↺</button>
+                <button class="prep-turn right" data-prep-turn="1" type="button" aria-label="向右转视角">↻</button>
+                <span class="prep-turn-hint">拖动可转视角</span>
+              </div>
+              <div class="prep-outfits">
+                <span class="prep-outfit-label">雨衣换色</span>
+                <div id="prepOutfits" class="prep-outfit-swatches" role="group" aria-label="水手服配色"></div>
+              </div>
+              <div class="prep-meters">
+                <div class="prep-meter">
+                  <div class="prep-meter-line"><span>预算余额</span><b>¥<span id="prepLeft">150</span></b><small>/ ¥150</small></div>
+                  <div class="prep-meter-bar"><i id="prepBudgetBar"></i></div>
+                </div>
+                <div class="prep-meter">
+                  <div class="prep-meter-line"><span>负重</span><b id="prepWeight">0.00</b><small>kg / 3.50 kg</small></div>
+                  <div class="prep-meter-bar weight"><i id="prepWeightBar"></i></div>
+                </div>
+              </div>
+              <div class="prep-seed-box">
+                <span class="prep-label">跑哪条船期 <b id="prepSeedName">雾夜风暴</b></span>
+                <div id="prepSeeds" class="prep-seeds"></div>
+                <p id="prepTip" class="prep-tip">预算花不完不退，但能拿「省到就是赚到」；超预算不让带。</p>
+              </div>
+            </aside>
+            <main class="prep-list-col">
+              <div class="prep-toolbar">
+                <div id="prepCats" class="prep-cats" role="tablist" aria-label="物资分类">
+                  <button type="button" data-prepcat="all" class="active">全部</button>
+                  <button type="button" data-prepcat="supply">补给</button>
+                  <button type="button" data-prepcat="gear">装备</button>
+                  <button type="button" data-prepcat="emergency">应急</button>
+                </div>
+                <span class="prep-count">已备 <b id="prepCount">0</b> 件 · 已花 ¥<b id="prepSpent">0</b></span>
+                <button id="btnPrepBasic" class="btn btn-cream btn-small" type="button" title="¥150 基础套装：姜茶+晕船贴+耳塞+雨衣+手套">一键基础物资</button>
+              </div>
+              <div id="prepGrid" class="prep-grid-v2"></div>
+              <div class="prep-pager">
+                <button id="prepPrev" type="button" aria-label="上一页">‹</button>
+                <span id="prepPage">1 / 2</span>
+                <button id="prepNext" type="button" aria-label="下一页">›</button>
+                <span class="prep-pager-note">轻点物品或 + / − 调整，上船时生效</span>
+              </div>
+            </main>
           </div>
-          <div class="prep-bar">
-            <span>已花 <b id="prepSpent">0</b> / ¥150</span>
-            <span>余额 <b id="prepLeft">150</b></span>
-            <span id="prepTip" class="prep-tip">花不完不退，但能拿「省到就是赚到」；花超了不让带。</span>
-          </div>
-          <div id="prepGrid" class="prep-grid"></div>
           <div class="prepare-foot">
-            <button id="btnPrepClear" class="btn btn-ghost btn-small" type="button">清空装备</button>
-            <button id="btnPrepStart" class="btn btn-primary" type="button">⚓ 按这套装备出发</button>
+            <button id="btnPrepClear" class="btn btn-ghost btn-small" type="button">清空背包</button>
+            <button id="btnPrepStart" class="btn btn-primary" type="button">⚓ 确认出发 · 开始值班</button>
           </div>
         </div>
       </section>
@@ -411,14 +490,36 @@
             <div>
               <div class="role-board-kicker">CREW DUTY BOARD · 谁派工 → 谁执行 → 谁带班 → 谁验收</div>
               <h2>船员岗位职责板</h2>
-              <p>值班核心六人、六份职责。你是实习水手：在带班/旁站下动手协助，不独立签认关键设备与船长章。</p>
-              <p class="role-board-full">全船配员 19 岗：三副 / 三管、二副 / 二管、大管、电机员 ETO、木工、舵工、焊工、大厨、大台与实习机工等，见标题页「航海档案 → 全船配员」。</p>
+              <p>全船 19 岗全覆盖（甲板 10 / 轮机 7 / 事务 2）：每岗列出职级、证书、配员、职责与权限边界。你是实习水手：在带班/旁站下动手协助，不独立签认关键设备与船长章。</p>
               <p id="roleBoardNow" class="role-board-now">当前值守：—</p>
             </div>
             <button id="btnRoleClose" class="role-board-close" type="button" aria-label="关闭岗位职责板">✕ 返回值班</button>
           </div>
+          <nav id="roleBoardTabs" class="role-board-tabs" aria-label="按部门筛选岗位职责" role="tablist">
+            <button type="button" data-rbdept="all" class="active" role="tab" aria-selected="true">全部 19 岗</button>
+            <button type="button" data-rbdept="deck" role="tab" aria-selected="false">甲板部 10</button>
+            <button type="button" data-rbdept="engine" role="tab" aria-selected="false">轮机部 7</button>
+            <button type="button" data-rbdept="catering" role="tab" aria-selected="false">事务部 2</button>
+            <span id="roleBoardCount" class="role-board-count">显示 19 / 19 岗</span>
+          </nav>
           <div id="roleBoardGrid" class="role-board-grid"></div>
           <div class="role-board-foot"><b>岗位工作</b>：绑扎/除锈刷漆（大副派工·老周带班）、应急舵机/油水分离器（老轨授权旁站）、值班交接章（阿岚填写·大副复核·你代盖交接章）、离泊鸣笛（船长下令并验收）。<b>个人休息</b>：泡面、洗脸不计岗位派工与考核加分。</div>
+        </div>
+      </section>
+
+      <!-- v1.18 数值规则说明：疲劳 / 晕船 / 心理，会影响什么与不会影响什么（读 game.js STAT_RULES） -->
+      <section id="statGuide" class="stat-guide hidden" role="dialog" aria-modal="true" aria-label="数值规则说明">
+        <div class="stat-guide-shell">
+          <div class="stat-guide-head">
+            <div>
+              <div class="stat-guide-kicker">STAT RULES · 疲劳 / 晕船 / 心理</div>
+              <h2>这三项数值：会影响什么，不会影响什么</h2>
+              <p>口径与代码判定同源（STAT_RULES）：警告只是提示，真正提前结束航次的是每次任务结算后的临界阈值。</p>
+            </div>
+            <button id="btnStatGuideClose" class="btn btn-cream btn-small" type="button">✕ 关闭</button>
+          </div>
+          <div id="statGuideGrid" class="stat-guide-grid"></div>
+          <div id="statGuideFoot" class="stat-guide-foot"></div>
         </div>
       </section>
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { GameSession, TASKS, BEATS, INITIAL_STATS, ROLES, CREW_SCHEDULE } from '../src/game.js';
+import { GameSession, TASKS, BEATS, INITIAL_STATS, ROLES, CREW_SCHEDULE, STAT_RULES, statWarnings, statCriticalReason } from '../src/game.js';
 
 function playRun(qualityFor) {
   const s = new GameSession();
@@ -302,7 +302,15 @@ const v11Events = await import('../src/events.js');
 {
   const { LOADOUT_BUDGET, LOADOUT_ITEMS, normalizeLoadout, VOYAGE_SEEDS, seedForVoyage, EVENTS, deriveEnding, deriveAchievements, applyMemeAchievements } = v11Events;
   assert.equal(LOADOUT_BUDGET, 150);
-  assert.equal(LOADOUT_ITEMS.length, 7);
+  assert.equal(LOADOUT_ITEMS.length, 12);
+  // v1.16 物资盘点：每件都有价格/重量/分类；基础套装恰好 ¥150 且可一键带入。
+  for (const it of LOADOUT_ITEMS) {
+    assert.ok(it.cost > 0 && it.weight > 0 && ['supply', 'gear', 'emergency'].includes(it.category), `item ${it.id} inventory meta`);
+    assert.ok(typeof it.basic === 'boolean' && typeof it.desc === 'string' && it.desc.length > 6);
+  }
+  const basicPack = LOADOUT_ITEMS.filter((i) => i.basic).map((i) => i.id);
+  assert.equal(basicPack.reduce((a, id) => a + LOADOUT_ITEMS.find((i) => i.id === id).cost, 0), LOADOUT_BUDGET);
+  assert.ok(basicPack.reduce((a, id) => a + LOADOUT_ITEMS.find((i) => i.id === id).weight, 0) <= v11Events.LOADOUT_CAPACITY);
   assert.equal(VOYAGE_SEEDS.length, 6);
   assert.equal(new Set(VOYAGE_SEEDS.map((s) => s.id)).size, 6);
   assert.equal(seedForVoyage(0), 'WX-0412');
@@ -630,6 +638,57 @@ const v13Crew = await import('../src/crew.js');
   }
   assert.deepEqual(v12Roster.rosterStats(), { total: 19, byDept: { deck: 10, engine: 7, catering: 2 }, optional: 4, named: 6, cards: 67 });
 }
+
+// v1.18 STAT_RULES: single source of truth for HUD warnings + soft early end.
+assert.deepEqual(Object.keys(STAT_RULES), ['fatigue', 'seasick', 'sanity']);
+for (const rule of Object.values(STAT_RULES)) {
+  assert.ok(rule.affects.length >= 3 && rule.notAffects.length >= 3 && rule.relief.length > 10, `${rule.key} explains affects/notAffects/relief`);
+  assert.equal(rule.start, INITIAL_STATS[rule.key], `${rule.key} start value synced`);
+  assert.ok(rule.warn.every(([th, label]) => Number.isFinite(th) && label.length >= 2));
+}
+assert.deepEqual(STAT_RULES.fatigue.warn.map((x) => x[0]), [60, 80]);
+assert.equal(STAT_RULES.fatigue.critical.value, 85);
+assert.deepEqual(STAT_RULES.seasick.warn.map((x) => x[0]), [55, 80]);
+assert.equal(STAT_RULES.seasick.critical.value, 90);
+assert.deepEqual(STAT_RULES.sanity.warn.map((x) => x[0]), [40, 20]);
+assert.equal(STAT_RULES.sanity.critical.value, 8);
+assert.deepEqual(statWarnings({ fatigue: 59, seasick: 54, sanity: 41 }), []);
+assert.deepEqual(statWarnings({ fatigue: 60, seasick: 55, sanity: 40 }).map((w) => [w.code, w.level, w.label]), [
+  ['fatigue', 1, '眼皮打架'], ['seasick', 1, '胃里翻江倒海'], ['sanity', 1, '心里发空'],
+]);
+assert.deepEqual(statWarnings({ fatigue: 80, seasick: 80, sanity: 20 }).map((w) => [w.code, w.level, w.label]), [
+  ['fatigue', 2, '快站不住了'], ['seasick', 2, '晕船到顶了'], ['sanity', 2, '快破防了'],
+]);
+assert.equal(statCriticalReason({ fatigue: 84, seasick: 89, sanity: 9 }), null);
+assert.equal(statCriticalReason({ fatigue: 85, seasick: 0, sanity: 100 }), 'fatigue');
+assert.equal(statCriticalReason({ fatigue: 0, seasick: 90, sanity: 100 }), 'seasick');
+assert.equal(statCriticalReason({ fatigue: 0, seasick: 0, sanity: 8 }), 'sanity');
+{
+  const w = new GameSession();
+  assert.deepEqual(w.warnings, statWarnings(w.stats), 'session warnings use STAT_RULES');
+  w.stats.fatigue = 80; w.stats.seasick = 80; w.stats.sanity = 20;
+  assert.deepEqual(w.warnings, statWarnings(w.stats));
+  while (!w.taskActive) w.tick(0.25);
+  w.stats.fatigue = 84;
+  const out = w.resolveTask('good');
+  assert.equal(out.earlyEnd, true, 'crossing 85 after task ends run softly');
+  assert.equal(out.failReason, 'fatigue');
+  assert.equal(w.finished, true);
+  assert.equal(w._pressureReason(), null, 'finished session never re-triggers early end');
+}
+{
+  const w2 = new GameSession();
+  while (!w2.taskActive) w2.tick(0.25);
+  w2.stats.sanity = 9;
+  const out2 = w2.resolveTask('rough');
+  // rough 绑扎 adds sanity -2 → 7 ≤ 8 triggers soft early end
+  assert.equal(out2.earlyEnd, true);
+  assert.equal(out2.failReason, 'sanity');
+}
+// STAT_RULES guard: room names + events still unchanged by rules (no surprise impacts).
+assert.equal(INITIAL_STATS.fatigue, 42);
+assert.equal(INITIAL_STATS.seasick, 38);
+assert.equal(INITIAL_STATS.sanity, 72);
 
 console.log('game tests passed:', {
   beats: BEATS.length, tasks: Object.keys(TASKS).length,

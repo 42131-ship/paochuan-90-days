@@ -128,6 +128,40 @@ export function crewMaterials(baseMaterials, roleId) {
   return out;
 }
 
+// v1.16 上船物资盘点：实习水手「你」的四套可换配色（对应参考图 3 的换色面板）。
+// 只换 cap(cream) / shirt / overalls / accent 四个色道，脸、头发、靴子保持同一套。
+export const OUTFIT_PRESETS = Object.freeze({
+  apricot: { label: '杏橙水手', short: '杏橙', color: '#f58c52', cream: 'hull_orange', shirt: 'container_cream', overalls: 'trim_teal', accent: 'container_yellow' },
+  berry: { label: '莓果汽水', short: '莓果', color: '#f8715c', cream: 'container_coral', shirt: 'container_cream', overalls: 'dash_navy', accent: 'container_yellow' },
+  mint: { label: '薄荷海风', short: '薄荷', color: '#9de5d1', cream: 'mint', shirt: 'container_cream', overalls: 'engine_teal', accent: 'container_yellow' },
+  sky: { label: '晴空蓝调', short: '晴空', color: '#57a5d3', cream: 'container_blue', shirt: 'container_cream', overalls: 'dash_navy', accent: 'container_coral' },
+});
+
+const OUTFIT_PARTS = new Set([
+  'char_cap', 'char_cap_band', 'char_shirt', 'char_upperarm', 'char_torso', 'char_bib',
+  'char_thigh', 'char_shin', 'char_collar', 'char_torso_detail', 'char_boot_cuff',
+]);
+
+/** Recolour a CharacterRig's intern outfit (cap/shirt/overalls/accent) in place. */
+export function applyOutfitToRig(rig, baseMaterials, outfitId) {
+  const preset = OUTFIT_PRESETS[outfitId] || OUTFIT_PRESETS.apricot;
+  const recoloured = {};
+  for (const channel of ['cream', 'shirt', 'overalls', 'accent']) {
+    const src = baseMaterials[preset[channel]] || baseMaterials[channel];
+    if (!src) continue;
+    const mat = src.clone();
+    mat.name = channel;
+    recoloured[channel] = mat;
+  }
+  for (const [partId, mesh] of Object.entries(rig.parts || {})) {
+    if (!OUTFIT_PARTS.has(partId) || !mesh.material) continue;
+    const key = mesh.material.name;
+    if (recoloured[key]) mesh.material = recoloured[key];
+  }
+  rig.outfitId = outfitId;
+  return preset;
+}
+
 export class CrewActor {
   constructor(lib, baseMaterials, roleId) {
     const identity = crewIdentity(roleId);

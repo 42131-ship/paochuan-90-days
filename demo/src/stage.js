@@ -29,18 +29,19 @@ const CREW_SLOTS = {
     // All three stand on the bridge floor in front/beside the helm console —
     // no waist-deep clipping through the desk. Port watch: engineer + mate;
     // master stands to starboard of the wheel, turned toward the watch team.
-    chiefEngineer: { x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.45, scale: 0.68, micro: { kind: 'look', yaw: 0.22, pitch: 0.03, period: 5.2 } },
+    // v1.16 第一人称不尴尬：船员面向各自仪表/海窗/同事，而不是集体正面盯镜头。
+    chiefEngineer: { x: -3.05, y: 1.05, z: 0, yaw: 1.18, scale: 0.68, micro: { kind: 'look', yaw: 0.20, pitch: 0.03, period: 5.2 } },
     // 阿岚 is on the bridge only at 08:00 handover (engineer is off watch then),
     // so she uses the port log/handover position.
-    ratedSeafarer: { x: -3.05, y: 1.05, z: 0, yaw: Math.PI + 0.28, scale: 0.68, micro: { kind: 'look', yaw: -0.20, pitch: 0.02, period: 4.6 } },
-    chiefMate: { x: -1.85, y: 0.65, z: 0, yaw: Math.PI + 0.50, scale: 0.68, micro: { kind: 'scan', yaw: 0.20, pitch: 0.02, period: 5.6 } },
+    ratedSeafarer: { x: -3.05, y: 1.05, z: 0, yaw: 1.05, scale: 0.68, micro: { kind: 'look', yaw: -0.18, pitch: 0.02, period: 4.6 } },
+    chiefMate: { x: -1.85, y: 0.65, z: 0, yaw: 0.28, scale: 0.68, micro: { kind: 'scan', yaw: 0.20, pitch: 0.02, period: 5.6 } },
     // ...master stands to starboard of the console — clear of the four dials
-    // and the engine-order levers, still inside the first-person view.
-    captain: { x: 1.42, y: 0.70, z: 0, yaw: Math.PI - 0.52, scale: 0.70, micro: { kind: 'nod', yaw: -0.12, pitch: 0.02, period: 6.0 } },
+    // and the engine-order levers, looking out over the bow.
+    captain: { x: 1.42, y: 0.70, z: 0, yaw: -0.42, scale: 0.70, micro: { kind: 'nod', yaw: -0.12, pitch: 0.02, period: 6.0 } },
   },
   corridor: {
-    bosun: { x: -0.42, y: 0.15, z: 0, yaw: Math.PI + 0.16, scale: 0.72, micro: { kind: 'scan', yaw: 0.24, period: 4.8 } },
-    ratedSeafarer: { x: 0.42, y: 1.45, z: 0, yaw: Math.PI - 0.16, scale: 0.72, micro: { kind: 'look', yaw: 0.18, pitch: 0.02, period: 4.2 } },
+    bosun: { x: -0.42, y: 0.15, z: 0, yaw: 0.38, scale: 0.72, micro: { kind: 'scan', yaw: 0.24, period: 4.8 } },
+    ratedSeafarer: { x: 0.42, y: 1.45, z: 0, yaw: -0.32, scale: 0.72, micro: { kind: 'look', yaw: 0.18, pitch: 0.02, period: 4.2 } },
   },
 };
 // Gallery character tab: all five NPCs behind the player intern avatar.
@@ -108,9 +109,10 @@ const VIEWS = {
     wide: { fov: 44, cam: [126, 74, -154], look: [-11, 13, -7] },
   },
   ship: {
-    groups: ['ship', 'port'], mood: 'warm', oceanY: 0, rain: false, fov: 56,
-    cam: [168, 102, -205], look: [0, 12, 8], rig: false, roll: 0, orbit: true,
-    wide: { fov: 48, cam: [136, 84, -166], look: [0, 12, 0] },
+    // v1.17 第一人称离泊：站在驾驶台侧翼（右舷）望向船首与码头，不再是远景沙盘绕船。
+    groups: ['ship', 'port'], mood: 'warm', oceanY: 0, rain: false, fov: 64,
+    cam: [15.8, 27.4, 46.2], look: [1.5, 12.5, -26], rig: false, roll: 0, orbit: false,
+    wide: { fov: 60, cam: [15.8, 27.4, 46.2], look: [1.5, 12.5, -26] },
   },
   bridge: {
     groups: ['bridge'], mood: 'storm', oceanY: -4.2, rain: true, fov: 78,
@@ -144,6 +146,13 @@ const VIEWS = {
     interiorLamp: [0.1, 1.2, 0.9, 10],
     wide: { fov: 58, camLocal: [-1.82, -1.78, 1.68], lookLocal: [0.22, 1.48, 1.08] },
   },
+  // v1.16 第一人称开局：站在自己宿舍门口（眼高 1.55m），看得到床、书桌、圆窗和豆芽盆。
+  'cabin-first': {
+    groups: ['cabin'], mood: 'storm', oceanY: -5.0, rain: true, fov: 71, rig: false, roll: 0,
+    camLocal: [-1.02, -1.62, 1.55], lookLocal: [0.26, 1.78, 1.06],
+    interiorLamp: [0.1, 1.2, 0.9, 10],
+    wide: { fov: 66, camLocal: [-1.06, -1.66, 1.55], lookLocal: [0.24, 1.74, 1.06] },
+  },
   engine: {
     groups: ['engine'], mood: 'warm', oceanY: -2.3, rain: false, fov: 55,
     camLocal: [15.5, 23, 13], lookLocal: [0, 0.2, 2.35], rig: false, roll: 0,
@@ -170,9 +179,9 @@ export class Stage {
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    // v1.15 动森式暖绘本：Neutral 色调映射保留粉彩饱和度，不再把高光压灰。
+    // v1.18 略拟真：Neutral 色调映射保留暖色，但曝光回落到 1.02，避免过曝塑料感。
     this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor(0x2f7f96, 1);
@@ -203,18 +212,18 @@ export class Stage {
     this.rain.visible = false;
     this.scene.add(this.rain);
 
-    this.hemi = new THREE.HemisphereLight(0xd6f4ff, 0x8a7f66, 2.0);
+    this.hemi = new THREE.HemisphereLight(0xdfe9ef, 0x6b5f50, 1.35);
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
+    this.sun = new THREE.DirectionalLight(0xfff0dc, 2.15);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(this.mobileTier ? 1024 : 2048, this.mobileTier ? 1024 : 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.015;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
-    this.fill = new THREE.DirectionalLight(0xa6e6ee, 1.0);
+    this.fill = new THREE.DirectionalLight(0x9fc3cc, 0.55);
     this.scene.add(this.fill);
-    this.roomLamp = new THREE.PointLight(0xffdfae, 16, 10, 2);
+    this.roomLamp = new THREE.PointLight(0xffdfae, 11, 10, 2);
     this.roomLamp.visible = false;
     this.scene.add(this.roomLamp);
 
@@ -261,6 +270,23 @@ export class Stage {
       this.needles.push(needle);
     });
 
+    // v1.16 实时驾驶台：右舷控制台上挂一块程序化雷达/ECDIS 屏幕（CanvasTexture，非几何），
+    // 扫描线、回波、航速/水深/横摇读数都按帧时钟与当前海况实时刷新。
+    this.radarCanvas = document.createElement('canvas');
+    this.radarCanvas.width = 512; this.radarCanvas.height = 256;
+    this.radarCtx = this.radarCanvas.getContext('2d');
+    this.radarTex = new THREE.CanvasTexture(this.radarCanvas);
+    this.radarTex.colorSpace = THREE.SRGBColorSpace;
+    this.radarTex.minFilter = THREE.LinearFilter;
+    this.radarMat = new THREE.MeshBasicMaterial({ map: this.radarTex, toneMapped: false });
+    this.radarScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.46, 0.73), this.radarMat);
+    this.radarScreen.position.set(2.02, 1.65, 1.49);
+    this.radarScreen.rotation.x = Math.PI / 2;
+    this.radarScreen.name = 'bridge-live-radar';
+    this.bridge.add(this.radarScreen);
+    this._radarAcc = 1;
+    this._radarKey = '';
+
     // Character rig lives under worldRoot so its local frame is also Z-up.
     // Third-person avatar is YOU (intern): orange cap + cream shirt + teal overalls.
     // 阿岚 (rated seafarer) is a separate crew actor below with the original palette.
@@ -299,6 +325,8 @@ export class Stage {
 
     this.view = 'title';
     this.viewOpts = {};
+    this.fpView = false;
+    this.fpPose = { x: 0, fwd: 0, yaw: 0, pitch: 0, speed: 0, bob: 0 };
     this.sceneTime = 0;
     this.flash = 0;
     this.shipBaseYaw = 0.04;
@@ -357,8 +385,14 @@ export class Stage {
     if (!VIEWS[name]) throw new Error('Unknown stage view: ' + name);
     this.view = name;
     this.viewOpts = opts;
+    this.fpView = !!opts.firstPerson;
+    this.fpPose = { x: 0, fwd: 0, yaw: 0, pitch: 0, speed: 0, bob: 0 };
     const base = VIEWS[name];
     this.viewDef = { ...base, ...(this.isLandscape && base.wide ? base.wide : {}) };
+    // 图鉴的「整船」页仍用远景沙盘展示；只有游玩时的 ship 视图是第一人称侧翼。
+    if (name === 'ship' && !opts.firstPerson) {
+      this.viewDef = { ...this.viewDef, cam: [168, 102, -205], look: [0, 12, 8], fov: 56, orbit: true };
+    }
     const v = this.viewDef;
     for (const [groupName, group] of Object.entries(this.groups)) {
       group.visible = v.groups.includes(groupName);
@@ -669,6 +703,31 @@ export class Stage {
     this.roomLamp.position.set(2, 4, 3);
   }
 
+  // v1.17 第一人称：x 横向、fwd 前向（米）、yaw/pitch 环视、speed/bob 用于步伐镜头晃动。
+  setFirstPersonPose(pose = {}) {
+    const f = this.fpPose;
+    // v1.18 舱内可走动范围放大到真实房间尺度（碰撞由 nav.js 按家具/墙体/人物判定）；
+    // ship 侧翼等场景仍在 main.js 里按 fpBounds 收窄。
+    f.x = Math.max(-3.2, Math.min(3.2, Number(pose.x) || 0));
+    f.fwd = Math.max(-3.6, Math.min(4.4, Number(pose.fwd) || 0));
+    f.yaw = Math.max(-0.85, Math.min(0.85, Number(pose.yaw) || 0));
+    f.pitch = Math.max(-0.32, Math.min(0.34, Number(pose.pitch) || 0));
+    f.speed = Math.max(0, Math.min(2, Number(pose.speed) || 0));
+    f.bob = Number(pose.bob) || 0;
+  }
+
+  // v1.18 当前第一人称机位在 Sculta 房间局部坐标中的位置（供碰撞、互动与测试读取）。
+  firstPersonLocalPoint(pose = this.fpPose) {
+    const v = this.viewDef;
+    if (!v || !v.camLocal || !v.lookLocal) return null;
+    const cx = v.camLocal[0], cy = v.camLocal[1];
+    let dx = v.lookLocal[0] - cx, dy = v.lookLocal[1] - cy;
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len; dy /= len;
+    const ox = Number(pose?.x) || 0, of = Number(pose?.fwd) || 0;
+    return { x: cx + dy * ox + dx * of, y: cy - dx * ox + dy * of, z: v.camLocal[2] };
+  }
+
   setCharacterY(y, yaw = 0, x = 0) {
     this.charY = y;
     this.charX = x || 0;
@@ -705,7 +764,7 @@ export class Stage {
     this.sun.intensity = (this._baseSunIntensity ?? 2.2) + flash * 0.65;
 
     const v = this.viewDef;
-    if (v.groups.includes('ship')) {
+    if (v.groups.includes('ship') && !(this.view === 'ship' && this.fpView)) {
       const t = time;
       if (v.orbit) {
         this.ship.rotation.z = this.shipBaseYaw + Math.sin(t * 0.22) * 0.55;
@@ -748,11 +807,25 @@ export class Stage {
       if (actor.root.visible) actor.update(dt, 'idle');
     }
 
-    // Dials.
+    // Dials: ease to the live targets + a small continuous sea-state wobble so
+    // the console always reads as a working, real-time instrument panel.
+    const bridgeVisible = !!this.viewDef?.groups?.includes('bridge');
+    const wobSev = 1 + Math.min(1.4, (params.alert ?? 1) * 0.28);
     for (let i = 0; i < 4; i++) {
       const a = 1 - Math.exp(-Math.min(dt, 0.05) * 5.5);
       this.needleCurrent[i] += (this.needleTargets[i] - this.needleCurrent[i]) * a;
-      this.needles[i].rotation.y = this.needleCurrent[i];
+      let wob = 0;
+      if (bridgeVisible) {
+        wob = (Math.sin(time * (2.1 + i * 0.23) + i * 1.7) * 0.042 + Math.sin(time * (6.8 + i * 0.5) + i) * 0.016) * wobSev;
+      }
+      this.needles[i].rotation.y = this.needleCurrent[i] + wob;
+    }
+    if (bridgeVisible) {
+      this._radarAcc += dt;
+      if (this._radarAcc >= 0.085) {
+        this._radarAcc = 0;
+        this._drawRadar(time, params || {});
+      }
     }
     const lamp = this.materials.lamp_orange;
     if (lamp) {
@@ -764,8 +837,121 @@ export class Stage {
     this.renderer.render(this.scene, this.camera);
   }
 
+  _drawRadar(time, params) {
+    const g = this.radarCtx; if (!g) return;
+    const W = 512, H = 256;
+    g.clearRect(0, 0, W, H);
+    // bezel
+    g.fillStyle = '#122b3c';
+    this._rr(g, 2, 2, W - 4, H - 4, 22); g.fill();
+    g.lineWidth = 6; g.strokeStyle = '#f7d795';
+    this._rr(g, 5, 5, W - 10, H - 10, 20); g.stroke();
+    // radar scope
+    const cx = 126, cy = 132, R = 96;
+    g.save();
+    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#0d2534'; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+    // sweep wedge
+    const ang = (time * 1.15) % (Math.PI * 2);
+    for (let k = 0; k < 22; k++) {
+      const a = ang - k * 0.055;
+      g.fillStyle = `rgba(157, 229, 209, ${0.22 * (1 - k / 22)})`;
+      g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a - 0.06, a + 0.02); g.closePath(); g.fill();
+    }
+    g.strokeStyle = 'rgba(157, 229, 209, .38)'; g.lineWidth = 1.5;
+    for (const rr of [R * 0.33, R * 0.66, R]) { g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.stroke(); }
+    g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
+    // sweep line
+    g.strokeStyle = '#ffd46b'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx, cy);
+    g.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R); g.stroke();
+    // echo blips: own ship + three moving contacts (same three lookout targets)
+    const contacts = [
+      { a: -1.15 + Math.sin(time * 0.35) * 0.08, r: R * 0.55, c: '#ffd46b' },
+      { a: 0.42 + Math.sin(time * 0.27 + 1.2) * 0.10, r: R * 0.72, c: '#f58c52' },
+      { a: 1.35 + Math.sin(time * 0.31 + 2.4) * 0.07, r: R * 0.66, c: '#9de5d1' },
+    ];
+    for (let i = 0; i < contacts.length; i++) {
+      const k = contacts[i];
+      const px = cx + Math.cos(k.a) * k.r, py = cy + Math.sin(k.a) * k.r;
+      const diff = ((ang - k.a) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const glow = Math.max(0.35, 1 - diff / 1.6) * (0.7 + 0.3 * Math.sin(time * 3 + i));
+      g.fillStyle = k.c; g.globalAlpha = glow;
+      g.beginPath(); g.arc(px, py, 5.5, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 1;
+    }
+    g.fillStyle = '#fff3da';
+    g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5, cy + 5); g.lineTo(cx - 5, cy + 5); g.closePath(); g.fill();
+    g.restore();
+    // scope ring
+    g.strokeStyle = '#f7d795'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+
+    // right-hand readout panel
+    const x0 = 244;
+    g.fillStyle = '#ffd46b'; g.font = '900 17px "Microsoft YaHei", "Segoe UI", sans-serif'; g.textBaseline = 'top';
+    g.fillText('雷达 · ECDIS 实时', x0, 22);
+    g.fillStyle = '#9de5d1'; g.font = '800 12.5px "Microsoft YaHei", "Segoe UI", sans-serif';
+    const sea = params.seaLabel ? String(params.seaLabel).slice(0, 12) : '雾夜风暴';
+    g.fillText(`海况 ${sea}`, x0, 48);
+    const roll = 8.5 + Math.sin(time * 1.45) * 3.8 + Math.sin(time * 0.63) * 1.6;
+    const speed = 8.1 + Math.sin(time * 0.42) * 0.35;
+    const depth = 24.6 + Math.sin(time * 0.31) * 0.8;
+    const heading = Math.round(38 + Math.sin(time * 0.22) * 1.6) % 360;
+    g.fillStyle = '#fff3da'; g.font = '900 14px "Microsoft YaHei", "Segoe UI", sans-serif';
+    const rows = [
+      ['航向', `${String(heading).padStart(3, '0')}°`],
+      ['航速', `${speed.toFixed(1)} kn`],
+      ['水深', `${depth.toFixed(1)} m`],
+      ['横摇', `${roll.toFixed(1)}°`],
+    ];
+    rows.forEach(([k, v], i) => {
+      const y = 78 + i * 30;
+      g.fillStyle = '#8fb6c0'; g.font = '800 12px "Microsoft YaHei", sans-serif'; g.fillText(k, x0, y);
+      g.fillStyle = i === 3 && Math.abs(roll) > 11 ? '#ffb07a' : '#fff3da';
+      g.font = '900 17px "Microsoft YaHei", sans-serif'; g.fillText(v, x0 + 52, y - 3);
+    });
+    // blink status dot
+    if (Math.sin(time * 5) > 0) { g.fillStyle = '#ff8a5c'; g.beginPath(); g.arc(486, 28, 5, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#8fb6c0'; g.font = '700 10.5px "Microsoft YaHei", sans-serif';
+    g.fillText('LIVE · 1.5 nm · 北向上', x0, 214);
+    this.radarTex.needsUpdate = true;
+  }
+
+  _rr(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+
   updateCamera(dt, time, params) {
     const v = this.viewDef;
+    if (this.fpView && (v.camLocal || v.cam)) {
+      // v1.17 第一人称相机：眼高机位 + 房内位移 + 环视 + 呼吸/步伐轻晃。
+      const baseCam = v.camLocal ? toWorld(...v.camLocal) : new THREE.Vector3(...v.cam);
+      const baseLook = v.camLocal ? toWorld(...v.lookLocal) : new THREE.Vector3(...v.look);
+      const fwd = baseLook.clone().sub(baseCam).normalize();
+      const horizontal = new THREE.Vector3(fwd.x, 0, fwd.z);
+      if (horizontal.lengthSq() < 1e-5) horizontal.set(0, 0, -1);
+      horizontal.normalize();
+      const right = new THREE.Vector3().crossVectors(horizontal, new THREE.Vector3(0, 1, 0)).normalize();
+      const f = this.fpPose;
+      const pos = baseCam.clone().addScaledVector(right, f.x).addScaledVector(horizontal, f.fwd);
+      const idleSway = (this.view === 'cabin-first' || this.view === 'bridge' || this.view === 'ship') ? 1 : 0.55;
+      pos.y += Math.sin(time * 0.9) * 0.008 * idleSway;
+      pos.x += Math.sin(time * 0.62) * 0.006 * idleSway;
+      if (f.speed > 0.05) {
+        const amp = Math.min(1.3, f.speed) * 0.022;
+        pos.y += Math.sin(f.bob * 2) * amp;
+        pos.x += Math.sin(f.bob) * amp * 0.45;
+      }
+      const dir = fwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -f.yaw);
+      dir.y = dir.y * Math.cos(f.pitch) + Math.sin(f.pitch);
+      dir.normalize();
+      this.camera.position.copy(pos);
+      this.camera.lookAt(pos.clone().add(dir));
+      return;
+    }
     if (v.follow) {
       const y = this.charY;
       const cx = this.charX || 0;
@@ -817,6 +1003,14 @@ export class Stage {
         const bobY = Math.sin(time * 1.1) * 0.015;
         this.camera.position.set(v.camLocal[0] + bobX, v.camLocal[2] + bobY, -v.camLocal[1]);
         this.camera.lookAt(this.tmpLook.copy(toWorld(...v.lookLocal)));
+      } else if (this.view === 'cabin-first') {
+        // 第一人称宿舍：轻微呼吸/船摇镜头，不改变 DOM HUD 位置。
+        const swayX = Math.sin(time * 0.62) * 0.012;
+        const swayY = Math.sin(time * 0.93) * 0.007;
+        const lookSway = Math.sin(time * 0.47) * 0.012;
+        this.camera.position.set(v.camLocal[0] + swayX, v.camLocal[2] + swayY, -v.camLocal[1]);
+        const look = toWorld(v.lookLocal[0] + lookSway, v.lookLocal[1], v.lookLocal[2]);
+        this.camera.lookAt(this.tmpLook.copy(look));
       }
     }
   }
